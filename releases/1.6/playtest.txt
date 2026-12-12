@@ -1,0 +1,194 @@
+[vite] connecting...
+[vite] connected.
+ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)
+FPS 30.397512614967738 p95 66.69999999999709
+pass barricade raised
+pass blocked entrance
+pass barricade recovered
+pass lamp charge
+pass night storm
+pass next day
+pass south camp objective
+Saved 01-south-camp
+near note Read camp log
+pass read log
+pass reading freezes clock
+Saved 02-camp-log
+pass Cal prompt
+Saved 03-road-mechanic
+pass Cal dialogue
+Saved 04-survivor
+pass shared ration
+pass hospital on foot
+Mara approach [90, 1.6136171678959876, -13.886666666666695] Talk to Mara
+Saved 05-medic
+pass Mara prompt
+pass gave medkit
+pass two fuses
+pass relay needs north camp frequency
+Saved 06-north-camp
+pass log and survivors resolved
+pass relay activated
+At end 66 0
+pass 45 second defense and final choice
+Saved 07-broadcast
+pass Last ferry
+pass Night watch
+pass All aboard
+pass convoy unavailable after refusal
+pass no extraction in endless
+pass daily relief drop
+Saved 08-relief-drop
+pass relief collected once
+pass midnight replenishes
+pass vehicle and day restored
+pass drop position restored
+pass manual save
+[vite] connecting...
+[vite] connected.
+pass continue story after page reload
+pass barricade and inventory
+pass clock and enemies
+Release pass 6
+[vite] connecting...
+[vite] connected.
+[.WebGL-0x18dc0260be00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+[.WebGL-0x18dc0260be00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+Reached -2.6 47.88 at -1.5 46.879751982998854 100 5.199999999999987 Read camp log
+Reached -2.45 45.95 at -1.5 46.879751982998854 100 5.23333333333332 Talk to Cal
+Reached 91.04 -15.4 at 90 -14.367360736209701 100 34.699999999999314 Talk to Mara
+Reached 18 -18 at 19.086149686139606 -18 100 51.983333333331665 Radio fuse
+Reached -18 -54 at -16.854500188871473 -54 100 66.93333333333082 Radio fuse
+Reached 2.6 -72.88 at 1.5 -71.85044195014497 87 74.26666666666374 Read camp log
+Reached -3 -82 at -1.8896728005313053 -80.99999763100998 87 77.01666666666358 undefined
+Reached 14 -105 at 12.999999999999998 -103.89666320379096 74 84.58333333332982 Activate relay
+Relay 129.59999999999528 75 0 {"read":[true,true],"cal":1,"mara":1,"ending":""}
+Story route passed All aboard
+[vite] connecting...
+[vite] connected.
+ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)
+pass stocked world
+pass pickup pack
+pass pickup food
+pass pickup battery
+pass pickup cloth
+pass pickup scrap
+pass pickup medicine
+pass daypack fitted
+pass eat
+pass fit cell
+pass craft using materials
+pass secure cabin
+pass rest near bunk
+pass sleep to dawn
+pass door 02-hospital
+pass enter on foot 02-hospital
+pass search center
+pass door 03-police
+pass enter on foot 03-police
+pass search center
+pass door 04-apartments
+pass enter on foot 04-apartments
+pass search center
+pass door 05-market
+pass enter on foot 05-market
+pass search center
+Truck 32 88
+pass pickup entered
+pass driving highway
+pass exit after braking
+pass variant siren
+pass variant brute
+pass variant stalker
+pass drop day 1
+pass collected
+pass rest day 1
+pass drop day 2
+pass collected
+pass rest day 2
+pass drop day 3
+pass collected
+pass rest day 3
+pass drop day 4
+pass collected
+pass rest day 4
+pass drop day 5
+pass collected
+pass rest day 5
+pass drop day 6
+pass collected
+pass rest day 6
+pass drop day 7
+pass collected
+pass rest day 7
+pass drop day 8
+pass collected
+pass rest day 8
+[vite] connecting...
+[vite] connected.
+Play through, rest, controls and restart passed
+
+> afterlight@1.6.0 test
+> node tests/sim.mjs && node tests/route.mjs
+
+[vite] connecting...
+[vite] connected.
+[vite] connecting...
+[vite] connected.
+[.WebGL-0x3f74001e6000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+Jump sample 30 0.69 1.6189877533132933
+Stable jump and landing at 30 Hz true 0 14 {"time":1.2666666666666673,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,fals
+Jump sample 60 0.691388888888889 1.6189877533132933
+Stable jump and landing at 60 Hz true 0 14 {"time":1.2500000000000004,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,fals
+Jump sample 120 0.6913888888888895 1.6189877533132933
+Stable jump and landing at 120 Hz true 0 14 {"time":1.249999999999998,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,false
+Jump sample 144 0.6914062499999991 1.6190083781521794
+Stable jump and landing at 144 Hz true 0 14 {"time":1.2499999999999967,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,fals
+Short click between frames true 0 14 {"time":0.41666666666666663,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":1,"mag":[11,6,30],"reserve":[48,0,0],"owned":[true,false,fal
+Small turns reuse static scenery true 0 14 {"time":0.39999999999999997,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":1,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,fal
+Translation refreshes the scene true -0.003464812893031159 13.807531184158012 {"time":0.44999999999999996,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":1,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,fal
+Live switch to High true -0.003464812893031159 13.807531184158012 {"time":0.44999999999999996,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":1,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,fal
+Live switch to Performance true -0.003464812893031159 13.807531184158012 {"time":0.44999999999999996,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":1,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,fal
+Death from horde true 0 14 {"time":24.99999999999986,"life":0,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":1,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,false],
+New run true 0 14 {"time":0,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":1,"holster":0,"fireId":1,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,false],"index":0,"fus
+Pistol drawn true 0 14 {"time":0.39999999999999997,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":1,"mag":[12,6,30],"reserve":[48,0,0],"owned":[true,false,fal
+Fire true 0 14 {"time":0.4333333333333333,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":2,"mag":[11,6,30],"reserve":[48,0,0],"owned":[true,false,fals
+Reload true 0 14 {"time":2.033333333333331,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":2,"mag":[12,6,30],"reserve":[47,0,0],"owned":[true,false,false
+Final shot 0 true 0 14 {"time":2.0499999999999976,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":3,"mag":[0,6,30],"reserve":[99,99,99],"owned":[true,true,true
+Empty and auto reload 0 true 0 14 {"time":2.883333333333328,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0.001,"swap":0,"holster":0,"fireId":3,"mag":[0,6,30],"reserve":[99,99,99],"owned":[true,true,t
+Reload complete 0 true 0 14 {"time":4.416666666666656,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":3,"mag":[12,6,30],"reserve":[87,99,99],"owned":[true,true,true
+Holstering 0 true 0 14 {"time":4.433333333333323,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0.001,"fireId":3,"mag":[12,6,30],"reserve":[87,99,99],"owned":[true,true,
+Drawing 1 true 0 14 {"time":4.666666666666655,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0.8513518518518519,"holster":0,"fireId":3,"mag":[12,6,30],"reserve":[87,99,99],"owned
+Final shot 1 true 0 14 {"time":5.049999999999987,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":4,"mag":[12,0,30],"reserve":[87,99,99],"owned":[true,true,true
+Empty and auto reload 1 true 0 14 {"time":5.883333333333318,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0.001,"swap":0,"holster":0,"fireId":4,"mag":[12,0,30],"reserve":[87,99,99],"owned":[true,true,
+Reload complete 1 true 0 14 {"time":8.31666666666666,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":4,"mag":[12,6,30],"reserve":[87,93,99],"owned":[true,true,true]
+Holstering 1 true 0 14 {"time":8.333333333333327,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0.001,"fireId":4,"mag":[12,6,30],"reserve":[87,93,99],"owned":[true,true,
+Drawing 2 true 0 14 {"time":8.566666666666672,"life":100,"kills":1,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0.8513518518518519,"holster":0,"fireId":4,"mag":[12,6,30],"reserve":[87,93,99],"owned
+Final shot 2 true 0 14 {"time":8.950000000000024,"life":86,"kills":2,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":5,"mag":[12,6,0],"reserve":[87,93,99],"owned":[true,true,true],
+Empty and auto reload 2 true 0 14 {"time":9.783333333333399,"life":86,"kills":2,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0.001,"swap":0,"holster":0,"fireId":5,"mag":[12,6,0],"reserve":[87,93,99],"owned":[true,true,tr
+Reload complete 2 true 0 14 {"time":11.666666666666826,"life":75,"kills":2,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":5,"mag":[12,6,30],"reserve":[87,93,69],"owned":[true,true,true
+Breach glass true -8.21 21.455 {"time":0.39999999999999997,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":7,"mag":[10,6,30],"reserve":[48,0,0],"owned":[true,false,fal
+Breach door true -26.78 18 {"time":0.39999999999999997,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":true,"loading":0,"swap":0,"holster":0,"fireId":9,"mag":[8,6,30],"reserve":[48,0,0],"owned":[true,false,false
+Breach wall true -18 28.43 {"time":0.39999999999999997,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":11,"mag":[6,6,30],"reserve":[48,0,0],"owned":[true,false,fal
+Breach prop true -25.465000000000003 26.939999999999998 {"time":0.39999999999999997,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":true,"loading":0,"swap":0,"holster":0,"fireId":13,"mag":[4,6,30],"reserve":[48,0,0],"owned":[true,false,fals
+Use Rook 12 -18 true -18 19.5 {"time":0.016666666666666666,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":true,"loading":0,"swap":0,"holster":0.001,"fireId":13,"mag":[12,6,30],"reserve":[48,18,0],"owned":[true,tru
+Use Radio fuse 18 true 18 -16.5 {"time":0.36666666666666664,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":true,"loading":0,"swap":0.527277777777778,"holster":0,"fireId":13,"mag":[12,6,30],"reserve":[60,18,0],"owned
+Use Radio fuse -18 true -18 -52.5 {"time":0.7166666666666672,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":true,"loading":0,"swap":0,"holster":0,"fireId":13,"mag":[12,6,30],"reserve":[72,18,0],"owned":[true,true,fals
+Use NYX 4 18 true 18 -52.5 {"time":1.0666666666666678,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":true,"loading":0,"swap":0,"holster":0.001,"fireId":13,"mag":[12,6,30],"reserve":[72,18,90],"owned":[true,true
+Use Activate relay 14 true 14 -103.5 {"time":1.4166666666666665,"life":100,"kills":0,"packs":2,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0.527277777777778,"holster":0,"fireId":13,"mag":[12,6,30],"reserve":[108,30,165],"ow
+Relay survival true 8.707317425657331 -104.83903863350815 {"time":46.416666666665314,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":13,"mag":[12,6,30],"reserve":[108,30,165],"owned":[true,true,
+[vite] connecting...
+[vite] connected.
+[vite] connecting...
+[vite] connected.
+[.WebGL-0x1a3400984800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+arrived [-18, 18] -16.43540361854258 18 {"time":3.0333333333333274,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":true,"loading":0,"swap":0,"holster":0.6491481481481481,"fireId":0,"mag":[12,6,30],"reserve":[48,18,0],"owned":[true,true,false],"index":0,"fuses":0,"broken":0,"siege":-1,"win":false,"stats":{"frame":6,"calls":173,"triangles":112462,"points":640,"lines":0}}
+arrived [18, -18] 16.456894939353187 -18 {"time":15.050000000000328,"life":100,"kills":0,"packs":1,"battery":100,"boards":2,"torch":false,"indoor":true,"loading":0,"swap":0,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[60,18,0],"owned":[true,true,false],"index":1,"fuses":1,"broken":3,"siege":-1,"win":false,"stats":{"frame":6,"calls":173,"triangles":112462,"points":640,"lines":0}}
+arrived [-18, -54] -16.417759008538553 -54 {"time":28.86666666666631,"life":100,"kills":0,"packs":2,"battery":100,"boards":3,"torch":false,"indoor":true,"loading":0,"swap":0,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[96,26,45],"owned":[true,true,false],"index":1,"fuses":2,"broken":3,"siege":-1,"win":false,"stats":{"frame":6,"calls":173,"triangles":112462,"points":640,"lines":0}}
+arrived [18, -54] 16.372655704999957 -54.00000000000002 {"time":35.4833333333326,"life":100,"kills":0,"packs":2,"battery":100,"boards":3,"torch":false,"indoor":true,"loading":0,"swap":0.9902407407407408,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[96,26,135],"owned":[true,true,true],"index":2,"fuses":2,"broken":3,"siege":-1,"win":false,"stats":{"frame":6,"calls":173,"triangles":112462,"points":640,"lines":0}}
+arrived [-3, -82] -1.3702436587364866 -81.5 {"time":44.16666666666544,"life":100,"kills":0,"packs":3,"battery":100,"boards":4,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[120,34,180],"owned":[true,true,true],"index":2,"fuses":2,"broken":3,"siege":-1,"win":false,"stats":{"frame":6,"calls":173,"triangles":112462,"points":640,"lines":0}}
+arrived [14, -105] 12.459184006962465 -104.5 {"time":51.46666666666503,"life":100,"kills":0,"packs":4,"battery":100,"boards":4,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[156,46,255],"owned":[true,true,true],"index":2,"fuses":2,"broken":3,"siege":44.88333333333334,"win":false,"stats":{"frame":6,"calls":173,"triangles":112462,"points":640,"lines":0}}
+Result {"time":96.36666666666248,"life":100,"kills":0,"packs":6,"battery":100,"boards":5,"torch":false,"indoor":false,"loading":0,"swap":0,"holster":0,"fireId":0,"mag":[12,6,30],"reserve":[192,54,300],"owned":[true,true,true],"index":2,"fuses":2,"broken":3,"siege":0,"win":true,"stats":{"frame":6,"calls":173,"triangles":112462,"points":640,"lines":0}}
+[.WebGL-0x1a3400984800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+Passed

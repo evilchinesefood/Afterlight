@@ -1,0 +1,15 @@
+[vite] connecting...
+[vite] connected.
+ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)
+FPS 32.695326389551376 p95 66.60000000000218
+pass barricade raised
+pass blocked entrance
+pass barricade recovered
+pass lamp charge
+pass night storm
+pass next day
+Saved 01-late-afternoon
+Saved 02-sundown
+Saved 03-nightfall
+Saved 04-shelter
+Release pass 3

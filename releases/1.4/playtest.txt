@@ -1,0 +1,28 @@
+[vite] connecting...
+[vite] connected.
+ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)
+pass barricade raised
+pass blocked entrance
+pass barricade recovered
+pass lamp charge
+pass night storm
+pass next day
+Saved 01-scavenge
+pass stocked world
+pass pickup pack
+pass pickup food
+pass pickup battery
+pass pickup cloth
+pass pickup scrap
+pass pickup medicine
+pass daypack fitted
+pass eat
+pass fit cell
+pass craft using materials
+Saved 02-backpack
+Saved 03-pine-watch
+pass secure cabin
+pass rest near bunk
+Saved 04-safehouse
+pass sleep to dawn
+Release pass 4

@@ -1,0 +1,39 @@
+[vite] connecting...
+[vite] connected.
+ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)
+FPS 34.16935511846533 p95 66.59999999999854
+pass barricade raised
+pass blocked entrance
+pass barricade recovered
+pass lamp charge
+pass night storm
+pass next day
+Saved 01-east-district
+pass door 02-hospital
+pass enter on foot 02-hospital
+Saved 02-hospital
+pass search center
+pass door 03-police
+pass enter on foot 03-police
+Saved 03-police
+pass search center
+pass door 04-apartments
+pass enter on foot 04-apartments
+Saved 04-apartments
+pass search center
+pass door 05-market
+pass enter on foot 05-market
+Saved 05-market
+pass search center
+Saved 06-highway
+Truck 32 88
+pass pickup entered
+pass driving highway
+Saved 07-drive
+pass exit after braking
+pass variant siren
+pass variant brute
+pass variant stalker
+Saved 08-variants
+Saved 09-map
+Release pass 5
