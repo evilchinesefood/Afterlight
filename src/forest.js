@@ -129,6 +129,7 @@ function distantMesh(){
 // after the player has walked a few metres, never during mouse-look.
 function batch(scene,geometry,material,entries,radius,shadow) {
   const mesh=new T.InstancedMesh(geometry,material,entries.length)
+  mesh.layers.set(1)
   mesh.castShadow=shadow
   mesh.receiveShadow=shadow
   mesh.frustumCulled=false
@@ -203,7 +204,7 @@ export function forest(ctx) {
     put(conifer?fir:oak,x,z,s,height,tint,angle)
     put(conifer?firWood:oakWood,x,z,s,height,new T.Color(0xcecbc7).multiplyScalar(r(.73,1.39)),angle)
     ctx.shadow(x,z,3.86*s,3.86*s,.81)
-    ctx.solid(x,z,.48*s,.48*s,5*height,'prop')
+    ctx.solid(x,z,.48*s,.48*s,5*height,'prop').surface='wood'
     for(let i=0;i<6;i++){
       const a=i*2.4, d=r(.27,city?.83:1.3)
       grass(x+cos(a)*d,z+sin(a)*d,r(.22,.58))
@@ -224,7 +225,7 @@ export function forest(ctx) {
       const a=r(0,tau),d=i?r(.52,1.44)*s:0,size=i?r(.09,.4)*s:s
       put(boulders,x+cos(a)*d,z+sin(a)*d,size,size*r(.51,.98),new T.Color(0xbebcb8).multiplyScalar(r(.4,1.16)),a,size*r(.6,1.4),-size*.22)
     }
-    if(s>.76) ctx.solid(x,z,s*1.18,s*1.23,s*.62,'prop')
+    if(s>.76) ctx.solid(x,z,s*1.18,s*1.23,s*.62,'prop').surface='stone'
     ctx.shadow(x,z,3.3*s,3.1*s,.71)
   }
 
@@ -284,6 +285,7 @@ export function forest(ctx) {
   ground.setIndex(faces)
   ground.computeVertexNormals()
   const hills=new T.Mesh(ground,new T.MeshLambertMaterial({map:stone.map,color:0x72735e,side:T.DoubleSide}))
+  hills.layers.set(1)
   hills.receiveShadow=true
   ctx.scene.add(hills)
   // Seed vegetation in patches, leaving open lanes through the undergrowth.
@@ -330,10 +332,11 @@ export function forest(ctx) {
   sets.push(batch(ctx.scene,plantMesh(r,true),foliage,shrubs,54,true))
   const rock=new T.IcosahedronGeometry(1,1)
   sets.push(batch(ctx.scene,rock,stone,boulders,54,true))
-  let px=1e4,pz=1e4
+  let px=1e4,pz=1e4,fast
   function refresh(x,z) {
     wind.value=performance.now()*.001
-    if((px-x)**2+(pz-z)**2<8)return
+    if((px-x)**2+(pz-z)**2<8&&fast===ctx.scene.userData.fast)return
+    fast=ctx.scene.userData.fast
     px=x;pz=z
     for(const update of sets)update(x,z)
   }

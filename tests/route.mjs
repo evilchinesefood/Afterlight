@@ -4,7 +4,7 @@ const browser=await chromium.launch({args:['--no-sandbox','--enable-unsafe-swift
 let page=await browser.newPage({viewport:{width:480,height:270}})
 page.on('pageerror',e=>console.error(e));page.on('console',m=>console.log(m.text().slice(0,500)))
 try{
-await page.goto('http://localhost:3000/?test')
+await page.goto((process.env.GAME_URL||'http://localhost:3000/')+'?test')
 await page.evaluate(()=>{localStorage.afterlight='{"quality":"low"}'})
 await page.reload()
 await page.click('#play')

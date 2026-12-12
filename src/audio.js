@@ -1,399 +1,666 @@
-// All sounds are synthesized here. One-shots are baked once, keeping combat cheap.
-const SR = 32000, tau = 2 * Math.PI
-const clamp = v => Math.max(0, Math.min(1, v))
-const random = (a,b) => a + Math.random() * (b-a)
-const noise = () => Math.random() * 2 - 1
+import { makeVoices } from './voices.js'
+import { makeAmbience } from './ambience.js'
 
-// Constant-peak resonator with approximate RMS compensation for narrow bands.
-function formant(hz, q) {
-  const w = tau * hz / SR, a = Math.sin(w) / (2*q)
-  const b = a / (1+a), c = 2 * Math.cos(w)/(1+a), d = 2*b-1
-  const scale = .45 * Math.sqrt(b)
+// Original game Foley. Render once to mono buffers, then vary layers independently.
+const SR = 32000, tau = 2*Math.PI
+const clamp = v => Math.max(0, Math.min(1, v))
+const random = (a,b) => a+Math.random()*(b-a)
+const noise = () => Math.random()*2-1
+const choose = n => Math.floor(Math.random()*n)
+
+// Constant-peak bandpass with approximate RMS compensation across bandwidths.
+function resonator(hz, q) {
+  const w=tau*hz/SR, a=Math.sin(w)/(2*q), b=a/(1+a)
+  const c=2*Math.cos(w)/(1+a), d=2*b-1, scale=.45*Math.sqrt(b)
   let x1=0, x2=0, y1=0, y2=0
-  return x => {
-    const y = scale*(x-x2) + c*y1 + d*y2
+  return x=>{
+    const y=scale*(x-x2)+c*y1+d*y2
     x2=x1; x1=x; y2=y1; y1=y
     return y
   }
 }
 
 function sound(length) {
-  const data = new Float32Array(Math.ceil(SR * length))
-  function mix(at, dur, fn) {
-    const start = Math.floor(SR*at), n = Math.min(data.length-start, Math.ceil(SR*dur))
-    for (let i=0;i<n;i++) {
-      const t = i/SR
-      data[start+i] += fn(t,i/n)*Math.min(1, (n-i)/80)
-    }
+  const data=new Float32Array(Math.ceil(SR*length))
+  function mix(at,duration,fn) {
+    const start=Math.round(SR*at)
+    const size=Math.min(data.length-start, Math.round(SR*duration))
+    for(let i=0;i<size;i++) data[start+i]+=fn(i/SR,i/size)*Math.min(1,(size-i)/80)
   }
-  // Sharp transient with exponential tail. All decays are in seconds to -60 dB.
-  function rush(at, dur, gain, hz, q=.65, attack=.001) {
-    const filter = formant(hz,q)
-    mix(at, dur, (t,u) => filter(noise())*gain*Math.exp(-6.9*u)*Math.min(t/attack,1))
+  // Exponential decays. Durations are the time to -60 dB.
+  function burst(at,duration,level,hz,q=.65,attack=.001) {
+    const filter=resonator(hz,q)
+    const decay=Math.exp(-6.9/(SR*duration))
+    mix(at,duration,t=>filter(noise())*(level*=decay)*Math.min(t/attack,1))
   }
-  function tone(at, dur, gain, start, end=start, attack=.001) {
-    let phase=0
-    mix(at, dur, (t,u) => {
-      phase += tau/SR*(end+(start-end)*Math.exp(-16*u))
-      return Math.sin(phase)*gain*Math.exp(-6.9*u)*Math.min(t/attack,1)
+  function tone(at,duration,level,start,end=start,attack=.001) {
+    const decay=Math.exp(-6.9/(SR*duration)), slide=Math.exp(-17/(SR*duration))
+    let phase=0, delta=start-end
+    mix(at,duration,t=>{
+      phase+=tau/SR*(end+(delta*=slide))
+      return Math.sin(phase)*(level*=decay)*Math.min(t/attack,1)
     })
   }
-  function click(at, gain, pitch=1) {
-    rush(at,.038,1.2*gain,3900*pitch,1.4)
-    tone(at,.038,.44*gain,2320*pitch,1920*pitch)
-    rush(at+.007,.068,1.5*gain,830*pitch)
-    tone(at+.008,.066,.37*gain,382*pitch,310*pitch)
-    tone(at+.002,.12,.08*gain,4800*pitch)
+  // Friction from cloth, surfaces, straps, and sliding parts.
+  function brush(at,duration,level,hz,q=1,grit=.4) {
+    const a=resonator(hz,q), b=resonator(hz*.7,q*1.4)
+    let rough=0
+    mix(at,duration,(t,u)=>{
+      rough=rough*.978+.022*noise()
+      return ((1-u)*a(noise())+u*b(noise()))*level*Math.sin(u*Math.PI)*(1+grit*rough*6)
+    })
   }
-  return {data, mix, rush, tone, click}
+  // A cluster of inharmonic resonances and a second, duller contact.
+  function latch(at,level,p=1,weight=1) {
+    burst(at,.024,level*1.12,5720*p,.77,.00012)
+    burst(at+.002,.038,level*.88,1970*p,2)
+    burst(at+.009,.063,level*weight*1.08,540*p,1.4)
+    tone(at+.008,.077,level*.28*weight,392*p,292*p)
+    tone(at,.061,level*.21,1350*p,1240*p,.00035)
+    tone(at+.001,.095,level*.137,3103*p)
+    tone(at+.002,.13,level*.067,4885*p)
+    burst(at+.017,.047,level*.5,3210*p,2)
+    burst(at+.031,.052,level*.24,1100*p,1.7)
+  }
+  function ring(at,level,p=1) {
+    for(const [hz,amp,s] of [[1890,.37,.16],[3057,.6,.21],[4417,.26,.28],[7522,.14,.19]]) {
+      tone(at,s,level*amp,hz*p,hz*p,.00035)
+    }
+  }
+  function cloth(at,duration,level) {
+    brush(at,duration,level,503,1)
+    brush(at,duration*.84,level*.45,3280,.65)
+    brush(at+.014,duration*.87,level*.36,960,2)
+  }
+  return {data,mix,tone,burst,brush,latch,ring,cloth}
 }
 
-function bake(send) {
-  function save(name,data,level) {
-    let peak=.0001
-    for (let j=0;j<data.length;j++) {
-      data[j]=Math.tanh(data[j]*1.55)
-      peak=Math.max(peak,Math.abs(data[j]))
+function bakeWeapons(save) {
+  const cues=[
+    [.25,.79,1.10,1.20],
+    [.44,.91,1.38,1.87,2.10],
+    [.36,1.03,1.28,1.45]
+  ]
+  for(let i=0;i<3;i++) {
+    const p=[1.12,.73,.91][i]
+    const time=[1.50,2.40,1.85][i]
+    const low=[73,49,88][i], sustain=[.37,.66,.285][i]
+    for(let j=0;j<3;j++) {
+      const a=sound(sustain*1.96+.23)
+      const {tone,burst,latch}=a
+      const f=random(.952,1.048)
+      // Acoustic snap, a short tear and a layered low impact.
+      burst(0,.018,3.3,7200,.63,.00006)
+      burst(.0007,.043,2.6,3200*f,.83,.00016)
+      burst(.001,.056,1.5,1250*p,1.2,.00019)
+      burst(.002,sustain*.52,1.24,[1170,620,1970][i]*f,1.9)
+      burst(.007,sustain,1.73,[335,173,490][i]*f,1.18)
+      tone(.0004,.042,.75,1270*f,310*p,.00024)
+      tone(.002,sustain,.83,234*p,low*f,.001)
+      tone(.011,sustain*.74,.5,low*2.85,low*1.57)
+      burst(.022,sustain*.94,.97,low*1.63,2)
+      if(i===1) {
+        burst(.009,.202,2.25,2170)
+        burst(.021,.31,1.69,435)
+        burst(.054,.21,.89,3810)
+        tone(.039,.52,.69,107,52)
+        burst(.089,.34,.89,277,.85,.014)
+      } else {
+        latch(.032,.42,p)
+        burst(.045,.076,.6,1870)
+      }
+      // Diffuse body under the longer stereo room reflections.
+      burst(.067,sustain*1.93,.64,355,.89,.017)
+      burst(.129,sustain*1.35,.28,1230,.86,.024)
+      burst(.18,sustain*1.35,.25,205,1,.031)
+      save('shot'+i+j,a,[.85,.98,.74][i],1.38)
     }
-    for(let j=0;j<data.length;j++) data[j]*=level/peak
-    send(name,data)
+
+    // Independent ejection motion, so the Rook has a pronounced second beat.
+    const e=sound(i===1?.48:.18)
+    if(i===1) {
+      e.brush(0,.117,.83,1070,1.25,1)
+      e.brush(.019,.093,.6,4310)
+      e.latch(.08,1,.77,1.25)
+      e.ring(.08,.11,1.04)
+      e.brush(.15,.143,.79,1800,1,1)
+      e.brush(.165,.12,.67,520)
+      e.latch(.265,1.11,.81,1.46)
+      e.latch(.285,.57,.92)
+    } else {
+      e.latch(0,.66,p)
+      e.ring(.008,.18,p)
+      e.burst(.03,.08,.48,4400,2.3)
+    }
+    save('cycle'+i,e,i===1?.395:.17)
+
+    // Casing bounces use independent delays, pans, gain and pitch per shot.
+    const c=sound(.77)
+    for(let n=0;n<5;n++) {
+      const at=[0,.16,.255,.312,.344][n], level=.66**n
+      c.burst(at,.024,level*1.11,4160*p,1.3,.0003)
+      c.burst(at+.003,.045,level*.81,1470*p,2.1,.0002)
+      c.ring(at,level*(i===1?.29:.62),p*(1+noise()*.012))
+      if(i===1) {
+        c.tone(at,.09,level*.28,941,813)
+        c.burst(at+.011,.047,level*.6,630)
+      }
+    }
+    c.brush(.34,.22,.073,3200,2)
+    save('case'+i,c,[.18,.194,.153][i])
+
+    const dry=sound(.22)
+    dry.latch(0,1,p,.7)
+    dry.latch([.065,.098,.045][i],.37,p*1.19,.52)
+    dry.tone(.003,.095,.17,1114*p)
+    save('empty'+i,dry,.264)
+
+    const holster=sound(.267)
+    holster.cloth(0,.184,.71)
+    holster.brush(.018,.123,.46,1860*p,1.23,.81)
+    holster.burst(.117,.117,.67,311*p)
+    holster.latch(.137,.54,p*.86,1.23)
+    save('switch'+i,holster,.215)
+
+    const draw=sound(.51)
+    draw.cloth(0,.205,.79)
+    draw.brush(.05,.127,.62,1470,1.1,.88)
+    draw.latch(.12,.5,p*.91)
+    draw.latch(.197,.85,p,i===1?1.54:1)
+    draw.burst(.208,.17,.67,278*p)
+    draw.ring(.211,.058,p*.8)
+    save('draw'+i,draw,.274)
+
+    const r=sound(time)
+    r.cloth(0,cues[i][0],.38)
+    r.brush(.03,.12,.39,1690)
+    r.latch(.116,.29,p)
+    if(i===1) {
+      // Match the successive insertions and final motion in the Rook animation.
+      for(const at of cues[i].slice(0,3)) {
+        const pitch=random(.96,1.05)
+        r.cloth(at-.28,.185,.3)
+        r.ring(at-.174,.067,.86*pitch)
+        r.brush(at-.127,.13,.41,1930)
+        r.latch(at-.063,.31,1.2*pitch,.5)
+        r.latch(at,.79,.76*pitch)
+        r.burst(at+.031,.078,.56,3030)
+        r.tone(at+.012,.145,.145,678*pitch,570*pitch)
+        r.cloth(at+.067,.14,.19)
+      }
+    } else {
+      const [release,seat]=cues[i]
+      r.latch(release,.87,p)
+      r.brush(release+.004,.137,.47,1550*p,1.7,.91)
+      r.latch(release+.084,.48,p*.9)
+      r.cloth(release+.13,(seat-release)*.58,.38)
+      r.latch(seat-.192,.27,p*1.18)
+      r.brush(seat-.13,.146,.59,1960*p,1.45,.87)
+      r.burst(seat,.112,.85,344*p,.89)
+      r.latch(seat,1,p*.86,1.53)
+      r.tone(seat+.004,.137,.38,214*p,150*p)
+      r.ring(seat+.006,.057,p)
+      r.latch(seat+.038,.34,p*1.15)
+    }
+    const back=cues[i].at(-2), forward=cues[i].at(-1)
+    r.brush(back-.123,.131,.55,1800*p,1.4,.88)
+    r.latch(back,.86,p*.91)
+    r.brush(back+.019,forward-back,.5,2770*p,1.9,.9)
+    r.latch(forward,1.03,p,1.28)
+    r.ring(forward+.002,.075,p)
+    r.cloth(forward+.022,time-forward-.022,.3)
+    save('reload'+i,r,.419)
+  }
+}
+
+function bakeMovement(save) {
+  // Alternate heel and sole timing. Add surface-specific contact, grit and scuff.
+  for (let i=0;i<4;i++) for(let j=0;j<4;j++) {
+    const s=sound(.46), f=random(.9,1.08), at=random(.042,.078)
+    const {tone,burst,brush}=s
+    const hard=i===0||i===2
+    tone(0,.155,.36,126*f,74*f,.004)
+    burst(0,.16,.91,153*f,1.8,.002)
+    burst(.009,.112,.65,381*f,1.1)
+    burst(at,.177,.95,259*f,1.5)
+    tone(at,.17,.2,104*f,61*f,.004)
+    brush(at+.018,.094,.28,464*f,2)
+    if(i===0) {
+      burst(.001,.067,.85,1780*f)
+      brush(at-.026,.152,.34,1770*f,.9,.82)
+      burst(at,.089,.55,910*f,1.4)
+    } else if(i===1) {
+      burst(.014,.27,.74,810*f)
+      brush(.027,.2,.5,3720*f,.84,.96)
+      brush(at,.27,.38,2250*f,1.78)
+      const snap=random(.067,.125)
+      burst(snap,.044,.69,1740*f,2)
+      burst(snap+.006,.062,.48,4820*f)
+    } else if(i===2) {
+      tone(.01,.18,.22,335*f,254*f)
+      burst(.005,.082,.7,2780*f,1.6)
+      burst(at,.117,.62,737*f,2.6)
+      burst(at+.024,.17,.54,1340*f,1.9)
+      brush(at+.021,.099,.22,1900*f,2.7,.73)
+    } else {
+      brush(0,.24,.48,2610*f,1.6,.8)
+      brush(.046,.241,.32,1420*f,2.3)
+      burst(at,.203,.68,533*f,1.4)
+    }
+    for(let k=0;k<[24,63,4,42][i];k++) {
+      const t=random(.006,hard?.159:.225)
+      burst(t,random(.017,.042),random(.09,.41)*(1-t*3),random(1030,6120),2.9)
+    }
+    save('step'+i+j,s,[.178,.186,.166,.153][i])
   }
 
-  // Different transient, weight and tail for each fictional weapon.
-  for (let i=0; i<3; i++) {
-    const {data,tone,rush,click} = sound(1.45)
-    const low = [68,46,81][i], sustain = [.39,.65,.24][i]
-    rush(0,.058,2.9,5100,.6,.00015)
-    rush(.002,sustain*.55,2.1,[1100,560,1650][i],1)
-    rush(.008,sustain,1.35,[290,185,340][i],1)
-    tone(.001,sustain,.98,285,low,.0006)
-    tone(.014,sustain,.45,low*2.5,low*1.27)
-    if (i===1) {
-      rush(.018,.24,1.9,2100)
-      rush(.039,.38,1.2,500)
-      tone(.04,.47,.53,98,55)
-      rush(.41,.25,.68,1400,1,.044)
-      click(.46,.74,.69)
-      click(.66,.82,.95)
-    } else {
-      click(.031,.5,1.14)
-      for (let j=0;j<3;j++) {
-        const at = .31+.2*j-.024*j*j, vol=.036/(1+j)
-        tone(at,.18,vol,3261)
-        tone(at,.24,vol*.65,5703)
-        rush(at,.036,vol*1.6,4500)
-      }
+  for(let i=0;i<3;i++) {
+    const a=sound(.4)
+    a.cloth(0,.19,.84)
+    a.cloth(.102,.13,.35)
+    a.latch(random(.05,.11),.29,random(.8,1.3))
+    a.ring(.137,.066,.77)
+    save('gear'+i,a,.061)
+    const water=sound(.4)
+    water.brush(.02,.157,.52,3720,1,.67)
+    water.burst(.004,.149,.93,1200)
+    for(let j=0;j<18;j++) {
+      const t=random(.015,.21)
+      const p=random(630,1450)
+      water.tone(t,.041,.085,p,p*1.77)
+      water.burst(t,.04,.24,p*2.2)
     }
-    rush(.085,sustain*1.8,.52,340,.8,.025)
-    rush(.136,sustain*1.6,.21,1230,.8,.025)
-    save('shot'+i,data,[.81,.93,.72][i])
-    const r = sound(1.65), p=[1.13,.78,.92][i]
-    r.rush(0,.42,.53,725,.6,.06)
-    r.click(.1,.85,p)
-    r.click(.19,.46,p*.8)
-    r.rush(.27,.27,.62,1700,1,.045)
-    r.rush(.55,.38,.66,340,.8,.08)
-    r.click(.65,1,p*.82)
-    r.click(.7,.54,p)
-    r.rush(.87,.21,.55,2600,1,.04)
-    r.click(.96,.93,p*1.1)
-    if (i!==0) r.click(1.19,.9,p*.85)
-    save('reload'+i,r.data,.36)
-    const s = sound(.43)
-    s.rush(0,.37,1,420,.6,.042)
-    s.rush(.05,.26,.51,3000,.5,.056)
-    s.click(.16,.67,p)
-    save('switch'+i,s.data,.225)
+    save('water'+i,water,.092)
   }
 
-  for (let i=0;i<2;i++) {
-    const {data,rush,tone} = sound(.47)
-    tone(0,.17,.46,115,73,.007)
-    rush(.004,.16,.86,173,1.6)
-    rush(.054,.26,.94,300,.65,.008)
-    rush(.047,.23,.58,i?2800:1200,.7,.019)
-    // Crackling leaves and grit
-    for (let j=0;j<(i?48:14);j++) {
-      const at=random(.008,.24)
-      rush(at,.034,random(.1,.56)*(1-at*3),random(1250,6510),2.5)
-    }
-    if (i) rush(.095,.36,.85,4900,.68,.031)
-    save('step'+i,data,.155)
-  }
-  for (const kind of ['stone','wood','glass','hit','kill','hurt','empty']) {
-    const {data,rush,tone,click} = sound(1.32)
-    if (kind==='glass') {
-      rush(0,.135,1.45,3300)
-      rush(.014,.46,.83,6700)
-      for (let i=0; i<80; i++) {
-        const at = Math.random()**2 * .85, p = random(1500,7100), a = random(.042,.165)*(1-at)
-        tone(at,random(.15,.47),a,p)
-        tone(at+.011,.26,a*.45,p*1.47)
-        rush(at,.043,a*1.42,5100,2)
-      }
-    } else if (kind==='stone'||kind==='wood') {
-      const wood=kind==='wood'
-      tone(0,.24,.58,wood?280:146,wood?149:61)
-      rush(.002,.27,1.45,wood?1320:520,.6)
-      rush(.022,.53,.78,wood?480:224,2)
-      for(let i=0;i<36;i++) {
-        const at=Math.random()**2*.65
-        rush(at,random(.048,.16),random(.19,.88)*(1-at),random(657,4100),2.2)
-        tone(at,.09,.12*(1-at),random(320,810),random(240,450))
-      }
-    } else if (kind==='empty') {
-      click(0,.62)
-      click(.076,.31,1.3)
-    } else {
-      tone(0,.21,.67,210,67,.001)
-      rush(.002,.16,1.8,466)
-      rush(.011,.15,1.25,1730)
-      for(let j=0;j<22;j++) {
-        tone(random(.023,.16),.037,.112,random(1200,2400),random(400,970))
-      }
-      if (kind==='kill') {
-        rush(.04,.49,1.23,225)
-        tone(.03,.38,.56,480,51)
-        tone(.06,.18,.32,1950,1150)
-      }
-      if (kind==='hurt') {
-        tone(.003,.68,1.17,146,43)
-        rush(.03,.9,1.12,250,.65,.05)
-        tone(.038,1.28,.059,2330,2130,.048)
-      }
-    }
-    save(kind,data,{glass:.39,wood:.42,stone:.37,hit:.44,kill:.56,hurt:.64,empty:.19}[kind])
-  }
-  // Noisy, irregular glottal pulses through resonances that shift with the vowel.
-  for (let i=0;i<4;i++) {
-    const crow=i===3, len=[1.41,1.2,1.65,.54][i]
-    const {data,mix} = sound(len)
-    const a=formant(crow?1090:420,5), b=formant(crow?2010:830,7)
-    const c=formant(crow?3180:1400,8), d=formant(2670,6)
+  const jump=sound(.54)
+  jump.cloth(.01,.29,.75)
+  jump.brush(0,.12,.71,1100,.88,.73)
+  jump.tone(0,.24,.44,130,73)
+  jump.latch(.099,.29,.77)
+  jump.latch(.182,.14,.99)
+  save('jump',jump,.198)
+  const land=sound(.68)
+  land.tone(.002,.29,.75,116,51,.003)
+  land.burst(0,.24,1.03,217,1.3)
+  land.burst(.051,.22,.94,132,1.8)
+  land.burst(.067,.26,.86,380)
+  land.cloth(.05,.33,.64)
+  land.cloth(.215,.26,.27)
+  land.latch(.091,.42,.7)
+  land.ring(.136,.075,.83)
+  save('land',land,.366)
+}
+
+function bakePlayer(save) {
+  for(let i=0;i<3;i++) {
+    const exhale=sound(1.27)
+    const p=random(.9,1.09)
+    exhale.brush(.003,.363,.4,1160*p,4)
+    exhale.brush(.03,.319,.27,2690*p,3)
+    exhale.brush(.423,.54,.77,627*p,2.7)
+    exhale.brush(.462,.55,.43,1160*p,4)
+    exhale.brush(.51,.581,.14,2756*p,2.4)
+    save('breath'+i,exhale,.132)
+
+    const voice=sound(.695)
+    const a=resonator(564*p,5.5), b=resonator(1212*p,8), c=resonator(2427*p,7)
     let phase=0, air=0
-    mix(0,len,(t,u)=>{
-      const pulse=Math.sin(Math.PI*u), vowel=clamp(2.1*pulse-.8+.22*Math.sin(18*t))
-      const f=[52,78,46,365][i]*(.74+.46*pulse+.18*Math.sin(t*(8+i))+.035*Math.sin(t*161))
-      air=.925*air+.075*noise()
-      phase+=tau*f/SR*(1+air*.78)
-      const drive=(Math.sin(phase*0.5)>.22?.57:1)*(Math.max(0, Math.sin(phase))**5) + noise()*(crow?.135:.061)
-      const tract=(1.32-vowel)*a(drive)+(.36+vowel)*b(drive)+.53*c(drive)+.27*d(drive)
-      return tract * Math.min(1,t*16) * pulse**.67 * (1+.42*Math.sin(26*t)*Math.cos(9*t))
+    voice.mix(.004,.31+i*.056,(t,u)=>{
+      air=.951*air+.049*noise()
+      phase+=tau/SR*p*(94+61*Math.sin(Math.PI*u*1.53)+3*Math.sin(162*t)+air*41)
+      const drive=Math.max(0,Math.sin(phase))**4+noise()*(.114+.19*u)
+      const tract=a(drive)+.73*b(drive)+.26*c(drive)
+      return (tract+.32*Math.sin(phase))*Math.min(1,32*t)*(1-u)**1.52
     })
-    save(crow?'crow':'growl'+i,data,crow?.19:.40)
+    voice.brush(.114,.42,.45,612*p,2.4)
+    save('grunt'+i,voice,.236)
+
+    const hit=sound(.49)
+    hit.tone(.001,.153,.5,267,71)
+    hit.burst(.003,.118,1.33,510*p)
+    hit.burst(.007,.077,1.37,2040*p)
+    hit.burst(.029,.167,1.12,924*p)
+    hit.burst(.042,.166,.63,263*p)
+    for(let j=0;j<21;j++) {
+      const t=random(.017,.176), f=random(350,1400)
+      hit.tone(t,.038,.129,f*1.82,f)
+      hit.burst(t,.052,.34,f*2)
+    }
+    save('hit'+i,hit,.457)
   }
 
-  for (const key of ['pickup','heal','beacon','win','lose','pulse']) {
-    const {data,rush,tone,click} = sound(key==='pulse'?.55:3.9)
-    if (key==='pickup'||key==='heal') {
-      rush(0,.33,.69,1290,.75,.01)
-      click(.035,.52)
-      tone(.02,.28,.28,622)
-      tone(.115,.38,.25,key==='heal'?1244:932)
-      if (key==='heal') rush(.07,.89,.64,2900,.7,.15)
-    } else if (key==='pulse') {
-      tone(.003,.21,.88,83,47,.023)
-      tone(.162,.25,.59,102,56,.014)
-      rush(0,.36,.68,106,1.2,.04)
-    } else if (key==='beacon') {
-      for (let i=0;i<3;i++) {
-        rush(.18*i,.23,.52,2400,1,.028)
-        tone(.18*i,.44,.43,1244,1244,.016)
-      }
-    } else {
-      const notes=key==='win'?[77.78,233.08,311.13,466.16,622.25]:[73.42,146.83,138.59,69.3,36.71]
-      notes.forEach((f,i)=>{
-        tone(i*.23,2.88,.55,f*1.01,f,.073)
-        tone(i*.23,2.3,.18,f*2.01,f*2.01,.046)
-      })
-      rush(0,2.34,1.39,128,.5,.065)
-    }
-    save(key,data,{pickup:.22,heal:.26,beacon:.23,win:.37,lose:.38,pulse:.22}[key])
+  const shove=sound(.514)
+  shove.cloth(0,.21,.69)
+  shove.brush(.036,.166,.66,184)
+  shove.brush(.066,.136,.4,940)
+  shove.latch(.091,.34,.74)
+  shove.cloth(.25,.183,.41)
+  save('shove',shove,.238)
+  const pulse=sound(.498)
+  pulse.tone(.003,.21,.88,83,47,.023)
+  pulse.tone(.162,.25,.59,102,56,.014)
+  pulse.burst(0,.36,.68,106,1.2,.04)
+  save('pulse',pulse,.208)
+  const kill=sound(.55)
+  kill.burst(.001,.145,1.31,1225)
+  kill.burst(.021,.311,1.12,305)
+  kill.tone(.008,.211,.78,490,62)
+  kill.tone(.026,.161,.19,2081,1240)
+  kill.ring(.027,.073,.63)
+  save('kill',kill,.36)
+  const hurt=sound(1.26)
+  hurt.burst(0,.142,1.31,1170)
+  hurt.burst(.01,.397,1.27,294)
+  hurt.tone(.008,.68,.91,146,42)
+  hurt.tone(.036,1.19,.052,2380,2120,.052)
+  hurt.cloth(.105,.41,.46)
+  save('hurt',hurt,.563)
+}
+
+function bakeSignals(save) {
+  const pickup=sound(.67)
+  pickup.cloth(0,.233,.67)
+  pickup.latch(.033,.72,1.1)
+  pickup.ring(.089,.131,.77)
+  pickup.tone(.03,.28,.23,622)
+  pickup.tone(.131,.43,.19,932)
+  save('pickup',pickup,.237)
+  const heal=sound(1.15)
+  heal.cloth(0,.173,.52)
+  heal.latch(.026,.35,1.25)
+  for(let i=0;i<32;i++) {
+    const at=.125+.0037*i+random(0,.003)
+    heal.burst(at,.022,random(.21,.58),random(1470,4860),1.3)
+  }
+  heal.cloth(.244,.22,.68)
+  heal.burst(.36,.49,.59,1190,1.34,.035)
+  heal.brush(.414,.322,.29,3710)
+  heal.tone(.485,.49,.11,622,622,.015)
+  heal.tone(.582,.518,.105,1244,1244,.021)
+  save('heal',heal,.26)
+  const beacon=sound(1.68)
+  beacon.latch(.013,.68,.77)
+  beacon.brush(.053,.194,.55,2770,1.3)
+  for(let j=0;j<3;j++) {
+    beacon.burst(.176+.18*j,.197,.36,2860,2,.02)
+    beacon.tone(.176+.18*j,.44,.39,1244,1244,.014)
+  }
+  beacon.brush(.681,.46,.19,1680,2.4)
+  save('beacon',beacon,.291)
+  for(const win of [true,false]) {
+    const s=sound(4.53)
+    const notes=win?[77.78,233.08,311.13,466.16,622.25]:[73.42,146.83,138.59,69.3,36.71]
+    notes.forEach((f,j)=>{
+      s.tone(j*.23,3.48,.41,f*1.01,f,.073)
+      s.tone(j*.23,2.96,.17,f*2.01,f*2.01,.046)
+      s.tone(j*.23+.012,2.48,.16,f*.997,f*.997,.029)
+    })
+    s.burst(0,2.34,1.39,128,.5,.065)
+    save(win?'win':'lose',s,win?.355:.361)
   }
 }
 
-export function makeAudio() {
-  let ac, master, bus, echo, wind, tension, woodlands
-  let nextCrow=3, nextAlarm=8, nextPulse=0, lastUpdate=-1
-  let volumeLevel=.82, live=false, lastGrowl=-1
+let library
+function soundLibrary(ac) {
+  if(library) return library
   const clips={}
-  function save(name,data) {
-    const buffer=new AudioBuffer({numberOfChannels:1,length:data.length,sampleRate:SR})
-    buffer.copyToChannel(data,0)
-    clips[name]=buffer
+  function save(key,{data},level,drive=1.09) {
+    let peak=.0001
+    for(let i=0;i<data.length;i++) {
+      data[i]=Math.tanh(data[i]*drive)
+      peak=Math.max(peak,Math.abs(data[i]))
+    }
+    const buffer=ac.createBuffer(1,data.length,SR)
+    const dst=buffer.getChannelData(0)
+    for(let i=0;i<data.length;i++) dst[i]=data[i]*level/peak
+    clips[key]=buffer
   }
-  if (window.AudioContext) bake(save)
+  bakeWeapons(save)
+  bakeMovement(save)
+  bakePlayer(save)
+  bakeSignals(save)
+  library=clips
+  return clips
+}
 
+function makeMixer(ac,volume) {
+  function gain(value,out) {
+    const g=ac.createGain()
+    g.gain.value=value
+    g.connect(out)
+    return g
+  }
+  const master=gain(volume,ac.destination)
+  // Soft-limiting curve above -3 dB keeps stacked impacts away from hard clipping.
+  const ceiling=ac.createWaveShaper()
+  ceiling.curve=Float32Array.from({length:2049},(_,i)=>{
+    const x=(i-1024)/1024, a=Math.abs(x)
+    return a<.706?x:Math.sign(x)*(.706+.27*Math.tanh((a-.706)/.27))
+  })
+  ceiling.connect(master)
+  const bus=ac.createDynamicsCompressor()
+  bus.threshold.value=-8
+  bus.knee.value=6
+  bus.ratio.value=5.5
+  bus.attack.value=.002
+  bus.release.value=.16
+  bus.connect(ceiling)
+
+  // Two spatial scales. Fast stereo reflections for enclosed rooms, longer and
+  // less correlated returns on the street. One shared tail for all emitters.
+  const tail=gain(.34,bus), room=gain(0,bus)
+  const echo=ac.createGain()
+  const convolver=ac.createConvolver()
+  const ir=ac.createBuffer(2,Math.round(ac.sampleRate*1.44),ac.sampleRate)
+  for(let ch=0;ch<2;ch++) {
+    const data=ir.getChannelData(ch)
+    let low=0, level=1
+    const decay=Math.exp(-4.94/ac.sampleRate)
+    for(let n=0;n<data.length;n++) {
+      low=low*.69+noise()*.31
+      if(n>.036*ac.sampleRate) data[n]=low*(level*=decay)
+    }
+    for (const time of [.049,.083,.144,.204,.291]) {
+      data[Math.round((time+random(-.007,.007))*ac.sampleRate)]+=5*Math.exp(-time*5)
+    }
+  }
+  convolver.buffer=ir
+  echo.connect(convolver).connect(tail)
+  for(const [pan,delay] of [[-.87,.013],[.84,.021]]) {
+    const tap=ac.createDelay(.1), p=ac.createStereoPanner()
+    p.pan.value=pan
+    tap.delayTime.value=delay
+    echo.connect(tap).connect(p).connect(room)
+  }
+  const environment=gain(1,bus)
+  function duck() {
+    const now=ac.currentTime
+    const g=environment.gain
+    g.cancelScheduledValues(now)
+    g.setTargetAtTime(.69,now,.014)
+    g.setTargetAtTime(1,now+.071,.16)
+  }
+  function update(forest,inside) {
+    const now=ac.currentTime
+    tail.gain.setTargetAtTime(inside?.45:.36-.217*forest,now,.27)
+    room.gain.setTargetAtTime(inside?.235:0,now,.159)
+  }
+  return {master,bus,echo,environment,update,duck}
+}
+
+// Providing an OfflineAudioContext leaves the rendering clock to the caller.
+// Start once and await .ready before scheduling events for an offline capture.
+export function makeAudio(context) {
+  let ac, clips, mixer, ambience, voices, live=false, volumeLevel=.82
+  let ready=Promise.resolve()
+  let reloadTrack, lastStep=-2, lastLanding=-2, lastUpdate=-1, lastBurst=-1
+  let rain=0, forest=0, inside=false, surface=0, foot=1, exertion=0
+  let nextPulse=0, nextBreath=0
+  const previous={}
+  function variant(prefix,count=3) {
+    let i=choose(count)
+    if(i===previous[prefix]) i=(i+1+choose(count-1))%count
+    previous[prefix]=i
+    return prefix+i
+  }
   function init() {
-    if (!window.AudioContext) return
-    ac=new AudioContext({latencyHint:'interactive'})
-    const gain=(value,out)=>{
-      const g=ac.createGain()
-      g.gain.value=value
-      g.connect(out)
-      return g
-    }
-    master=gain(volumeLevel,ac.destination)
-    bus=ac.createDynamicsCompressor()
-    bus.threshold.value=-10
-    bus.knee.value=10
-    bus.ratio.value=6
-    bus.attack.value=.003
-    bus.release.value=.19
-    bus.connect(master)
-
-    // Shared stereo reflections, with a longer diffuse tail in town.
-    const convolver=ac.createConvolver()
-    const ir=ac.createBuffer(2,Math.floor(ac.sampleRate*1.42),ac.sampleRate)
-    for(let i=0;i<2;i++) {
-      const channel=ir.getChannelData(i)
-      let low=0
-      for(let n=0;n<channel.length;n++) {
-        const t=n/ac.sampleRate
-        low=low*.67+noise()*.33
-        if(t>.025) channel[n]=low*Math.exp(-t*4.8)
-      }
-      for (const time of [.041,.086,.171,.28]) channel[Math.floor((time+.003*i)*ac.sampleRate)]+=5*Math.exp(-time*6)
-    }
-    convolver.buffer=ir
-    echo=gain(.39,bus)
-    convolver.connect(echo)
-    echo.input=convolver
-    // Stereo air and rustling canopy. Slow automation runs entirely in Web Audio.
-    const airBuffer=ac.createBuffer(1,SR*5,SR)
-    const airData=airBuffer.getChannelData(0)
-    for(let n=0;n<airData.length;n++) airData[n]=noise()
-    const osc=(hz,level,out,type='sine')=>{
-      const o=ac.createOscillator()
-      o.frequency.value=hz
-      o.type=type
-      o.connect(gain(level,out))
-      o.start()
-    }
-    function layer(freq,level,pan,rate,out) {
-      const n=ac.createBufferSource()
-      const filter=ac.createBiquadFilter()
-      const panner=ac.createStereoPanner()
-      panner.pan.value=pan
-      filter.type='bandpass'
-      filter.frequency.value=freq
-      filter.Q.value=1.45
-      n.buffer=airBuffer
-      n.loop=true
-      n.playbackRate.value=rate
-      n.connect(filter).connect(panner)
-      const g=gain(level,out)
-      panner.connect(g)
-      osc(.065*rate,level*.52,g.gain)
-      osc(.123*rate,freq*.33,filter.frequency)
-      n.start(0,random(0,4.8))
-    }
-    const ambience=gain(.57,bus)
-    wind=gain(1,ambience)
-    woodlands=gain(.08,ambience)
-    tension=gain(0,ambience)
-    layer(142,.38,-.51,.73,wind)
-    layer(272,.23,.65,.94,wind)
-    layer(670,.067,-.32,.82,wind)
-    layer(3200,.054,.47,1.21,woodlands)
-    layer(1380,.094,-.5,.89,woodlands)
-    const drone=gain(.037,ambience)
-    osc(.061,.014,drone.gain)
-    for(const hz of [38.89,58.27,77.78,78.05,116.54,155.56]) {
-      osc(hz,Math.min(.63,43/hz),drone)
-    }
-    for(const hz of [73.42,74.1,110,146.83,219.6,220.3,233.08]) {
-      osc(hz,.015,tension,'triangle')
-    }
+    if(!context&&!window.AudioContext) return
+    ac=context||new AudioContext({latencyHint:'interactive'})
+    mixer=makeMixer(ac,volumeLevel)
+    voices=makeVoices(ac,mixer.bus,mixer.echo)
+    ambience=makeAmbience(ac,mixer.environment,mixer.echo)
+    clips=soundLibrary(ac)
+    ready=Promise.all([voices.ready,ambience.ready])
   }
-
-  function emit(key,vol,pan,rate,at=0) {
-    if (!clips[key]) return
-    const source=ac.createBufferSource()
+  function emit(key,vol=1,pan=0,rate=1,delay=0,wet=true) {
+    if(!clips[key]) return
+    const source=ac.createBufferSource(), p=ac.createStereoPanner()
+    const gain=ac.createGain()
     source.buffer=clips[key]
     source.playbackRate.value=rate
-    const p=ac.createStereoPanner()
-    p.pan.value=Math.min(1,Math.max(-1,pan))
-    const g=ac.createGain()
-    g.gain.value=vol
-    source.connect(g).connect(p)
-    p.connect(bus)
-    p.connect(echo.input)
-    source.start(ac.currentTime+at)
+    p.pan.value=Math.max(-1,Math.min(1,pan))
+    gain.gain.value=vol
+    source.connect(gain).connect(p)
+    p.connect(mixer.bus)
+    if(wet) p.connect(mixer.echo)
+    source.start(ac.currentTime+delay)
+    return {source,gain}
   }
-  function play(name,param=0,pan=0) {
-    if (!live) return
-    let level=1, rate=random(.96,1.04)
-    if (name==='growl') {
-      if (ac.currentTime-lastGrowl<.33) return
-      lastGrowl=ac.currentTime
-      level=clamp(param)
-      name+=Math.floor(random(0,3))
-      rate=random(.82,1.21)
-    } else if (['shot','reload','switch','step'].includes(name)) {
-      if (name==='step') rate=random(.86,1.16)
-      name+=Number(param)
-    } else if (name==='win'||name==='lose') rate=1
-    emit(name,level,pan,rate)
-  }
-  function alarm(now) {
-    const o=ac.createOscillator(), g=ac.createGain(), p=ac.createStereoPanner()
-    o.type='triangle'
-    o.frequency.setValueAtTime(311,now)
-    for (let i=0;i<3;i++) {
-      o.frequency.exponentialRampToValueAtTime(489,now+1.12+i*2.7)
-      o.frequency.exponentialRampToValueAtTime(311,now+2.7+i*2.7)
-    }
-    g.gain.setValueAtTime(0,now)
-    g.gain.linearRampToValueAtTime(.012,now+2.8)
-    g.gain.linearRampToValueAtTime(0,now+8.1)
-    p.pan.value=random(-.8,.8)
-    o.connect(g).connect(p)
-    p.connect(bus)
-    p.connect(echo.input)
-    o.start(now)
-    o.stop(now+8.1)
-  }
-  function update(danger=0,forest=0) {
-    if (!live) return
+  function interruptReload() {
+    if(!reloadTrack) return
     const now=ac.currentTime
-    if (now-lastUpdate<.066) return
+    reloadTrack.gain.gain.setTargetAtTime(0,now,.005)
+    reloadTrack.source.stop(now+.031)
+    reloadTrack=null
+  }
+  function fire(i) {
+    const now=ac.currentTime, isBurst=now-lastBurst<.18
+    lastBurst=now
+    const eject=i===1?.32:0
+    const soft=!inside&&(surface===1||surface===3||(lastStep<0&&forest>.56))
+    const casingDelay=eject+random(.41,.555)
+    const casingPan=random(.36,.88)
+    mixer.duck()
+    emit(variant('shot'+i),isBurst?.89:1,random(.015,.069),random(.962,1.033))
+    emit('cycle'+i,1,.196,random(.965,1.033),eject)
+    emit('case'+i,soft?.34:1,casingPan,random(.87,1.127),casingDelay)
+    if(soft) emit(variant('step1',4),.23,casingPan,1.35,casingDelay)
+  }
+  function move(name,i,pan) {
+    const now=ac.currentTime
+    surface=i
+    const stepKey=()=>variant('step'+surface,4)
+    if(name==='step') {
+      if(now-lastLanding<.15||now-lastStep<.134) return
+      const run=now-lastStep<.32
+      lastStep=now
+      if(run) exertion=clamp(exertion+.085)
+      foot*=-1
+      const rate=random(.90,1.10)*(run?1.08:1)
+      emit(stepKey(),run?1.19:1,pan||foot*.132,rate)
+      emit(variant('gear'),run?1.16:.79,-foot*.175,random(.91,1.12),.018,false)
+      if(rain>.1&&!inside) emit(variant('water'),rain,.125*foot,rate,.009)
+    } else if(name==='jump') {
+      emit(stepKey(),.81,.13,1.14)
+      emit('jump',1,0,random(.914,1.089))
+      emit(variant('grunt'),.57,0,1.13,.057,false)
+      exertion=clamp(exertion+.144)
+    } else {
+      lastLanding=now
+      emit('land',1,0,random(.934,1.073))
+      emit(stepKey(),1.15,-.174,.864)
+      emit(stepKey(),1,.158,.96,.066)
+      if(rain>.1&&!inside) emit(variant('water'),rain*1.25,0,.92)
+    }
+  }
+  function play(name,param,pan=0) {
+    if(!live) return
+    const i=Number(param)||0
+    if(['draw','switch','shot','shove','reload','win','lose'].includes(name)) interruptReload()
+    switch(name) {
+      case 'shot': fire(i); break
+      case 'reload':
+        reloadTrack=emit('reload'+i,1,.078,1)
+        break
+      case 'draw': case 'switch':
+        emit(name+i,1,.109,random(.966,1.05))
+        emit(variant('gear'),.72,-.22,.971,0,false)
+        break
+      case 'empty':
+        emit('empty'+i,1,.09,random(.954,1.054))
+        break
+      case 'step': case 'jump': case 'land':
+        move(name,i,pan)
+        break
+      case 'dirt':
+        emit(variant('step1',4),.53,pan,random(1.18,1.44))
+        emit(variant('gear'),.32,pan,.81,.018,false)
+        break
+      case 'glass': case 'wood': case 'stone': case 'metal':
+        ambience.play(name,i,pan)
+        break
+      case 'hit': case 'kill':
+        emit(variant('hit'),1,pan*.72,random(.86,1.16),.032)
+        if(name==='kill') emit('kill',1,pan*.55,random(.961,1.119),.047)
+        voices.play(name,param,pan)
+        break
+      case 'groan': case 'growl': case 'attack':
+        voices.play(name,param,pan)
+        break
+      case 'shove': case 'hurt':
+        emit(name,1,pan,random(.937,1.061))
+        emit(variant('grunt'),name==='hurt'?1.23:.91,0,random(.9,1.09),.034,false)
+        break
+      case 'win': case 'lose':
+        exertion=0
+        emit(name)
+        break
+      default:
+        emit(name,1,pan,random(.97,1.03))
+    }
+  }
+  function update(danger=0,woods=0,health=1,indoors=false,rainfall=0) {
+    if(!live) return
+    const now=ac.currentTime
+    const dt=now-lastUpdate
+    if(dt<.055) return
     lastUpdate=now
     danger=clamp(danger)
-    forest=clamp(forest)
-    tension.gain.setTargetAtTime(danger,now,.6)
-    wind.gain.setTargetAtTime(1-.24*danger,now,.6)
-    woodlands.gain.setTargetAtTime(.08+forest,now,.85)
-    echo.gain.setTargetAtTime(.39-.25*forest,now,.75)
-    if (now>nextCrow) {
-      const pan=random(-.9,.9), rate=random(.79,1.08)
-      for(let j=0;j<3;j++) emit('crow',.35+forest*.28,pan,rate+random(-.06,.06),.67*j)
-      nextCrow=now+random(14,32)
+    forest=clamp(woods)
+    rain=clamp(rainfall)
+    inside=!!indoors
+    mixer.update(forest,inside)
+    ambience.update(danger,forest,health,inside,rain)
+    exertion=Math.max(0,exertion-dt*.147)
+    const injury=clamp(1-health/.59)
+    const stress=Math.max(injury,danger*.82,exertion*.73)
+    if(stress>.34&&now>=nextPulse) {
+      emit('pulse',stress*.94,0,.96+stress*.18,0,false)
+      nextPulse=now+1.05-stress*.588
     }
-    if (now>nextAlarm) {
-      if (forest<.45) alarm(now)
-      nextAlarm=now+random(30,62)
-    }
-    if (danger>.37 && now>nextPulse) {
-      emit('pulse',danger,0,.96+danger*.18)
-      nextPulse=now+1.07-danger*.57
+    if(stress>.38&&now>=nextBreath) {
+      emit(variant('breath'),stress*.99,0,random(.81,.94)+stress*.18,0,false)
+      nextBreath=now+random(2.27,2.75)-stress*.94
     }
   }
   return {
+    get ready() { return ready },
     start() {
-      if (!ac) init()
-      if (!ac) return
+      if(!ac) init()
+      if(!ac) return
       live=true
-      if (ac.state!=='running') ac.resume().catch(()=>{})
+      if(!context&&ac.state!=='running') ac.resume().catch(()=>{})
     },
     pause() {
       live=false
-      if (ac) ac.suspend().catch(()=>{})
+      if(ac&&!context) ac.suspend().catch(()=>{})
     },
     volume(value) {
       volumeLevel=clamp(value)
-      if (master) master.gain.setTargetAtTime(volumeLevel,ac.currentTime,.023)
+      if(mixer) mixer.master.gain.setTargetAtTime(volumeLevel,ac.currentTime,.023)
     },
-    play, update,
+    play,update
   }
 }
+

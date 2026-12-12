@@ -1,9 +1,11 @@
+import {mkdirSync} from 'node:fs'
+mkdirSync('shots',{recursive:true})
 import {chromium} from 'playwright'
 const browser=await chromium.launch({args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage'],executablePath:process.env.CHROME||'/usr/bin/chromium'})
 let page=await browser.newPage({viewport:{width:1600,height:900}})
 page.on('pageerror',e=>console.error(e));page.on('console',m=>console.log(m.text().slice(0,700)))
 try{
-await page.goto('http://localhost:3000/?test')
+await page.goto((process.env.GAME_URL||'http://localhost:3000/')+'?test')
 await page.evaluate(()=>{localStorage.afterlight='{"quality":"high","muted":true}'})
 await page.reload()
 await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(600)
@@ -17,7 +19,7 @@ await page.evaluate(()=>{
  const frames=(n)=>{for(let i=0;i<n;i++)tick(1/60)}
  const press=(k)=>{pressed.add(k);frames(1)}
  const view=(x,z,a=0,b=0)=>{pos.set(x,1.62,z);look(a,b);frames(1)}
- const take=(type)=>{let t=loot.items.find(a=>a.type===type&&!a.taken);view(t.x,t.z+1.28);press('KeyE');frames(23)}
+ const take=(type)=>{let t=loot.items.find(a=>a.type===type&&!a.taken);view(t.x,t.z+1.28);press('KeyE');frames(38)}
  window.fixture={frames,view,take,press}
 })
 const shot=async(name,fn)=>{

@@ -1,5 +1,7 @@
 import {chromium} from 'playwright'
-const browser=await chromium.launch({args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage'],executablePath:process.env.CHROME||'/usr/bin/chromium'})
+const mesa=process.env.MESA==='1'
+const glArgs=mesa?['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl']:['--enable-unsafe-swiftshader']
+const browser=await chromium.launch({headless:!mesa,args:['--no-sandbox',...glArgs,'--disable-dev-shm-usage'],executablePath:process.env.CHROME||'/usr/bin/chromium'})
 let page=await browser.newPage({viewport:{width:1280,height:720}})
 page.on('pageerror',e=>console.error(e));page.on('console',m=>console.log(m.text().slice(0,300)))
 page.setDefaultTimeout(100000)
@@ -22,6 +24,7 @@ console.log(await page.evaluate(async()=>{
  for(let i=0;i<14;i++)await frame()
  return {fps:14000/(performance.now()-start)}
 }))
+if(process.env.SNAPSHOT)await page.screenshot({path:process.env.SNAPSHOT})
 await page.mouse.down();await page.mouse.up()
 await page.waitForFunction(()=>document.querySelector('#mag').textContent==='11')
 await page.keyboard.press('p')

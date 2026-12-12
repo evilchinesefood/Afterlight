@@ -1,30 +1,338 @@
 import * as T from 'three'
 import {texture} from './world'
 const V=T.Vector3,r=Math.random
+const colors={
+ metal:[0x49515b,0x929ba7,0xb8ae9d],stone:[0x9a938a,0x746b62,0xc3b8a9],
+ dirt:[0x57422a,0x796549,0x4e3925],wood:[0x724627,0x96663d,0xcc9667],
+ wall:[0x983f22,0x8a4f3d,0xc38560,0xab9984],blood:[0x810b03,0x9b0a04,0x400306]
+}
+
+// Four procedural masks shared by atmospheric particles and persistent marks.
+// Bleed is kept away from the borders so the masks filter cleanly in motion.
+function impactAtlas(){
+ return texture(512,g=>{
+  g.fillStyle='white'
+  const image=g.createImageData(256,256)
+  const noise=Array.from({length:5},(_,j)=>{
+   const n=5<<j
+   const data=Float32Array.from({length:(n+1)**2},r)
+   return (x,y)=>{
+    x*=n;y*=n
+    const u=x|0,v=y|0,i=u+v*(n+1),a=x-u,b=y-v
+    return (1-b)*(data[i]*(1-a)+data[i+1]*a)+b*(data[i+n+1]*(1-a)+data[i+n+2]*a)
+   }
+  })
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+   let f=0
+   for(let j=0;j<5;j++)f+=noise[j](x/256,y/256)*.45*.61**j
+   const a=Math.max(0,1-Math.hypot(x-128,y-128)/121)
+   const i=(x+y*256)*4
+   image.data[i]=image.data[i+1]=image.data[i+2]=255
+   image.data[i+3]=255*Math.min(1,a**1.52*(.32+f*f*6))
+  }
+  g.putImageData(image,0,0)
+  function splatter(x,y,n){
+   for(let i=0;i<n;i++){
+    const angle=r()*6.283,d=r()**1.4*106,sz=.64+r()**3*(12-d*.088)
+    g.globalAlpha=.5+.5*r()
+    g.beginPath()
+    g.ellipse(x+Math.cos(angle)*d,y+Math.sin(angle)*d,sz*1.4,sz,angle,0,6.29)
+    g.fill()
+   }
+   g.globalAlpha=1
+  }
+  // Blood spatter
+  splatter(384,128,295)
+  // Point of impact
+  const shine=g.createRadialGradient(128,384,0,128,384,121)
+  for(const [s,a] of [[0,1],[.09,.97],[.24,.42],[.6,.087],[1,0]])shine.addColorStop(s,'rgba(255,255,255,'+a+')')
+  g.fillStyle=shine;g.fillRect(0,256,256,256)
+  // Chipped, scorched rim with a dark central divot
+  g.fillStyle='#918578';splatter(384,384,180)
+  for(const [size,col] of [[57,'#c1b49f'],[47,'#3c3530'],[38,'#110d09']]){
+   g.fillStyle=col;g.beginPath()
+   for(let i=0;i<44;i++){
+    const a=i*.1428,s=size*(r()*.34+.8)
+    g.lineTo(384+s*Math.cos(a),384+s*Math.sin(a))
+   }
+   g.fill()
+  }
+ })
+}
+
+// A bounded, packed live range. Reuse entries and GPU buffers on every burst.
+function pool(max){
+ const entries=Array.from({length:max},()=>({
+  p:new V(),v:new V(),size:new V(),tint:new T.Color(),q:new T.Quaternion()
+ }))
+ let count=0,next=0
+ return {
+  spawn(origin,life){
+   const d=entries[count<max?count++:next++%max]
+   d.p.copy(origin);d.v.set(0,0,0);d.life=d.t=life
+   return d
+  },
+  advance(dt,fn){
+   let i=0
+   while(i<count){
+    const d=entries[i]
+    d.t-=dt
+    if(d.t<=0||fn(d,i,dt)===false){
+     entries[i]=entries[--count];entries[count]=d
+    }else i++
+   }
+   return count
+  },
+  clear(){count=next=0}
+ }
+}
+
+function impactEffects(scene){
+ const atlas=impactAtlas()
+ const helper=new T.Object3D(),axisZ=new V(0,0,1),axisY=new V(0,1,0)
+ const normal=new V(),temp=new V(),vel=new V(),rot=new T.Quaternion(),hot=new T.Color(8,2.26,.17)
+ const range=(a,b)=>a+r()*(b-a)
+ const batches=[]
+ function instanced(name,geo,mat,max){
+  const o=new T.InstancedMesh(geo,mat,max)
+  o.name=name;o.frustumCulled=false;o.count=0;o.visible=false
+  o.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(o);batches.push(o)
+  return o
+ }
+ function submit(o,n){
+  o.count=n;o.visible=n>0
+  if(!n)return
+  for(const attr of [o.instanceMatrix,o.instanceColor,o.geometry.attributes.info]){
+   if(!attr)continue
+   attr.clearUpdateRanges();attr.addUpdateRange(0,n*attr.itemSize);attr.needsUpdate=true
+  }
+ }
+ const fragments=pool(440),streaks=pool(112),motes=pool(145),decals=pool(110)
+ const geo=new T.BoxGeometry()
+ // Fractured silhouettes. Keep each repeated corner aligned across faces.
+ const pos=geo.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+  pos.setXYZ(i,x+.44*y*z,y+.29*x*z,z-.35*x*y)
+ }
+ geo.computeVertexNormals()
+ const solid=instanced('Chips and splinters',geo,new T.MeshLambertMaterial({flatShading:true}),440)
+ const glass=instanced('Window shards',new T.TetrahedronGeometry(1),
+   new T.MeshPhongMaterial({color:0xc0dde6,emissive:0x325162,transparent:true,opacity:.63,
+    depthWrite:false,specular:0xffffff,shininess:15,flatShading:true}),440)
+ // Camera-facing, tapered streaks. The incandescent core contracts as it cools.
+ const spark=instanced('Hot fragments',new T.PlaneGeometry(),new T.ShaderMaterial({
+  transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`
+   varying vec2 local;
+   varying vec3 heat;
+   void main(){
+    vec4 p=modelViewMatrix*instanceMatrix[3];
+    vec3 trail=mat3(modelViewMatrix)*instanceMatrix[2].xyz;
+    vec2 sideways=normalize(vec2(-trail.y,trail.x)+.000001);
+    float width=length(instanceMatrix[0].xyz);
+    p.xyz+=trail*(position.y-.25);
+    p.xy+=sideways*(position.x*width*7.);
+    gl_Position=projectionMatrix*p;
+    local=uv;
+    heat=instanceColor;
+   }`,
+  fragmentShader:`
+   varying vec2 local;
+   varying vec3 heat;
+   void main(){
+    float line=abs(local.x*2.-1.);
+    float head=smoothstep(0.,.84,local.y)*(1.-smoothstep(.81,1.,local.y));
+    float streak=exp(-line*line*77.)*head;
+    float aura=pow(1.-line,2.)*head*.21;
+    vec3 tint=mix(heat*vec3(1.,.32,.05),heat,head);
+    gl_FragColor=vec4(tint,streak+aura);
+   }`
+ }),112)
+ spark.renderOrder=5
+ function cards(billboard,max){
+  const plane=new T.PlaneGeometry()
+  plane.setAttribute('info',new T.InstancedBufferAttribute(new Float32Array(max*4),4).setUsage(T.DynamicDrawUsage))
+  const mat=new T.ShaderMaterial({
+    uniforms:{tex:{value:atlas}},transparent:true,depthWrite:false,
+    polygonOffset:!billboard,polygonOffsetFactor:-2,polygonOffsetUnits:-1,
+    vertexShader:`
+     attribute vec4 info;
+     varying vec2 tile;
+     varying vec4 tint;
+     void main(){
+      vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+      ${billboard?'c.xy+=mat2(instanceMatrix)*position.xy;':'c=modelViewMatrix*instanceMatrix*vec4(position,1.);'}
+      gl_Position=projectionMatrix*c;
+      tile=.5*(uv+info.xy);
+      tint=vec4(instanceColor,info.z*(1.-smoothstep(32.,68.,-c.z)));
+     }`,
+    fragmentShader:`
+     uniform sampler2D tex;
+     varying vec2 tile;
+     varying vec4 tint;
+     void main(){gl_FragColor=texture2D(tex,tile)*tint;}`
+  })
+  const o=instanced(billboard?'Impact plumes':'Surface marks',plane,mat,max)
+  o.renderOrder=billboard?4:1
+  return o
+ }
+ const plume=cards(true,145),mark=cards(false,110)
+ function sprite(o,i,d,alpha){
+  helper.position.copy(d.p);helper.updateMatrix()
+  o.setMatrixAt(i,helper.matrix);o.setColorAt(i,d.tint)
+  o.geometry.attributes.info.setXYZW(i,d.tile&1,d.tile>>1,alpha,0)
+ }
+ function puff(p,tile,col,size,life,opacity){
+  const d=motes.spawn(p,life)
+  d.tile=tile;d.tint.set(col);d.diameter=size;d.angle=r()*6.28;d.opacity=opacity
+  d.spin=range(-1,1);d.v.set(range(-.3,.3),range(.4,1),range(-.3,.3))
+  return d
+ }
+ function stain(p,axis,diameter,isBlood,surface=null){
+  const d=decals.spawn(p,range(15,24))
+  d.tile=isBlood?3:1;d.surface=surface;d.tint.set(isBlood?0x590401:0xffffff)
+  d.size.set(diameter,diameter*range(.73,1),1)
+  d.q.setFromUnitVectors(axisZ,axis).multiply(rot.setFromAxisAngle(axisZ,r()*6.28))
+  d.p.addScaledVector(axis,.009)
+ }
+ function face(o,dir,b){
+  normal.copy(dir).negate()
+  if(!b){
+    if(o.y<.09&&dir.y<0)normal.copy(axisY)
+    return
+  }
+  let shortest=Infinity
+  for(const a of ['x','y','z'])for(const s of [-1,1]){
+   const distance=Math.abs(o[a]-(s<0?b.min:b.max)[a])
+   if(distance<shortest){
+    shortest=distance;normal.set(0,0,0);normal[a]=s
+   }
+  }
+ }
+ function burst(origin,dir,kind,b=null,n=8,collider=b){
+  if(kind==='door')kind='wood'
+  if(kind==='prop')kind='metal'
+  const blood=kind==='blood',pane=kind==='glass',metal=kind==='metal',wood=kind==='wood'
+  const palette=colors[kind]||colors.stone
+  face(origin,dir,collider)
+  if(blood){
+   for(let i=0;i<3;i++){
+    const d=puff(origin,i===2?2:3,i?0x9f0702:0x4a0302,range(.51,.99),range(.18,.33),.94)
+    d.v.addScaledVector(dir,i===0?-1.4:.8);d.v.x+=range(-.94,.94)
+   }
+  }else{
+   if(!b&&!pane&&(collider||origin.y<.09))stain(origin,normal,wood?.15:.115,false,collider)
+   temp.copy(origin).addScaledVector(normal,.05)
+   const glow=puff(temp,0,metal?0xffc960:0xffc27b,metal?.94:.41,.107,.94)
+   glow.tint.multiplyScalar(metal?6:2.7);glow.v.set(0,0,0)
+   const tint=wood?0xab8d67:kind==='dirt'?0x927452:kind==='wall'?0xbe8a67:pane?0xbecdd3:0xbbb8af
+   for(let i=0;i<(b?13:metal||pane?1:3);i++){
+    if(b)temp.set(range(b.min.x,b.max.x),range(b.min.y,b.max.y),range(b.min.z,b.max.z))
+    const d=puff(temp,2,tint,b?range(.85,1.9):range(.38,.84),b?range(.7,1.78):range(.28,.68),pane?.23:.52)
+    d.v.addScaledVector(normal,b?range(-1.1,1.1):range(.19,1.14))
+   }
+   if(metal||pane||kind==='stone'||kind==='wall'){
+    const k=metal?(b?42:19):pane?8:4
+    for(let i=0;i<k;i++){
+     const d=streaks.spawn(origin,range(.085,metal?.37:.21))
+     d.v.set(range(-1,1),range(-.63,1),range(-1,1)).addScaledVector(normal,.54)
+     d.v.normalize().multiplyScalar(range(3,metal?13:7))
+     d.tint.copy(hot)
+     if(pane)d.tint.setRGB(1.6,2.6,3.7)
+     d.radius=range(.009,.026)
+    }
+   }
+  }
+  const amount=b?Math.ceil(n*1.55):blood?n*2:n
+  for(let i=0;i<amount;i++){
+   const d=fragments.spawn(origin,b?range(2.2,5.4):blood?range(.24,.81):range(.55,1.32))
+   if(b)d.p.set(range(b.min.x,b.max.x),range(b.min.y,b.max.y),range(b.min.z,b.max.z))
+   d.v.set(range(-1,1),range(-.54,1.48),range(-1,1))
+   d.v.multiplyScalar(blood?2.38:b?3.19:2.15)
+   d.v.addScaledVector(dir,blood?range(-2.1,3.6):b?range(.6,3.5):0)
+   if(!b&&!blood)d.v.addScaledVector(normal,range(.85,3))
+   if(d.p.y<.1)d.v.y=Math.abs(d.v.y)
+   const s=(.28+.76*r()**2)*(b?pane?.21:.19:blood?.032:.043)
+   if(wood)d.size.set(.52*s,.28*s,s*range(2.2,4.1))
+   else if(pane)d.size.set(.56*s,.054*s,s*range(.7,1.45))
+   else if(blood)d.size.set(.75*s,.69*s,s*range(1.1,2.8))
+   else d.size.set(1.21*s,.64*s,s*range(.8,1.7))
+   d.pane=pane;d.blood=blood;d.splat=blood&&i%4===0
+   d.spin=range(-14,14);d.phase=r()*6.28
+   d.tint.set(palette[(r()*palette.length)|0]);d.rest=false
+  }
+ }
+ function chunk(d,i,dt){
+  if(!d.rest){
+   d.v.y-=12.3*dt
+   d.p.addScaledVector(d.v,dt)
+   const floor=.034+d.size.y*.49
+   if(d.p.y<floor){
+    d.p.y=floor
+    if(d.blood){
+     if(d.splat){
+      d.p.y=.049
+      stain(d.p,axisY,range(.2,.54),true)
+     }
+     return false
+    }
+    d.v.y*=-.28;d.v.x*=.65;d.v.z*=.65;d.spin*=.49
+    d.rest=d.v.y<.69
+   }
+   if(d.blood)d.q.setFromUnitVectors(axisZ,vel.copy(d.v).normalize())
+   else helper.rotation.set(d.rest?0:d.spin*d.t,d.phase+d.spin*d.t*.5,d.rest?0:d.spin*d.t*.86)
+   if(!d.blood)d.q.copy(helper.quaternion)
+  }
+  helper.position.copy(d.p);helper.quaternion.copy(d.q)
+  helper.scale.copy(d.size).multiplyScalar(Math.min(1,d.t*5))
+  helper.updateMatrix()
+  if(d.pane)glass.setMatrixAt(glass.count++,helper.matrix)
+  else{solid.setMatrixAt(solid.count,helper.matrix);solid.setColorAt(solid.count++,d.tint)}
+ }
+ const sparkColor=new T.Color()
+ function ember(d,i,dt){
+  d.v.y-=12*dt;d.p.addScaledVector(d.v,dt)
+  if(d.p.y<.042){d.p.y=.043;d.v.y*=-.39;d.v.multiplyScalar(.68)}
+  const brightness=Math.min(1,1.6*d.t/d.life),w=d.radius*brightness
+  helper.quaternion.setFromUnitVectors(axisZ,vel.copy(d.v).normalize())
+  helper.position.copy(d.p);helper.scale.set(w,w,.021*d.v.length()*brightness+.024)
+  helper.updateMatrix();spark.setMatrixAt(i,helper.matrix)
+  spark.setColorAt(i,sparkColor.copy(d.tint).multiplyScalar(brightness))
+ }
+ function smoke(d,i,dt){
+  const f=d.t/d.life
+  d.p.addScaledVector(d.v,dt)
+  d.v.multiplyScalar(1-.84*dt)
+  if(d.tile===3)d.v.y-=6*dt
+  helper.rotation.set(0,0,d.angle+d.t*d.spin)
+  helper.scale.setScalar(d.diameter*(1.22-.92*f*f))
+  sprite(plume,i,d,d.opacity*f)
+ }
+ function decal(d,i){
+  if(d.surface?.gone)return false
+  helper.quaternion.copy(d.q);helper.scale.copy(d.size)
+  sprite(mark,i,d,Math.min(.96,d.t))
+ }
+ function tick(dt){
+  solid.count=glass.count=0
+  fragments.advance(dt,chunk)
+  submit(solid,solid.count);submit(glass,glass.count)
+  submit(spark,streaks.advance(dt,ember))
+  submit(plume,motes.advance(dt,smoke))
+  submit(mark,decals.advance(dt,decal))
+ }
+ function reset(){
+  for(let p of [fragments,streaks,motes,decals])p.clear()
+  for(let b of batches)submit(b,0)
+ }
+ return {tick,burst,reset}
+}
+
 export function effects(ctx){
  const {scene}=ctx
- const count=380,mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),count)
- mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false
- scene.add(mesh)
- const shards=new T.InstancedMesh(new T.TetrahedronGeometry(.9),new T.MeshPhongMaterial({color:0xaed3d9,emissive:0x476b82,transparent:true,opacity:.66,specular:0xffffff,shininess:6}),count)
- shards.frustumCulled=false;shards.count=0;scene.add(shards)
- let debris=[];mesh.count=0;
- const dummy=new T.Object3D(),shade=new T.Color()
- function burst(origin,dir,kind,b=null,n=8){
-  const blood=kind==='blood',glass=kind==='glass'
-  const tones=blood?[0x5f0906,0x890804,0x480807]:glass?[0xc3eafa,0x85b6cd,0xe8ffff]:kind==='wall'||kind==='door'?[0x967146,0x433129,0x775135]:[0x5b5756,0x302920,0xa8865b]
-  for(let i=0;i<n;i++){
-    const p=origin.clone()
-    if(b){
-      p.set(T.MathUtils.lerp(b.min.x,b.max.x,r()),T.MathUtils.lerp(b.min.y,b.max.y,r()),T.MathUtils.lerp(b.min.z,b.max.z,r()))
-    }
-    const v=new V((r()-.5)*5,r()*4,(r()-.5)*5).addScaledVector(dir,b?1+r()*2:-1)
-    const s=(.16+r())*(b?.21:blood?.065:.055)
-    const size=new V(s,s*(glass?.09:.7),s*(b?1.7:1.2))
-    debris.push({p,v,size,glass,color:tones[i%3],spin:r()*11-6,t:b?3+r()*4:.44+r()*.5})
-  }
-  if(debris.length>count)debris.splice(0,debris.length-count)
- }
+ const impacts=impactEffects(scene)
  // Windborne ash and occasional leaves
  const dust=new T.BufferGeometry(),puffs=new Float32Array(3*640)
  for(let i=0;i<puffs.length;i++)puffs[i]=r()*30-15
@@ -56,20 +364,7 @@ export function effects(ctx){
     }
     rainGeo.attributes.position.needsUpdate=true
   }
-  let n=0,solid=0,glassN=0
-  for(let d of debris){
-   d.t-=dt;if(d.t<0)continue
-   d.v.y-=11*dt;d.p.addScaledVector(d.v,dt)
-   if(d.p.y<.055){d.p.y=.055;d.v.y*=-.29;d.v.multiplyScalar(.56);d.spin=0}
-   dummy.position.copy(d.p);dummy.scale.copy(d.size).multiplyScalar(Math.min(1,d.t*4));dummy.rotation.set(d.spin*d.t,d.p.x+d.t*d.spin,d.spin*d.t*.42)
-   dummy.updateMatrix()
-   if(d.glass)shards.setMatrixAt(glassN++,dummy.matrix)
-   else{mesh.setMatrixAt(solid,dummy.matrix);mesh.setColorAt(solid++,shade.set(d.color))}
-   debris[n++]=d
-  }
-  debris.length=n;mesh.count=solid;shards.count=glassN
-  if(glassN)shards.instanceMatrix.needsUpdate=true
-  if(solid){mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true}
+  impacts.tick(dt)
   for(let i=0;i<puffs.length;i+=3){
    puffs[i]+=dt*(i%5*.17+.37);puffs[i+1]-=dt*(.33+i%7*.12)
    if(puffs[i]<p.x-15)puffs[i]+=30;if(puffs[i]>p.x+15)puffs[i]-=30
@@ -78,7 +373,7 @@ export function effects(ctx){
   }
   dust.attributes.position.needsUpdate=true
  }
- return {tick,burst,reset(){debris.length=0}}
+ return {tick,burst:impacts.burst,reset:impacts.reset}
 }
 export function caches(ctx){
  const {scene}=ctx

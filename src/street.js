@@ -389,7 +389,7 @@ export function street(ctx) {
       rod([-.96,1.227,0],[-.96,1.4,0],.107,0xff8125,9,-1)
     }
     const a=Math.abs(Math.cos(angle)),b=Math.abs(Math.sin(angle))
-    ctx.solid(x,z,2.621*a+.24*b,2.621*b+.24*a,sign?1.941:1.1,'prop',32,0,finish())
+    ctx.solid(x,z,2.621*a+.24*b,2.621*b+.24*a,sign?1.941:1.1,'prop',32,0,finish()).surface='wood'
     ctx.shadow(x,z,3.11*a+b,3.11*b+a,.62)
   }
   const coneG=new T.CylinderGeometry(.039,.168,.626,10)

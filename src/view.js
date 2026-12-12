@@ -30,6 +30,25 @@ function finish(cloth) {
       im.data[i+3]=255
     }
     ctx.putImageData(im,0,0)
+    // Broad stains, oxide islands and uneven sheen break up the metal at
+    // every resolution. The same low frequencies become dirt on the gloves.
+    for(let i=0;i<930;i++) {
+      let x=w*rnd(),y=h*rnd(),r=4+rnd()**3*123
+      let haze=ctx.createRadialGradient(x,y,0,x,y,r)
+      let col=rnd()<.18?'#f9e6c7':'#321f13'
+      haze.addColorStop(0,col);haze.addColorStop(1,col+'00')
+      ctx.fillStyle=haze;ctx.globalAlpha=rnd()*(cloth?.21:.19)
+      ctx.fillRect(x-r,y-r,2*r,2*r)
+    }
+    if(!cloth) for(let i=0;i<90;i++){
+      let x=w*rnd(),y=h*rnd()
+      ctx.lineWidth=.4+rnd()*1.5;ctx.globalAlpha=.72
+      for(let j=0;j<43;j++){
+        x+=rnd()*6-3;y+=rnd()*4-2
+        ctx.fillStyle=j<6?'#573223':'#fff7ec'
+        ctx.fillRect(x,y,rnd()*5,rnd()*3)
+      }
+    }
     for(let i=0;i<6800;i++) {
       const x=w*rnd(),y=h*rnd(),l=cloth?2:2+Math.pow(rnd(),6)*128
       ctx.strokeStyle=rnd()<.7?'#ffffff':'#28251a'
@@ -64,34 +83,67 @@ function finish(cloth) {
   })
 }
 function woodGrain(){
-  return paint(512,512,(ctx,w,h)=>{
-    ctx.fillStyle='#e2b794';ctx.fillRect(0,0,w,h)
-    for(let i=0;i<2600;i++) {
-      let y=h*rnd(),x=w*rnd()
-      ctx.beginPath();ctx.moveTo(x,y)
-      for(let j=0;j<14;j++){
-        x+=15;y+=rnd()-.5+1.6*Math.sin(x/50+y/35)
-        ctx.lineTo(x,y)
-      }
-      ctx.strokeStyle=rnd()>.5?'#7d3d23':'#fff1e7'
-      ctx.globalAlpha=.1+rnd()*.22;ctx.lineWidth=rnd()*4
-      ctx.stroke()
+  return paint(768,768,(ctx,w,h)=>{
+    const im=ctx.createImageData(w,h)
+    for(let y=0,j=0;y<h;y++)for(let x=0;x<w;x++,j+=4){
+      const u=2*PI*x/w,v=2*PI*y/h
+      const a=Math.sin(u*2+v*3)*.04+Math.cos(u*3-v)*.035+Math.sin(u+2*v)*.11+Math.sin(3*u+7*v)*.008
+      const f=v+a+Math.sin(39*v+3*u)*.004
+      const rings=(1+Math.cos(f*26))*.5
+      const streaks=Math.sin(76*f+Math.cos(14*f))*11+Math.cos(145*f+Math.sin(19*f))*12
+      const n=205+streaks-rings**6*66+Math.sin(4*f)*13+28*rnd()
+      im.data[j]=n;im.data[j+1]=n*.88;im.data[j+2]=n*.78;im.data[j+3]=255
+    }
+    ctx.putImageData(im,0,0)
+    for(let i=0;i<9300;i++) {
+      ctx.fillStyle=rnd()>.5?'#3b160d':'#ffdec3'
+      ctx.globalAlpha=.1+rnd()*.22
+      ctx.fillRect(w*rnd(),h*rnd(),rnd()*17,rnd()*1.5)
     }
   })
 }
 
+// Finite differences in texture space give normal maps a consistent relief
+// scale across both the large castings and their engraved trim.
+function relief(map,gain) {
+  const {width:w,height:h}=map.image
+  const a=map.image.getContext('2d').getImageData(0,0,w,h).data
+  const bytes=new Uint8Array(a.length)
+  for(let y=0,i=0;y<h;y++) for(let x=0;x<w;x++,i+=4){
+    let dx=(a[i+(x===0?w-1:-1)*4]-a[i+(x===w-1?1-w:1)*4])*gain
+    let dy=(a[i+(y===h-1?1-h:1)*w*4]-a[i+(y===0?h-1:-1)*w*4])*gain
+    const k=127/Math.sqrt(1+dx*dx+dy*dy)
+    bytes[i]=128+dx*k;bytes[i+1]=128+dy*k;bytes[i+2]=128+k;bytes[i+3]=255
+  }
+  const n=new T.DataTexture(bytes,w,h)
+  n.wrapS=n.wrapT=T.RepeatWrapping;n.flipY=true;n.generateMipmaps=true
+  n.minFilter=T.LinearMipmapLinearFilter;n.magFilter=T.LinearFilter
+  n.needsUpdate=true;return n
+}
 function surfaces() {
   const brushed=finish(false), twill=finish(true), wood=woodGrain()
+  const normals=new Map([[brushed,relief(brushed,.0016)],[wood,relief(wood,.0022)],[twill,relief(twill,.006)]])
   function mat(map,shine,gloss,rim) {
     const m = new T.MeshPhongMaterial({map,vertexColors:true,shininess:gloss,specular:shine})
-    m.bumpMap=map
-    m.bumpScale=map===brushed?.064:map===wood?.055:.15
+    m.normalMap=normals.get(map)
     // Cool reflected sky line along the bevels, independent of world lights.
     m.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.vertexShader='attribute float patina; varying float wear;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n wear=patina;')
+      shader.fragmentShader='varying float wear;\n'+shader.fragmentShader.replace('#include <lights_phong_fragment>',`
+        #include <lights_phong_fragment>
+        float grain = sampledDiffuseColor.r;
+        material.specularShininess *= .46 + grain * 1.48;
+        material.specularStrength *= .19 + grain * 1.1;
+      `).replace('#include <opaque_fragment>',`
         float edgeLight = pow(1.0-max(0.,dot(normal,normalize(vViewPosition))), 3.0);
         outgoingLight += vec3(0.64,0.77,1.)*edgeLight*${rim}*(0.62+0.38*normal.y);
-        outgoingLight += ${rim}*smoothstep(0.64,0.87,sampledDiffuseColor.r)*vec3(0.7,0.74,0.76);
+        vec3 reflected = reflect(-normalize(vViewPosition),normal);
+        vec3 skyTint = mix(vec3(.041,.025,.018),vec3(.27,.35,.46),smoothstep(-.12,.42, reflected.y));
+        float glint = pow(max(0.,dot(reflected,normalize(vec3(-1.,.40,-.19)))),9.);
+        float chip = smoothstep(.51,.9,grain+wear*.34);
+        outgoingLight += ${rim}*(.31+.78*edgeLight)*skyTint*(grain+.14);
+        outgoingLight += ${rim}*glint*vec3(.94,.69,.41)*(.22+.79*grain);
+        outgoingLight += ${rim}*chip*vec3(.79,.74,.67);
         outgoingLight += vec3(.003,.003,.004)*max(0., 1.+normal.y);
         #include <opaque_fragment>
       `)
@@ -100,10 +152,10 @@ function surfaces() {
     return m
   }
   return {
-    steel:mat(brushed,0x97a6b5,37,.21),
-    polymer:mat(brushed,0x535259,18,.067),
+    steel:mat(brushed,0x96a2ad,54,.224),
+    polymer:mat(brushed,0x535259,24,.047),
     wood:mat(wood,0x847063,30,.09),
-    fabric:mat(twill,0x303338,8,.045),
+    fabric:mat(twill,0x303338,13,.023),
     glow:new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   }
 }
@@ -131,10 +183,13 @@ function batch(parent,mats) {
     compact(geo)
     const color=new T.Color(c), {position,normal,uv}=geo.attributes
     const rgb=new Float32Array(position.count*3)
+    const wear=new Float32Array(position.count)
     const offset=rnd()
     for(let i=0;i<position.count;i++) {
       const max=Math.max(Math.abs(normal.getX(i)),Math.abs(normal.getY(i)),Math.abs(normal.getZ(i)))
-      const bright=type==='steel'?Math.max(0,1-max)*(.13+.31*rnd()):0
+      const cast=geo.type==='RoundedBoxGeometry'||geo.type==='ExtrudeGeometry'
+      const bright=type==='steel'&&cast?Math.max(0,1-max)*(.015+.062*rnd()):0
+      wear[i]=cast?Math.min(1,(1-max)*2.4):0
       const tint=type==='glow'?1:1-.12*rnd()
       rgb[3*i]=color.r*tint+bright
       rgb[3*i+1]=color.g*tint+bright
@@ -142,19 +197,29 @@ function batch(parent,mats) {
       uv.setXY(i,offset+uv.getX(i)*scaleU,offset+uv.getY(i)*scaleV)
     }
     geo.setAttribute('color',new T.BufferAttribute(rgb,3))
+    geo.setAttribute('patina',new T.BufferAttribute(wear,1))
     geo.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz)))
     geo.translate(x,y,z)
     ;(sets[type]??=[]).push(geo)
   }
   const box=(type,c,x,y,z,w,h,d,r=0,rx=0,ry=0,rz=0)=>{
     const g=r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d)
-    piece(g,type,c,x,y,z,rx,ry,rz,Math.max(d,w)/24,Math.max(h,w)/24)
+    if(type===wood){
+      const {normal:n,position:p,uv}=g.attributes
+      for(let i=0;i<p.count;i++)uv.setXY(i,p.getZ(i)/32,(Math.abs(n.getX(i))>.64?p.getY(i):p.getX(i))/20)
+      piece(g,type,c,x,y,z,rx,ry,rz)
+    } else piece(g,type,c,x,y,z,rx,ry,rz,Math.max(d,w)/20,Math.max(h,w)/20)
   }
   const drum=(type,c,x,y,z,r,d,axis='z',n=20,r2=r)=>{
     piece(new T.CylinderGeometry(r,r2,d,n),type,c,x,y,z,axis==='z'?PI/2:0,0,axis==='x'?PI/2:0,PI*2*r/24,d/24)
   }
   const pad=(type,c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>{
-    piece(new T.SphereGeometry(1,14,10).scale(w,h,d),type,c,x,y,z,rx,ry,rz,(w+d)/10,h/10)
+    piece(new T.SphereGeometry(1,11,8).scale(w,h,d),type,c,x,y,z,rx,ry,rz,(w+d)/10,h/10)
+  }
+  function plate(type,c,path,x,y,z,d,r=.07,angle=0) {
+    const shape=new T.Shape(path.map(([u,v])=>new T.Vector2(u,v)))
+    const geo=new T.ExtrudeGeometry(shape,{depth:d,bevelThickness:r,bevelSize:r,bevelSegments:1,curveSegments:3}).translate(0,0,-d/2)
+    piece(geo,type,c,x,y,z,0,angle,0,.06,.06)
   }
   function bake(){
     for(const [name,parts] of Object.entries(sets)) {
@@ -163,7 +228,7 @@ function batch(parent,mats) {
       parent.add(mesh)
     }
   }
-  return {piece,box,drum,pad,bake}
+  return {piece,box,drum,pad,plate,bake}
 }
 
 const steel='steel', polymer='polymer', fabric='fabric', wood='wood', glow='glow'
@@ -174,10 +239,11 @@ const ink=0x151819, black=0x242930, blue=0x404c56, ash=0x626b70, edge=0x929da0,
 function decal(parent,text,sub,w,h,x,y,z,angle=-PI/2,color='#f9e9c9') {
   const map=paint(512,128,(ctx,W,H)=>{
     ctx.fillStyle=color
+    ctx.textAlign='center'
     ctx.font='bold 74px monospace'
-    ctx.fillText(text,8,71,490)
+    ctx.fillText(text,255,78,490)
     ctx.font='bold 32px monospace'
-    ctx.fillText(sub,10,113,490)
+    ctx.fillText(sub,255,113,490)
     for(let i=0;i<3000;i++) ctx.clearRect(rnd()*W,rnd()*H,rnd()*4,rnd()*4)
   })
   const tag=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,opacity:.82,depthWrite:false}))
@@ -193,7 +259,11 @@ function posts(b,front,rear,y,wide) {
   b.box(steel,black,0,y-.86,rear,wide*2+1.7,.68,2.2,.15)
   for(let s of [-1,1]){
     b.box(steel,black,s*wide,y-.37,rear,1.23,1.58,1.92,.19,0,0,-s*.10)
-    b.drum(glow,mint,s*wide,y-.08,rear+1,.24,.1)
+    b.drum(steel,ash,s*wide,y-.08,rear+1,.43,.11)
+    b.drum(polymer,ink,s*wide,y-.08,rear+1.08,.35,.11)
+    b.drum(glow,mint,s*wide,y-.08,rear+1.14,.22,.1)
+    b.box(steel,blue,s*wide,y+.43,rear,1.05,.07,1.42)
+    for(let j=0;j<4;j++) b.box(steel,0x89979a,s*wide,y+.47,rear-.51+.3*j,.79,.07,.14)
   }
   b.box(steel,ink,0,y-.64,front,1,1.86,1.44,.15)
   b.drum(glow,0xfaffb7,0,y,front+.74,.29,.11)
@@ -211,42 +281,78 @@ function pistol(body,anim,mats){
   b.box(polymer,orange,-3.55,-.87,-1.21,.13,.52,1.93)
   screw(b,-3,-1.14,-6.7)
   b.drum(steel,ash,0,2.45,-19,1.69,9.5)
-  s.box(steel,0x555a63,0,2.83,-8.35,6.12,4.85,30.3,.8)
-  s.box(steel,0x454b55,0,3.05,-8.66,5.4,5.34,29.88,.39)
+  // A compact navy enamel casting with weathered nickel crown and
+  // diagonal copper inlays. The profile steps down toward the front.
+  const base=[[-2.52,.47],[2.52,.47],[3.07,.95],[3.07,3.93],[2.22,5.19],[1.46,5.51],[-1.46,5.51],[-2.22,5.19],[-3.07,3.93],[-3.07,.95]]
+  s.plate(steel,0x283341,base,0,0,-8.47,30.09,.15)
+  s.plate(steel,0x6f7476,[[-2.66,4.72],[-1.93,5.51],[-1.28,5.65],[1.28,5.65],[1.93,5.51],[2.66,4.72],[2.54,4.3],[-2.54,4.3]],0,0,-8.01,26.96,.12)
   s.box(steel,ink,0,5.74,-7.71,2.79,.15,25.34)
   for(let j=0;j<5;j++) s.box(steel,ash,0,5.76,-18.21+j*1.68,2.94,.21,.68,.08)
   s.box(steel,ink,-.56,5.69,-5.4,3.72,.32,8.14,.15)
-  s.box(steel,edge,-.62,5.72,-5.36,3.24,.32,7.75,.12)
+  s.box(steel,0xad8958,-.62,5.72,-5.36,3.24,.32,7.75,.12)
   for(let j=0;j<3;j++) s.box(polymer,ink,0,5.91,-7.3+j*.77,1.42,.06,.26)
-  for(let i=0;i<8;i++) {
-    const z=5.77-i*.92
-    s.box(polymer,ink,-3.07,2.98,z,.23,3.92,.51,.06,.23)
-    s.box(steel,ash,-3.16,2.98,z-.26,.15,3.77,.1,0,.23)
+  s.plate(steel,0x515c68,[[-23.65,1.13],[-23.65,3.21],[-21.49,4.64],[-15.6,4.64],[-14.9,4.13],[-4.14,4.13],[-2.87,3.81],[-2.03,.93],[-6.14,.93],[-7.15,1.31]],-3.13,0,0,.29,.09,-PI/2)
+  s.box(steel,edge,-3.35,1.42,-14.91,.14,.08,15.53)
+  s.plate(steel,0x384353,[[-1.56,.81],[-.27,4.49],[5.16,4.49],[6.35,3.72],[6.35,1.28],[5.28,.81]],-3.19,0,0,.38,.12,-PI/2)
+  for(let i=0;i<7;i++) {
+    const z=4.66-i*.91
+    s.box(polymer,ink,-3.51,2.72,z,.16,3.16,.56,.06,-.33)
+    s.box(steel,ash,-3.59,2.72,z-.24,.19,3.12,.16,0,-.33)
   }
-  for(let i=0;i<3;i++) s.box(polymer,ink,-3.07,2.98,-22.22+i*.9,.29,3.68,.49,.1,.23)
-  s.box(steel,ink,0,2.93,6.83,3.61,3.97,.48,.22)
-  s.drum(steel,ash,0,3.1,7.07,1.31,.52)
-  s.drum(steel,black,0,3.1,7.36,1,.35)
-  screw(s,0,3.1,7.55,'z',.58)
-  s.box(polymer,orange,0,1.57,7.28,1.35,.25,.51)
-  for(let i=0;i<4;i++){
-    s.box(steel,ash,0,1.6+i*.81,7.12,3.32,.15,.13)
-    s.box(steel,black,0,1.6+i*.81,7.18,2.82,.21,.08)
+  for(let i=0;i<3;i++) {
+    s.box(polymer,ink,-3.41,2.86,-22.64+i*1.12,.22,2.33,.79,.1,-.23)
+    s.box(steel,brass,-3.53,2.78,-22.64+i*1.12,.12,1.87,.35,.04,-.23)
   }
-  s.box(steel,edge,0,.83,6.81,4.36,.13,.23)
-  s.box(polymer,orange,-3.07,2.9,-17.67,.18,3.82,.24,0,.23)
-  s.box(polymer,orange,-3.07,2.9,-18.47,.18,3.82,.55,0,.23)
+  const cap=[[-2.34,1.06],[-2.34,3.53],[-1.34,4.84],[1.34,4.84],[2.34,3.53],[2.34,1.06],[1.74,.77],[-1.74,.77]]
+  s.plate(steel,0x181b22,cap,0,0,6.79,.39,.13)
+  s.plate(steel,0x4f5863,[[-1.89,1.48],[-1.89,3.45],[-1.29,4.41],[1.29,4.41],[1.89,3.45],[1.89,1.48]],0,0,7.03,.21,.12)
+  s.drum(steel,ink,0,2.96,7.2,1.45,.42)
+  s.drum(steel,0xb08a54,0,2.96,7.44,1.22,.17,'z',12)
+  s.drum(steel,black,0,2.96,7.58,.91,.28)
+  screw(s,0,2.96,7.75,'z',.68)
+  for(let side of [-1,1]){
+    for(let i=0;i<4;i++)s.box(steel,edge,side*1.67,2.15+i*.39,7.31,.44,.107,.14)
+    s.box(steel,black,side*2.62,2.4,6.73,.32,2.58,.26,.08)
+    screw(s,side*1.64,1.63,7.31,'z',.22)
+    b.box(steel,black,side*2.48,-.49,5.44,.87,.99,2.64,.15,.21)
+  }
+  b.box(polymer,ink,0,-.64,5.85,5.22,1.71,2.31,.48,.17)
+  for(let k=0;k<5;k++)b.box(steel,blue,-1.47+k*.72,-.66,7.04,.48,.86,.21,.07,.17)
+  s.box(polymer,orange,0,1.17,7.16,1.77,.38,.53,.15)
+  s.box(steel,edge,0,.73,6.81,4.36,.13,.23)
+  s.box(polymer,orange,-3.49,2.9,-17.46,.18,3.06,.35,0,-.32)
+  s.box(polymer,orange,-3.49,2.9,-18.56,.18,3.06,.85,0,-.32)
+  screw(s,-3.5,2.8,-4.52,'x',.67)
+  screw(s,-3.52,2.61,5.95,'x',.36)
+  b.plate(polymer,0x37404b,[[-17.98,-2.96],[-15.28,-1.92],[-6.53,-1.92],[-6.98,-3.12],[-11.31,-4.39],[-16.24,-4.39]],-2.55,0,0,.81,.19,-PI/2)
+  b.box(polymer,ink,-3.06,-3.12,-14.21,.25,1.26,5.11,.22)
+  for(let j=0;j<4;j++)b.box(steel,ash,-3.28,-3.09,-16.16+j*1.22,.15,1.16,.34)
+  b.box(steel,black,-3.09,-.91,-2.71,.99,1.05,6.27,.23)
+  for(let j=0;j<5;j++)b.box(steel,ash,-3.64,-1.01,-3.46-j*.41,.16,.83,.14,0,.23)
   posts(s,-21.65,5.37,6.68,1.63)
-  decal(anim,'V09 // VALE','▶  AFTERLIGHT   3309',9.96,2.2,-3.09,2.72,-11.93)
+  decal(anim,'V09 // VALE','▶  AFTERLIGHT   3309',10.31,2.07,-3.39,2.82,-11.25)
   b.bake();s.bake()
 }
 
 function shotgun(body,pump,mats) {
   const b=batch(body,mats),p=batch(pump,mats)
-  b.box(wood,0x915638,0,-4.68,8.45,7.42,9.53,26,1.98,.28)
+  // Cherry veneer, scalloped cast shroud and sewn leather carrier.
+  b.plate(steel,0x494847,[[-3.66,-2.11],[-3.66,2.27],[-2.26,4.56],[2.26,4.56],[3.66,2.27],[3.66,-2.11],[2.64,-3.26],[-2.64,-3.26]],0,1,-5.05,23.27,.26)
+  b.box(wood,0x7e4326,0,-4.68,8.45,7.42,9.53,26,1.98,.28)
   b.box(fabric,0x352e27,0,-6.19,14.46,7.81,10.02,4.91,1.47,.28)
   for(let i=0;i<2;i++) b.box(fabric,0x836e4b,0,-5.79-i*.62,12.96+i*2.31,7.95,10.18,.85,.41,.28)
-  b.box(steel,blue,0,.9,-6,8.4,9.65,25.25,1.46)
+  b.box(steel,0x414240,0,.9,-6,8.4,9.65,25.25,1.46)
+  b.plate(steel,0x464746,[[-2.66,-1.86],[-3.86,-.64],[-3.86,2.47],[-2.65,4.52],[-1.63,4.92],[1.63,4.92],[2.65,4.52],[3.86,2.47],[3.86,-.64],[2.66,-1.86]],0,.98,6.34,1.22,.21)
+  b.box(steel,ink,0,5.27,4.16,5.18,1.74,5.01,.56)
+  b.box(steel,0x70604e,0,5.49,4.75,4.88,1.61,3.47,.49)
+  b.box(steel,black,0,5.67,4.75,3.77,1.37,2.97,.34)
+  for(let j=0;j<6;j++) b.box(steel,ash,0,6.43,3.61+j*.44,3.72,.14,.21)
+  b.box(steel,0x4c4542,0,-.55,8.31,2.71,1.67,4.67,.43,.28)
+  screw(b,0,.1,9.44,'y',.64)
+  for(let side of [-1,1]){
+    b.box(steel,brass,side*3.41,2.1,7.17,.22,3.38,.25,.06)
+    screw(b,side*3.41,3.25,7.31,'z',.31)
+  }
   b.box(steel,black,0,1.3,-6,7.41,9.88,25.5,1.8)
   b.drum(steel,black,0,3.74,-43.36,2.66,51.5)
   b.drum(steel,ash,0,3.77,-18.82,2.86,1.6)
@@ -263,23 +369,43 @@ function shotgun(body,pump,mats) {
   b.box(steel,0x48515b,0,2.31,7.09,3.74,2.17,.33,.13)
   screw(b,-2.55,2.63,7,'z',.35)
   screw(b,2.55,2.63,7,'z',.35)
-  b.box(polymer,orange,0,2,7.22,2.9,1.05,.46,.15)
+  b.box(steel,brass,0,2.31,7.32,3.45,1.76,.46,.21)
+  b.box(polymer,ink,0,2.39,7.55,3.09,1.47,.25,.15)
+  decal(body,'ROOK 12','  ───   ✦   ───',2.78,1.17,0,2.3,7.69,0,'#ffcb72')
+  b.plate(steel,black,[[-7.62,-1.74],[-8.46,-.79],[-8.46,1.27],[-7.26,1.72],[-4.23,1.72],[-4.23,-1.74]],0,0,-4.9,19.62,.08)
   b.box(steel,black,-4.13,.8,-5,1.69,6.79,20,.74)
   for(let i=0;i<5;i++) {
     const z=3-i*3.89
-    b.drum(polymer,0xc33222,-5.83,.93,z,1.73,9.57,'y')
+    b.drum(polymer,[0xb52e22,0xc1492a,0xa6261c,0x9e3222,0xb62c25][i],-5.83,.93,z,1.73,9.57,'y')
+    for(let k=0;k<3;k++)b.drum(polymer,0x721411,-5.83,-2.88+k*.34,z,1.74,.13,'y')
+    for(let k=0;k<2;k++)b.drum(steel,0x8c5726,-5.83,4.5+k*1.42,z,1.77,.13,'y')
+    for(let k=0;k<7;k++){
+      const t=k*PI*2/7
+      b.box(polymer,0x996b34,-5.83+1.61*Math.cos(t),6.56,z+1.61*Math.sin(t),.32,.066,.127,0,-t)
+    }
     b.drum(steel,brass,-5.83,5.29,z,1.75,2.04,'y')
     b.drum(steel,0xf7cb80,-5.83,6.38,z,1.91,.3,'y')
     b.drum(steel,0x593018,-5.83,6.55,z,.89,.18,'y')
     b.drum(steel,edge,-5.83,6.64,z,.72,.23,'y')
     b.box(polymer,ink,-6,.35,z,3.89,3.71,3.91,.31)
-    b.box(fabric,0x665740,-6,.35,z,4.02,3.01,3.83,.3)
+    b.box(fabric,0x65432b,-6.36,.35,z,4.54,3.81,3.64,.41)
+    for(let k=0;k<2;k++)for(let j=0;j<5;j++) b.box(fabric,0xb39164,-8.67,-1.05+k*2.79,z-1.31+j*.66,.14,.16,.47)
+    b.drum(steel,brass,-8.68,.36,z,.49,.26,'x',14)
+    b.drum(steel,0x663916,-8.82,.36,z,.29,.12,'x',12)
+    b.box(polymer,ink,-6.19,.21,z+1.82,4.07,4.18,.19,.06)
     for(let side of [-1,1])b.box(fabric,0xb59969,-8.02,.35+side*1.09,z,.14,.11,3.36)
     b.drum(polymer,0xefe0ba,-5.83,3.45,z,1.75,.25,'y')
     b.drum(steel,black,-5.83,6.55,z,1.26,.11,'y')
     b.drum(steel,brass,-5.83,6.62,z,1.05,.11,'y')
     b.box(polymer,0xf6d59d,-7.55,2.84,z,.16,.35,.46)
   }
+  b.box(fabric,ink,0,-5.24,11.15,7.86,9.85,1.86,.93,.27)
+  b.box(fabric,0x7e5831,0,-5.23,11.06,7.94,9.96,1.18,.53,.27)
+  b.box(steel,0x483524,-6.29,.22,5.11,3.81,3.41,.41,.31)
+  screw(b,-6.29,.25,5.42,'z',.72)
+  for(let side of [-1,1])b.box(steel,brass,-6.29+1.21*side,.25,5.34,.27,2.16,.19,.08)
+  for(let i=0;i<4;i++) b.box(steel,0x605547,0,4.27+i*.31,7.16,3.81,.15,.16,.04)
+  for(let j=0;j<3;j++) b.drum(steel,j===1?brass:blue,0,3.72,-65.76+j*1.51,2.91,1.18)
   p.box(wood,0xb1693a,0,-.93,-32,8,9.33,22,1.64)
   for(let i=0;i<12;i++)p.box(wood,0x894420,0,-1.19,-23.31-i*1.6,8.62,9.25,.96,.44)
   p.box(steel,black,0,-.87,-42.82,8.47,9.67,1.03,.45)
@@ -348,16 +474,70 @@ function carbine(body,mag,mats) {
     for(let j=0;j<5;j++)b.box(steel,blue,side*(3.51+j*.5),4.43,11.14,.22,1.42,.24,.06)
     screw(b,side*2.54,4.54,11.01,'z',.51)
   }
+  // Field-repaired ceramic green body, matte prism hood and numbered mount.
+  b.plate(steel,0x333d38,[[-3.02,.51],[-4.11,1.61],[-4.11,4.65],[-2.33,6.97],[2.33,6.97],[4.11,4.65],[4.11,1.61],[3.02,.51]],0,.51,6.41,4.37,.27)
+  b.plate(steel,0x515945,[[-18.12,-1.04],[-18.12,1.67],[-14.07,2.21],[-7.68,2.21],[-5,1.33],[-1.72,1.33],[1.11,-1.48],[.72,-3.07],[-15.83,-3.07]],-4.25,-.24,0,.51,.14,-PI/2)
+  b.plate(steel,0x616b57,[[-19.68,5.31],[-18.66,6.62],[3.3,6.62],[5.14,5.75],[6.76,5.75],[8.53,4.79],[7.56,3.79],[4.4,3.79],[2.86,4.98],[-14,4.98]],-4.49,.11,0,.46,.11,-PI/2)
+  b.box(steel,ink,-4.86,5.79,-7.14,.24,.73,15.22,.11)
+  b.box(steel,0x797c68,-5.04,5.81,-7.18,.14,.42,14.81,.04)
+  for(let i=0;i<3;i++)b.box(steel,black,-5.16,5.81,-14.31+i*.63,.12,.41,.24,0,.27)
+  b.box(polymer,black,-4.99,3.44,-8.41,.24,2.13,9.44,.26)
+  for(let i=0;i<9;i++) b.box(steel,blue,-5.19,3.42,-5.02-i*.89,.27,1.71,.49,.13,0,0,0)
+  for(let k=0;k<5;k++) b.box(polymer,ink,-4.67,-1.07,-8.87+k*.77,.36,1.43,.34,.09,.31)
+  b.box(steel,0x4c5242,-4.61,-2.51,-.31,.69,.78,5.92,.24)
+  screw(b,-4.96,-2.39,-2.19,'x',.44)
+  screw(b,-4.74,-1.53,-11.01,'x',.47)
+  b.drum(steel,ink,-4.87,4.76,4.45,.88,.33,'x',18)
+  screw(b,-5.12,4.76,4.45,'x',.66)
+  b.box(polymer,orange,-4.96,3.39,1.56,.22,3.86,1.19,.07,.22)
+  b.box(polymer,orange,-4.96,3.39,.54,.22,3.86,.34,.04,.22)
+  for(let i=0;i<5;i++)b.box(steel,black,0,8.17,7.12-i*1.81,1.87,.072,.91)
+  for(let side of [-1,1]){
+    b.box(steel,black,side*4.63,14.41,-9.05,1.31,7.59,8.12,.32)
+    b.box(steel,0x566052,side*4.63,14.41,-9.05,1.52,7.22,7.26,.27)
+    b.box(steel,ink,side*4.57,13.73,-4.76,1.42,6.39,.51,.23)
+    b.box(steel,0x7d887c,side*4.57,13.94,-4.48,.89,3.95,.28,.14)
+    for(let i=0;i<4;i++)b.box(steel,black,side*4.57,12.92+i*.61,-4.31,.76,.31,.14,.057)
+    b.box(steel,ink,side*4.15,17.95,-8.92,1.17,3.42,8.28,.35,0,0,side*.79)
+    for(let j=0;j<2;j++)screw(b,side*4.57,11.41+j*5.16,-4.39,'z',.49)
+    b.box(steel,ash,side*3.43,18.08,-4.95,.46,2.31,.51,.13,0,0,side*.78)
+    b.box(steel,black,side*4.05,10.36,-4.37,1.58,2.87,4.51,.33)
+    screw(b,side*4.05,10.41,-2.06,'z',.58)
+  }
+  b.box(steel,0x535e51,0,19.13,-8.94,6.67,1.61,8.19,.44)
+  b.box(steel,ink,0,19.21,-4.79,4.11,.71,.36,.15)
+  b.box(steel,0x90967c,0,19.22,-4.58,2.82,.23,.07)
+  b.drum(steel,ink,-7.04,12.74,-9.38,2.67,.43,'x',24)
+  b.drum(steel,0x5a6659,-7.38,12.74,-9.38,2.16,.54,'x',24)
+  b.drum(steel,black,-7.74,12.74,-9.38,1.78,.31,'x',20)
+  b.drum(steel,ash,-7.96,12.74,-9.38,1.4,.15,'x',16)
+  b.box(steel,ink,-8.08,12.74,-9.38,.19,.47,2.15,.09,-.65)
+  for(let j=0;j<22;j++){
+    const a=PI*j/11
+    b.box(steel,0x6a7369,-6.11,12.74+2.34*Math.cos(a),-9.38+2.34*Math.sin(a),1.61,.48,.37,0,a)
+  }
+  b.box(steel,0x313c42,0,6.44,9.06,4.61,1.81,1.84,.51)
+  for(let i=0;i<3;i++)b.box(steel,0x697074,-1.21+1.21*i,6.44,10.02,.74,.82,.26,.09)
   b.box(steel,black,0,4.64,10.27,4.06,2.47,1.84,.32)
   b.box(polymer,orange,0,4.89,11.2,1.89,.38,.19)
   b.drum(steel,black,-4.52,-2.36,-17.84,.83,.5,'x')
-  b.box(polymer,orange,-4.55,3.08,2.12,.15,2.91,.79,0,.22)
-  b.box(polymer,orange,-4.55,3.08,1.38,.15,2.91,.37,0,.22)
+
+  const glassMap=paint(256,256,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,w*.51,h)
+    for(const [t,col] of [[0,'#93e5f6cb'],[.26,'#4284a886'],[.35,'#9ae4f36b'],[.37,'#4d98a458'],[.55,'#174a4e39'],[1,'#9977456b']])g.addColorStop(t,col)
+    c.fillStyle=g;c.fillRect(0,0,w,h)
+    for(let j=0;j<313;j++){
+      c.fillStyle='#d5edff59';c.fillRect(w*rnd(),h*rnd(),rnd()*3,rnd()*1.44)
+    }
+  })
   const glass=new T.Mesh(new T.PlaneGeometry(8.13,6.81),
-    new T.MeshPhongMaterial({color:0x35b5d8,specular:0x3ec8fc,transparent:true,opacity:.1,depthWrite:false}))
+    new T.MeshBasicMaterial({map:glassMap,transparent:true,opacity:.65,depthWrite:false}))
   body.add(glass);glass.position.set(0,14.48,-9.2)
-  decal(body,'NYX  //  4','  01442B  +  0630',7.63,1.81,-4.4,-1.94,-13.43)
+  decal(body,'NYX  //  4','  01442B  +  0630',6.58,2.47,-4.74,-1.44,-14.82)
   decal(body,'▲  TOR',' •  III  • ',4.12,1.17,0,10.77,-1.88,0)
+  b.box(steel,ink,-5.44,16.63,-9.31,.19,1.69,5.41,.1)
+  decal(body,'P 14','| ||| | ||',4.06,1.49,-5.74,16.69,-9.31)
+  for(let i=0;i<3;i++)b.box(polymer,orange,-2.36+i*.43,10.61,-1.87,.24,1.06,.13,0,0,0,-.29)
   b.bake();m.bake()
 }
 
@@ -387,7 +567,7 @@ function sleeve(b,from,to,left){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(idx);g.computeVertexNormals()
-  place(g,0x67604b)
+  place(g,0x70624b)
   function band(z,r,d,c,t=polymer){
     place(new T.CylinderGeometry(r,r,d,28).rotateX(PI/2).translate(0,0,z),c,t)
   }
@@ -395,19 +575,42 @@ function sleeve(b,from,to,left){
   band(3.64,5.68,2.98,0x494639,fabric)
   for(let z of [2.47,4.84])band(z,5.76,.15,0xb69366,fabric)
   band(7.38,6.73,1.1,0x302f29,fabric)
+  // Double-stitched knit cuffs, ridged side tabs and an illuminated meter.
+  for(let i=0;i<15;i++){
+    const a=.37+i*.16
+    for(let z of [2.83,4.52]) place(new T.BoxGeometry(.55,.23,.18).rotateZ(a-PI*.5).translate(5.69*Math.cos(a),5.69*Math.sin(a),z),0xd0a067)
+  }
+  place(new RoundedBoxGeometry(4.73,1.41,3.62,1,.41).translate(0,5.57,3.61),0x252626,polymer)
+  for(let i=0;i<5;i++)place(new T.BoxGeometry(.43,.28,2.41).translate(-1.45+i*.77,6.29,3.61),i===0?0xdd7b28:0x555146,polymer)
   if(left) {
     band(11.8,7.07,4.16,ink,fabric)
     band(11.75,7.21,3.59,0xf79a33,fabric)
     band(11.06,7.23,.46,ink,fabric)
     place(new RoundedBoxGeometry(5.8,2.3,5.6,1,.81).translate(0,6.93,11.9),black)
     place(new RoundedBoxGeometry(4.26,.5,3.58,1,.33).translate(0,8.01,11.9),ink,steel)
+    for(let side of [-1,1]){
+      place(new RoundedBoxGeometry(.71,1.49,4.31,1,.18).translate(side*2.92,7.13,11.92),blue,steel)
+      for(let i=0;i<3;i++)place(new T.BoxGeometry(.58,.16,.59).translate(side*2.94,7.83,10.68+i*1.22),0x9a9685,steel)
+      for(let z of [9.75,14.08])place(new T.CylinderGeometry(.24,.24,.26,8).translate(side*2.27,8.07,z),ash,steel)
+    }
+    place(new T.BoxGeometry(3.77,.21,.28).translate(0,8.26,13.39),0x77736b,steel)
     for(let j=0;j<4;j++)place(new T.BoxGeometry(.52,.18,1.66).translate(-1.28+.86*j,8.36,11.9),j===3?orange:mint,glow)
   }
 }
 
 function hand(parent,mats,left,index) {
   const b=batch(parent,mats), tight=index===0
-  const tan=0x655b47, dark=0x272524, suede=0x454239
+  const tan=0x806844, dark=0x302e29, suede=0x594e3e
+  function seam(points,width=.065,thread=0x6c5a40){
+    let c=new T.CatmullRomCurve3(points.map(v=>vec(...v)))
+    b.piece(new T.TubeGeometry(c,15,width*2.4,6),fabric,0x241e18,0,0,0,0,0,0,1,.046)
+    for(let i=0;i<17;i++){
+      let a=c.getPoint(i/17),h=c.getPoint((i+.62)/17),d=h.clone().sub(a)
+      let g=new T.CylinderGeometry(width*2.63,width*2.63,d.length(),5)
+      g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),d.normalize()))
+      b.piece(g,fabric,thread,...a.lerp(h,.5).toArray())
+    }
+  }
   function finger(points,r=1) {
     let prev
     for(const [x,y,z] of points) {
@@ -430,6 +633,8 @@ function hand(parent,mats,left,index) {
     for(let i=0;i<3;i++)finger([[4,-5.88-2.24*i,-1+i*.47],[3,-6.21-2.24*i,-4+i*.58],[.24,-6.21-2.24*i,-4.55+i*.59],[-2,-6.21-2.24*i,-2.6+i*.7]],1.18)
     finger([[4.22,-4.15,-1],[4.44,-3.87,-4.64],[2.42,-4.12,-6.04],[.63,-4.12,-6.86]],1.19)
     finger([[.47,-4.42,5.66],[-2.63,-4.67,4.49],[-3.84,-4.29,1.47],[-3.67,-4.16,-1.63]],1.59)
+
+
     b.box(polymer,dark,1.62,-6.64,8.31,6.7,4.23,1.66,.71,.18,-.23,-.34)
     for(let j=0;j<3;j++)b.box(polymer,0x433d36,1.89,-5.51-j*1.12,9.32,4.26,.71,.71,.31,.13,-.24,-.34)
     b.box(polymer,dark,5.54,-7.74,2.25,2.97,8.56,7,.99,-.19,-.26,-.21)
@@ -443,7 +648,14 @@ function hand(parent,mats,left,index) {
       b.pad(polymer,dark,-7.12,y+.19,z+1.21,1.31,1.16,2.31,.02,.21)
     }
     finger([[-5.63,-6.74,.35],[-5.89,-4.55,-2.74],[-5.36,-3.58,-5.6],[-4.34,-3.58,-8.04]],1.47)
-    b.pad(fabric,tan,-6.44,-4.42,-3.26,1.27,1.13,2.04,.28,.15)
+    b.pad(fabric,0x544537,-6.44,-4.42,-3.26,1.27,1.13,2.04,.28,.15)
+    b.pad(fabric,dark,-5.93,-5.91,1.16,2.61,2.48,3.91,.65,-.16,.38)
+    b.pad(fabric,dark,-6.73,-5.92,1.28,2.42,2.41,3.37,.55,-.15,.38)
+    b.box(polymer,0x37332c,-6.64,-4.71,3.21,3.62,1.48,3.57,.55,.69,-.11,.38)
+    for(let i=0;i<4;i++)b.box(polymer,0x75664e,-6.89-i*.05,-3.37-i*.49,2.74+i*.61,2.62,.26,.38,.11,.69,-.11,.38)
+    b.box(polymer,orange,-7.06,-5.61,5.42,1.53,.26,.37,.08,.69,-.11,.38)
+    seam([[-7.71,-5.77,-5.22],[-7.15,-3.58,-3.12],[-7.46,-3.79,.31],[-7.94,-4.85,2.5],[-7.64,-6.73,4.86]],.061)
+    seam([[-5.32,-4.59,-1.61],[-4.38,-3.92,1.47],[-4.18,-5.56,3.66],[-4.41,-7.76,5.61]],.055)
     b.box(polymer,dark,-7.82,-8.35,.1,1.21,6.9,5.73,.63,-.23,-.23,.38)
     for(let j=0;j<4;j++){
       b.box(polymer,dark,-6.71-j*.46,-7.34-j*.77,4.36,5.23,.68,1.16,.31,.02,-.13,-.59)
@@ -463,83 +675,247 @@ function hand(parent,mats,left,index) {
     finger([[-6.45,y-4.58,z+4],[-6.66,y-.7,z+.4],[-5.7,y+1.31,z-3.83],[-4.99,y+2.06,z-6.61]],1.76)
     b.pad(fabric,tan,-7.37,y+.15,z-.88,1.4,1.64,3.45,.42,-.09)
     b.pad(polymer,dark,-6.05,y+1.95,z-4.64,1.54,1.56,2.85,.37,-.14)
+    seam([[-7.74,y+.48,z-5.86],[-8.61,y+.61,z-1.01],[-8.43,y-1.28,z+2.18],[-7.06,y-3.81,z+6.22]],.064)
+    b.box(polymer,0x3d3b32,-7.83,y-3.77,z+3.81,2.41,4.86,6.41,.93,.28,-.14,.51)
+    for(let i=0;i<4;i++)b.box(polymer,0x73624c,-8.87,y-2.07-i*.64,z+2.23+i*1.17,1.26,.57,.84,.19,.27,-.13,.51)
     b.box(polymer,dark,-7.64,y-5.62,z+4.15,2,5.26,6.14,.96,.52,-.08,.61)
   }
   b.bake()
 }
 
 function fireball(root) {
-  const map=paint(512,512,(c,w,h)=>{
-    c.translate(w/2,h/2)
-    const glow=c.createRadialGradient(0,0,0,0,0,256)
-    for(let [offset,col] of [[0,'#fff'],[.14,'#fff7cb'],[.33,'#ff932aaf'],[.5,'#ff60144a'],[1,'#ff450000']]) glow.addColorStop(offset,col)
-    c.fillStyle=glow;c.fillRect(-256,-256,512,512)
-    c.globalCompositeOperation='lighter'
-    for(let i=0;i<11;i++) {
-      c.rotate(PI*2/11+.24*rnd())
-      c.beginPath();c.moveTo(-8,0)
-      c.lineTo(-12-rnd()*16,39)
-      c.lineTo(-21+rnd()*42,94+rnd()*149)
-      c.lineTo(18+rnd()*14,39);c.lineTo(12,0)
-      c.fill()
+  // Two additive layers, an irregular core and thin hot streaks. Draw once
+  // to local textures and rotate them independently on each pulse.
+  const map=paint(256,256,(g,w)=>{
+    g.translate(128,128)
+    function glow(x,y,r,color){
+      const p=g.createRadialGradient(x,y,0,x,y,r)
+      p.addColorStop(0,color);p.addColorStop(1,'#ff811000')
+      g.fillStyle=p;g.fillRect(x-r,y-r,2*r,2*r)
+    }
+    glow(0,0,128,'#ff751346')
+    g.globalCompositeOperation='lighter'
+    for(let i=0;i<13;i++){
+      g.rotate(2*PI/13+.21*rnd())
+      const length=32+80*rnd(),wide=7+12*rnd()
+      for(let j=0;j<16;j++){
+        const f=rnd()
+        glow((rnd()-.5)*wide,f*length,(1-f)*wide+3,'#ff921b5e')
+      }
+    }
+    glow(0,0,64,'#ffd267')
+    glow(0,0,45,'#fff')
+  })
+  const sparks=paint(256,256,g=>{
+    g.translate(128,128)
+    for(let i=0;i<56;i++){
+      g.rotate(PI*(.31+rnd()))
+      const y=28+rnd()*88
+      g.beginPath();g.moveTo(-.45,y);g.lineTo(0,y-(2+18*rnd()));g.lineTo(1,y)
+      g.fillStyle=rnd()<.5?'#ffd779':'#ff830e'
+      g.fill()
     }
   })
-  const m=new T.SpriteMaterial({map,depthWrite:false,blending:T.AdditiveBlending,transparent:true,toneMapped:false})
-  const sp=new T.Sprite(m);root.add(sp)
-  return sp
+  const layers=[map,sparks].map(map=>{
+    const material=new T.SpriteMaterial({map,depthWrite:false,blending:T.AdditiveBlending,transparent:true,toneMapped:false})
+    const sprite=new T.Sprite(material);root.add(sprite)
+    return sprite
+  })
+  let radius=0
+  return (event,age,index,y,z,aim)=>{
+    if(event){
+      radius=(.89+.29*rnd())*[26,50,34][index]*(1-aim*.36)
+      for(const sprite of layers)sprite.material.rotation=rnd()*PI*2
+    }
+    for(let i=0;i<2;i++){
+      const f=layers[i], progress=age/(i?.105:.064)
+      f.visible=progress<1
+      if(!f.visible)continue
+      f.position.set(0,y,z-(i?3:1))
+      f.material.rotation+=i?.012:-.035
+      f.material.opacity=clamp((1-progress)*1.51)
+      f.material.color.setScalar(i?2.65:3.25)
+      f.scale.setScalar(radius*(i?1.41+progress*1.31:1.04-progress*progress*.67))
+    }
+  }
 }
 
-// Ejections and drifting vapor are independent of subsequent recoil.
-function effects(camera,mats) {
+function casing(parent,mats,index){
+  const g=group(parent),b=batch(g,mats)
+  const r=[.67,1.36,.64][index],d=[2.45,6.51,4.48][index]
+  b.drum(index===1?polymer:steel,index===1?0xb52b20:0xf5b850,0,0,0,r,d,'z',16)
+  b.drum(steel,0xffc770,0,0,d*.42,r*1.04,.16*d,'z',16)
+  b.drum(steel,0x835532,0,0,d*.5,r*.94,.16,'z',16)
+  b.drum(steel,0xffd380,0,0,d*.5+.09,r*1.11,.15,'z',16)
+  b.drum(steel,0xc59055,0,0,d*.5+.2,r*.57,.10,'z',12)
+  b.drum(steel,ink,0,0,-d*.5,r*.87,.04,'z',12)
+  if(index===1)b.drum(polymer,0xffca72,0,0,-1.97,r+.01,.27)
+  b.bake()
+  return g
+}
+
+function effects(camera,mats){
   const vapor=paint(256,256,(c,w,h)=>{
-    for(let i=0;i<29;i++){
-      const x=128+(rnd()-.5)*128,y=128+(rnd()-.5)*116
-      const p=c.createRadialGradient(x,y,0,x,y,20+rnd()*42)
-      p.addColorStop(0,'#b5c4d27d');p.addColorStop(1,'#b5c4d200')
-      c.fillStyle=p;c.fillRect(0,0,w,h)
+    for(let i=0;i<120;i++){
+      const a=rnd()*PI*2,r=rnd()*74
+      const x=128+Math.cos(a)*r,y=128+Math.sin(a)*r
+      const p=c.createRadialGradient(x,y,0,x,y,6+rnd()*46)
+      p.addColorStop(0,'#dce2ed4e');p.addColorStop(.64,'#a7bcce10');p.addColorStop(1,'#aabacb00')
+      c.fillStyle=p;c.fillRect(x-52,y-52,104,104)
     }
   })
-  const pool=Array.from({length:4},()=>{
-    const shell=group(camera), body=group(shell)
-    const b=batch(body,mats)
-    b.drum(steel,0xe6b060,0,0,0,.6,2.7)
-    b.drum(steel,0x6f5633,0,0,1.19,.67,.42)
-    b.drum(steel,0xffbf66,0,0,1.39,.73,.23)
-    b.drum(polymer,ink,0,0,-1.36,.47,.15)
-    b.bake()
-    const smoke=new T.Sprite(new T.SpriteMaterial({map:vapor,depthWrite:false,transparent:true}))
-    camera.add(smoke)
-    smoke.visible=shell.visible=false
-    return {smoke,shell,t:1,origin:vec(),muzzle:vec()}
+  const templates=group(camera)
+  templates.visible=false
+  const types=[0,1,2].map(index=>casing(templates,mats,index))
+  const pool=Array.from({length:8},()=>{
+    const shell=group(camera)
+    for(const type of types)shell.add(type.clone())
+    const smoke=[0,1].map(()=>{
+      const cloud=new T.Sprite(new T.SpriteMaterial({map:vapor,depthWrite:false,transparent:true}))
+      camera.add(cloud)
+      cloud.visible=false
+      return cloud
+    })
+    shell.visible=false
+    return {shell,smoke,t:2,ejected:false,origin:vec(),start:vec(),offset:vec()}
   })
   let next=0
-  function emit(root,i,y,z){
+  function emit(muzzle,i){
     const f=pool[next++%pool.length]
-    f.t=0;f.i=i
-    root.updateMatrix()
-    f.origin.set(3,4,i===0?-6:-9).applyMatrix4(root.matrix)
-    f.muzzle.set(0,y,z).applyMatrix4(root.matrix)
-    f.smoke.material.rotation=PI*rnd()
-    f.shell.scale.setScalar(i===0?.01:.013)
+    f.t=0; f.i=i; f.ejected=false
+    f.start.copy(muzzle)
+    f.offset.set(0,0,0)
+    f.shell.children.forEach((item,id)=>item.visible=i===id)
+    f.shell.scale.setScalar([.0118,.011,.0115][i])
+    f.sideSpeed=1.01+.47*rnd()
+    f.lift=1.33+.42*rnd()
+    f.turn=27+rnd()*17
+    f.angle=rnd()*6.28
   }
-  function tick(dt){
+  function tick(dt,root,index,dx,dy){
     for(const f of pool){
-      if(f.t>=1)continue
-      f.t+=dt;const t=f.t
-      f.smoke.position.copy(f.muzzle).addScaledVector(drift,t)
-      f.smoke.scale.setScalar(.11+t*.42)
-      f.smoke.material.opacity=clamp(.23-t*.61)
-      f.smoke.visible=t<.37
-      const a=t-(f.i===1?.38:0)
-      f.shell.visible=a>=0&&a<.45
-      f.shell.position.copy(f.origin)
-      f.shell.position.x+=a*1.56;f.shell.position.z+=a*.28
-      f.shell.position.y+=a*(1.46-a*5.83)
-      f.shell.rotation.set(t*31,t*13+PI*.5,-t*21)
+      if(f.t>=.88)continue
+      f.t+=dt
+      const t=f.t, a=t-(f.i===1?.32:0)
+      f.offset.x-=dx*.00126
+      f.offset.y+=dy*.00126
+      for(let n=0;n<2;n++){
+        const cloud=f.smoke[n]
+        const u=(t-n*.054)/(n?.71:.45)
+        cloud.visible=u>=0&&u<1
+        if(!cloud.visible)continue
+        cloud.material.rotation=f.angle+u*(n?1.42:-1.06)
+        cloud.material.opacity=(1-u)**1.53*(n?.28:.42)*[.86,1.48,.7][f.i]
+        cloud.material.color.setScalar(u<.18?1+2.5*(1-u/.18):1)
+        cloud.scale.setScalar((.07+.41*Math.sqrt(u))*[.79,1.21,.84][f.i])
+        cloud.position.copy(f.start).add(f.offset)
+        cloud.position.x+=u*(Math.sin(f.angle+3*u)*.05-.095)
+        cloud.position.y+=u*(n?.39:.23)
+        cloud.position.z-=Math.sqrt(u)*(n?.065:.33)
+      }
+      f.shell.visible=a>=0&&a<.41
+      if(!f.shell.visible)continue
+      if(!f.ejected){
+        if(index!==f.i){f.shell.visible=false;continue}
+        f.ejected=true
+        f.origin.set(f.i===0?3:4.6,4,f.i===0?-5:-9).applyMatrix4(root.matrix).sub(f.offset)
+      }
+      f.shell.position.copy(f.origin).add(f.offset)
+      f.shell.position.x+=a*f.sideSpeed
+      f.shell.position.z+=a*.22
+      f.shell.position.y+=a*(f.lift-a*5.28)
+      f.shell.rotation.set(a*f.turn,.4+a*18,a*23+f.angle)
     }
   }
-  const drift=vec(-.16,.41,-.26)
-  return {emit,tick}
+  function clear(){
+    for(const f of pool){
+      f.t=2;f.shell.visible=false
+      f.smoke.forEach(s=>s.visible=false)
+    }
+  }
+  return {emit,tick,clear}
+}
+
+const ease=(t,a,b)=>T.MathUtils.smoothstep(t,a,b)
+const beat=(t,a,b,c,d=b)=>ease(t,a,b)*(1-ease(t,d,c))
+const pose=[
+  [13.5,-11.5,-39,.132,.016,6.68,2.45,-24.63],
+  [17.2,-14.15,-34.4,.136,.009,8.05,3.74,-69.8],
+  [18.3,-18.14,-34.31,.149,.028,14.63,2.41,-60.4]
+]
+
+// The helper hand is modeled in its rest pose. Move it around the grip
+// rather than rotating the entire sleeve around the origin of the prop.
+const handPin=vec(),arc=new T.Quaternion(),rel=new T.Quaternion(),axis=vec(),start=vec(),target=vec()
+
+const elbow=[vec(-37,-26,51),vec(-35,-29,36),vec(-35,-29,32.5)]
+function grasp(node,pivot,x,y,z,tilt=0,yaw=0,roll=0){
+  const root=node.parent.parent
+  const i=grip.indexOf(pivot)
+  handPin.copy(root.position).multiplyScalar(-100)
+  target.set(-27,-39,7).add(handPin).applyQuaternion(rel.copy(root.quaternion).invert())
+  handPin.set(x,y,z).add(pivot)
+  const blend=Math.max(ease(Math.hypot(x,y,z),0,5),ease(Math.abs(root.rotation.z),.11,.46))
+  node.rotation.set(tilt,yaw,roll,'YXZ')
+  axis.copy(elbow[i]).sub(pivot).normalize().applyQuaternion(node.quaternion)
+  start.copy(target).sub(handPin).normalize()
+  arc.setFromUnitVectors(axis,start)
+  rel.identity().slerp(arc,blend)
+  node.quaternion.premultiply(rel)
+
+  node.position.copy(pivot).applyQuaternion(node.quaternion).negate()
+  node.position.x+=pivot.x+x;node.position.y+=pivot.y+y;node.position.z+=pivot.z+z
+}
+function reloadProps(body,mats,index){
+  if(index===2)return null
+  if(index===1)return casing(body,mats,1)
+  const magazine=group(body), b=batch(magazine,mats)
+  b.box(steel,blue,0,-8.8,1.6,4.47,11.2,5.24,.38,-.22)
+  b.box(polymer,ink,0,-13.89,2.75,5.81,.92,8.3,.32,-.1)
+  b.box(polymer,orange,-2.96,-13.89,2.75,.1,.29,3.64,.03,-.1)
+  b.drum(steel,brass,0,-3,.43,1.36,4.51)
+  for(let i=0;i<5;i++)b.drum(polymer,ink,-2.23,-5-i*1.3,1.67+i*.25,.41,.15,'x',10)
+  b.bake()
+  return magazine
+}
+const grip=[vec(-4,-8,0),vec(-3,-5,-33),vec(-3,-4,-36)]
+function fingers(model,i,load,age,recoil){
+  const {anim,support,prop}=model
+  const pivot=grip[i]
+  if(i===0){
+    const t=load*1.5
+    const catchMag=beat(t,.01,.23,1,.8), drop=beat(t,.25,.55,.79,.57)
+    const strike=beat(t,.88,1.045,1.4,1.17), snap=beat(t,1.045,1.122,1.207)
+    anim.position.z=4.34*recoil+4.96*snap
+    prop.visible=catchMag>0
+    prop.position.set(-3.41*drop,-20.8*drop,3.4*drop)
+    grasp(support,pivot,2.5*catchMag-3.41*drop-.9*strike,
+      -6.16*catchMag-20.8*drop+7*strike,
+      1.8*catchMag+3.4*drop-2.11*strike+4.96*snap,
+      -.19*catchMag,-.16*strike,-.29*catchMag-.31*strike)
+  }else if(i===1){
+    const t=load*2.4
+    const fore=beat(age,.19,.35,.52,.39)+beat(t,1.67,1.91,2.12,1.96)
+    const reach=beat(t,.01,.28,1.72,1.48)
+    const feed=beat(t,.22,.44,.595,.46)+beat(t,.7,.91,1.07,.93)+beat(t,1.17,1.38,1.54,1.4)
+    anim.position.z=fore*8.72
+    const carrying=t<.44||t>.7&&t<.91||t>1.17&&t<1.38
+    prop.visible=carrying&&feed>.01&&feed<.98
+    prop.position.set(-1.8+1.8*feed,-22+18*feed,2-6*feed)
+    prop.scale.setScalar(ease(feed,.01,.14)*(1-ease(feed,.87,.98)))
+    prop.rotation.set(.2-.2*feed,.17-.17*feed,.04)
+    grasp(support,pivot,-2.21*reach+2*feed,-19*reach+15.55*feed,34.24*reach-6*feed+fore*8.72,.28*reach,-.24*reach,-.29*reach)
+  }else{
+    const t=load*1.85
+    const reach=beat(t,.025,.323,1.69,1.07)
+    const drop=beat(t,.36,.714,1.032,.795)
+    const tug=beat(t,1.081,1.265,1.68,1.434)
+    const lever=beat(t,1.28,1.416,1.51,1.431)
+    anim.position.set(-3*drop,-26*drop,-5.7*drop)
+    grasp(support,pivot,reach-3.6*tug-3*drop,-11.52*reach-26*drop+8.1*tug,
+      20.3*reach-5.7*drop+9.77*tug+lever*5.23,
+      -.09*reach-.36*tug,-.17*reach,.18*reach-.48*tug)
+  }
 }
 
 export function makeView(camera) {
@@ -552,65 +928,71 @@ export function makeView(camera) {
     hand(body,mats,false,i)
     hand(support,mats,true,i)
     body.visible=false
-    return {body,anim,support}
+    const prop=reloadProps(body,mats,i)
+    return {body,anim,support,prop}
   })
-  const fx=effects(camera,mats)
-  const flare=fireball(root)
+  const fx=effects(camera,mats), flare=fireball(root)
   const light=new T.PointLight(0xffab4d,0,1.28,1.8)
   root.add(light)
-  let mx=0,my=0,phase=0,pump=1,prevKick=0
-  const at=[[13.5,-11.5,-39,.132,.016,6.68,2.45,-24.63],[17.2,-14.15,-34.4,.136,.009,8.05,3.74,-69.8],[18.3,-18.14,-34.31,.149,.028,14.63,2.41,-60.4]]
-  function update({index=0,time=0,dt=.016,move=0,run=0,aim=0,kick=0,reload=0,swap=0,flash=0,lookX=0,lookY=0,shove=0,heal=0}) {
+  let mx=0,my=0,phase=0,prevKick=0,prevId,age=2,previous=-1,lastTime=-1,side=0
+  const muzzle=vec(),ndc=vec()
+  function update({index=0,time=0,dt=.016,move=0,run=0,aim=0,kick=0,reload=0,swap=0,holster=0,flash=0,fireId,lookX=0,lookY=0,shove=0,heal=0}) {
     for(let i=0;i<3;i++)models[i].body.visible=i===index
-    const {anim,support}=models[index]
-    const [x,y,z,yaw,pitch,sight,barrelY,barrelZ]=at[index]
-    mx=T.MathUtils.damp(mx,T.MathUtils.clamp(lookX,-45,45),12,dt)
-    my=T.MathUtils.damp(my,T.MathUtils.clamp(lookY,-45,45),12,dt)
+    const [x,y,z,yaw,pitch,sight,barrelY,barrelZ]=pose[index]
+    if(time<lastTime){fx.clear();prevId=undefined;age=2;mx=my=phase=0}
+    if(index!==previous)age=2
+    const event=fireId==null?kick>prevKick&&kick>.1:fireId!==prevId&&(prevId!=null||flash>0)
+    if(event){age=0;side=rnd()-.48}
+    else age+=dt
+    lastTime=time;previous=index;prevId=fireId;prevKick=kick
+    mx=T.MathUtils.damp(mx,T.MathUtils.clamp(lookX,-45,45),15,dt)
+    my=T.MathUtils.damp(my,T.MathUtils.clamp(lookY,-45,45),15,dt)
     phase+=dt*(8.9+run*4)*(.4+.6*move)
-    const loading=Math.sin(PI*reload),free=1-aim
-    const rack=Math.sin(PI*clamp((reload-.68)*5))
+    const free=1-aim, bob=move*free
+    const stow=ease(holster,0,1), draw=ease(swap,.16,1)
+    const drawSettle=beat(1-swap,.43,.78,1)
+    const lower=stow+draw
     const impact=Math.sin(PI*clamp((1-shove)*1.3))
-    const recover=Math.sin(PI*shove)
-    const aid=Math.sin(PI*heal)
-    const bob=move*free
-    const recoil=kick*kick
-    let spread=Math.min(1,.97*camera.aspect)
+    const recover=Math.sin(PI*shove),aid=Math.sin(PI*heal)
+    const load=beat(reload,0,.235,1,.773)
+    const reloadRock=Math.sin(PI*reload*2)*load
+    const cycle=index===0?beat(reload,.37,.54,.63)+beat(reload,.68,.78,.87):
+      index===1?beat(reload,.086,.187,.27)+beat(reload,.29,.382,.45)+beat(reload,.48,.575,.68):
+      beat(reload,.46,.56,.66)+beat(reload,.67,.76,.85)
+    const t=age/[.265,.418,.153][index]
+    // Immediate impulse, then a small counter-rotation of the wrist as it
+    // recovers. All travel is time-based, independent of frame count.
+    const kickArc=.38+.62*ease(t,0,.091)
+    const recoil=kickArc*(1-ease(t,.09,.73))-.117*beat(t,.51,.718,1.13)
+    const slide=beat(t+.031,0,.087,.41)
+    const sway=(Math.sin(time*1.8)*.29+Math.sin(time*.64)*.16)*free
+    const pump=index===1?beat(age,.216,.34,.57):0
+    const spread=Math.min(1,.97*camera.aspect)
     root.position.set(
-      (-8*impact+6*aid+free*((x+Math.sin(time*1.83)*.19+Math.sin(phase)*move*(.71+.49*run)+mx*.033)*spread-2.71*run)-5.2*loading+recoil*.23)*.01,
-      (5*impact-16*aid+free*y-aim*sight+Math.cos(time*2.5)*.14*free+Math.sin(phase*2)*bob*(.43+run*.34)-my*.032*free+recoil*1.19-swap*24-3.5*loading+rack*2.9-run*4.77)*.01,
-      (z-22*impact+recoil*(index===1?6.81:3.85)-aim*2.4-run*1.5+loading*1.31+swap*2)*.01
+      (-8*impact+6*aid+free*((x+sway+Math.sin(phase)*move*(.71+.49*run)+mx*.034)*spread-2.71*run)
+        +[-5.22,-5.3,-7.8][index]*load+reloadRock*1.44+side*recoil*1.1-7.7*draw+stow*7)*.01,
+      (5*impact-16*aid+free*y-aim*sight+Math.cos(time*2.3)*.216*free+Math.sin(phase*2)*bob*(.43+run*.34)-my*.032*free
+        +recoil*.49-33*lower+[8.5,7.52,7.3][index]*load+cycle*1.5-run*4.77-1.35*pump+1.32*drawSettle)*.01,
+      (z-22*impact+recoil*[3.3,4.2,1.66][index]-aim*2.4-run*1.5-load*[4.3,8,10][index]+lower*2+3*pump)*.01
     )
     root.rotation.set(
-      -.1*recover-.32*aid+pitch*free+recoil*[.19,.106,.051][index]+.24*loading-.33*swap-.21*run+my*.0003*free,
-      yaw*free*spread+.33*loading+impact*.54+.35*run+mx*.00028*free,
-      -.043*free+recoil*.055-loading*.77+.62*recover-.17*rack-swap*.6+.22*run+Math.sin(phase)*bob*.026,
+      -.1*recover-.32*aid+pitch*free+recoil*[.17,.143,.067][index]+[.202,.11,.15][index]*load
+        +.058*reloadRock-.032*cycle-.49*lower+.034*drawSettle-.21*run+my*.00036*free-.035*pump,
+      yaw*free*spread+[.42,.256,.29][index]*load+impact*.54+.35*run+mx*.00032*free
+        +.108*draw-.15*stow+side*recoil*.064+reloadRock*.043,
+      -.043*free+(side*.09+.053)*recoil-[.85,1.12,.74][index]*load+.62*recover-.045*cycle
+        -.655*draw+.46*stow+.064*drawSettle+.22*run+Math.sin(phase)*bob*.026-.041*pump+.009*sway,
       'YXZ'
     )
-    if(index===0) anim.position.z=4.1*recoil+4.8*rack
-    if(index===1) {
-      if(kick>prevKick)pump=0
-      pump=Math.min(1,pump+dt*1.53)
-      anim.position.z=8.76*Math.sin(PI*clamp((pump-.46)/.53))+rack*8.76
-    }
-    // Stagger the off-hand, magazine and chamber animations.
-    const reach=T.MathUtils.smoothstep(reload,.02,.18)*(1-T.MathUtils.smoothstep(reload,.61,.83))
-    const drop=T.MathUtils.smoothstep(reload,.17,.36)*(1-T.MathUtils.smoothstep(reload,.42,.61))
-    if(index===2) anim.position.y=-drop*23
-    support.position.y=-reach*(index===0?7:index===1?6:10)-drop*(index===2?23:17)
-    support.position.x=reach*(index===0?1.3:index===1?-1.33:1.54)
-    support.position.z=(index===1?anim.position.z:0)+reach*(index===0?4.51:21.32)
-    if(kick>prevKick&&kick>.1)fx.emit(root,index,barrelY,barrelZ)
-    prevKick=kick
-    fx.tick(dt)
-    flare.visible=flash>.01
-    if(flare.visible) {
-      flare.position.set(0,barrelY,barrelZ)
-      flare.material.rotation=rnd()*PI
-      flare.material.opacity=clamp(flash*1.81)
-      flare.scale.setScalar((15+rnd()*21)*(index===1?1.72:1)*(.6+.4*flash))
-    }
-    light.position.set(-6,barrelY+3,barrelZ*.83)
-    light.intensity=flash*1.64
+    fingers(models[index],index,reload,age,slide)
+    root.updateMatrix()
+    muzzle.set(0,barrelY,barrelZ).applyMatrix4(root.matrix)
+    if(event)fx.emit(muzzle,index)
+    fx.tick(dt,root,index,lookX,lookY)
+    flare(event,age,index,barrelY,barrelZ,aim)
+    light.position.set(-5,barrelY+3,barrelZ*.79)
+    light.intensity=2.08*(1-ease(age,.022,.098))
+    return ndc.copy(muzzle).applyMatrix4(camera.projectionMatrix)
   }
   return {update}
 }

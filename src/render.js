@@ -1,3 +1,4 @@
+import {makeTracers} from './tracers'
 import * as T from 'three'
 import {makeView} from './view'
 import {texture} from './world'
@@ -35,7 +36,7 @@ function sky(scene){
     gl_FragColor=vec4(mix(vec3(.62,.37,.2),c,smoothstep(-.03,.14,h)),1.);
   }`
  }))
- dome.frustumCulled=false;dome.renderOrder=1000;scene.add(dome)
+ dome.layers.set(1);dome.frustumCulled=false;dome.renderOrder=1000;scene.add(dome)
  return dome
 }
 function post(renderer){
@@ -94,10 +95,29 @@ function post(renderer){
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy+mod(t,120.),vec2(.06711056,.00583715))));
    gl_FragColor=vec4(c+(grain-.5)*.027,1.);
  }`)
+ // Reuse static color and depth when the player holds a view. This pass still
+ // renders live enemies, every impact and every first-person pose at frame rate.
+ const still=target(true)
+ still.depthTexture=new T.DepthTexture(1,1)
+ const restore=effect({src:still.texture,z:still.depthTexture},`
+    uniform sampler2D z;
+    void main(){
+      gl_FragColor=texture2D(src,v);
+      gl_FragDepth=texture2D(z,v).x;
+    }
+ `)
+ restore.depthTest=restore.depthWrite=true;restore.depthFunc=T.AlwaysDepth
  const pass=(mat,out)=>{quad.material=mat;renderer.setRenderTarget(out);renderer.render(quad,cam)}
  return {
   resize(w,h){frame.setSize(w,h);for(let r of [blur,bloom])r.setSize(Math.ceil(w/4),Math.ceil(h/4))},
   begin(){renderer.setRenderTarget(frame);renderer.clear()},
+  bake(scene,camera){
+    still.setSize(frame.width,frame.height)
+    camera.layers.set(1)
+    renderer.setRenderTarget(still);renderer.clear()
+    renderer.render(scene,camera)
+  },
+  restore(){pass(restore,frame)},
   end(t,damage,low){
     let u=glow.uniforms
     if(!low){
@@ -123,11 +143,16 @@ export function display(canvas,opts){
  const haze=new T.Color(0x91acb5),gold=new T.Color(0xe5aa72),fwd=vec()
  const lamp=new T.SpotLight(0xfff1d7,0,32,.48,.72,1.3)
  scene.add(lamp,lamp.target)
+ for(const o of scene.children)if(o.isLight)o.layers.enable(1)
+ camera.layers.enable(1)
  const key=new T.DirectionalLight(0xffdebb,2.4),fill=new T.DirectionalLight(0xc4d5e4,.85)
  key.position.set(-.8,.7,-.4);fill.position.set(.7,.6,1)
  hands.add(fp,key,fill,new T.HemisphereLight(0xdeedff,0x806456,1.7))
- const view=makeView(fp),fx=post(renderer)
+ const view=makeView(fp),fx=post(renderer),tracers=makeTracers(scene,camera)
  let scale=1,low=false,avg=0,count=0,lastX=1e3,lastZ=1e3
+ let cached=false,steady=0,previousW=0,previousH=0
+ const origin=vec(),rotation=new T.Quaternion()
+ let fov=0,lastTorch
  function render(state){
    const {dt,time,damage,flash,aim,torch}=state
    if(opts.quality==='auto'&&dt>0){
@@ -157,11 +182,11 @@ export function display(canvas,opts){
          if(tex.image)tex.needsUpdate=true
        }
      })
-     scene.fog.density=low?.031:.0188
-     camera.far=low?60:230
-     dome.scale.setScalar(low?.26:1)
+     scene.fog.density=low?.036:.0188
+     camera.far=low?52:230
+     dome.scale.setScalar(low?.23:1)
    }
-   let ratio=opts.quality==='high'?Math.min(1.5,devicePixelRatio):opts.quality==='low'?Math.min(.59,915/innerWidth):Math.min(scale,1680/innerWidth)
+   let ratio=opts.quality==='high'?Math.min(1.5,devicePixelRatio):opts.quality==='low'?Math.min(.55,900/innerWidth):Math.min(scale,1680/innerWidth)
    const w=Math.max(1,Math.round(innerWidth*ratio)),h=Math.max(1,Math.round(innerHeight*ratio))
    if(w!==canvas.width||h!==canvas.height){renderer.setSize(w,h,false);fx.resize(w,h)}
    renderer.info.reset()
@@ -178,10 +203,27 @@ export function display(canvas,opts){
    camera.getWorldDirection(fwd)
    scene.fog.color.copy(haze).lerp(gold,Math.pow(Math.max(0,-.13*fwd.x-.98*fwd.z),2))
    dome.position.copy(p)
-   view.update(state)
-   fx.begin();renderer.render(scene,camera)
+   const muzzle=view.update(state)
+   tracers.advance(dt,muzzle,w,h)
+   const unchanged=low&&!renderer.shadowMap.needsUpdate&&flash===0&&lastTorch===torch&&
+     p.distanceToSquared(origin)<1e-7&&Math.abs(rotation.dot(camera.quaternion))>.999999985&&
+     Math.abs(camera.fov-fov)<.005&&previousW===w&&previousH===h
+   steady=unchanged?steady+1:0
+   if(!unchanged)cached=false
+   if(!cached){
+     origin.copy(p);rotation.copy(camera.quaternion)
+     fov=camera.fov;lastTorch=torch;previousW=w;previousH=h
+   }
+   if(steady>=2){
+     if(!cached){fx.bake(scene,camera);cached=true}
+     fx.restore();camera.layers.set(0)
+   }else{
+     fx.begin();camera.layers.enable(1)
+   }
+   renderer.render(scene,camera)
+   camera.layers.enable(1)
    renderer.clearDepth();renderer.render(hands,fp)
    fx.end(time,damage,low)
  }
- return {renderer,camera,scene,render}
+ return {renderer,camera,scene,render,tracers}
 }

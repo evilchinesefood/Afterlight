@@ -8,13 +8,24 @@ Original work
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
 
 * src/infected.js and horde.js — modular character meshes, materials, outfits, skeletal poses and animation, procedural stains and shadows.
-* src/view.js — fictional first-person equipment, hands and sleeves, dynamic animations, painted surface maps, flash, casings and impact motion.
+* src/view.js — three original fictional first-person gun models, gloves, wrist gear, sleeves and hand animations. Procedural brushed-steel, patina, wood, fabric, wear and normal maps, painted labels and optic textures. Original additive flash, streaks, drifting smoke and ejection meshes.
 * src/buildings.js — storefronts, architecture, interiors, furniture, decals, lettering and window atlas. The scanned surfaces listed below are CC0.
 * src/world.js and street.js — roads, markings, tower, signs, vehicles, barriers, debris, smoke and fire, procedural texture atlases.
 * src/forest.js and public/forest/{foliage,litter}.webp — tree and undergrowth meshes, terrain silhouettes and original procedurally drawn leaf and branch cards.
-* src/effects.js, render.js, map.js, main.js and style.css — caches, particles, rain, procedural sky, lighting, post effects, map, HUD and menu design.
-* src/audio.js — synthesized in Web Audio, including ambient score, environmental sound, attack sounds and UI feedback. No sampled recordings.
+* src/effects.js, tracers.js, render.js, map.js, main.js and style.css — caches, tracer ribbons, pooled particles and impact marks, debris, blood, rain, procedural sky, lighting, post effects, map, HUD and menu design.
+* src/audio.js — original Web Audio synthesis. Three sound sets for firing, ejection, casings, reloads, draws, holsters and empty clicks. Gear and surface footsteps, breathing, heartbeat, damage, jump, landing, shove, accents and feedback sounds. Generated stereo impulse response, room taps and mixer.
+* src/ambience.js — original Web Audio sound design. Wind, urban and forest beds, sirens, birds, insects, branches, weather, impacts and destruction for glass, masonry, wood and metal.
+* tests/reel.mjs and mix.mjs — original in-engine sequence, titles and sound mix using the same assets and sound events as gameplay.
 * public/cover.png — original title artwork generated with OpenAI ImageGen for this project, subject to applicable OpenAI output terms https://openai.com/policies/terms-of-use/ . Only used on the menu.
+
+Audio recordings
+----------------
+The embedded voice bank in src/voices.js combines 43 CC0 performances into 25 cries across five families. The source recordings were cut, EQed, pitch-shifted, layered and encoded into one MP3 sprite. Individual voices are shuffled, spatially panned and filtered in-game. All four sources are CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+
+* artisticdude — Zombies Sound Pack (zombie-1.wav through zombie-24.wav), created for the open-source project Summoning Wars — https://opengameart.org/content/zombies-sound-pack
+* Ogrebane — Monster Sound Effects 2 (monster-1.wav through monster-17.wav) — https://opengameart.org/content/monster-sound-effects-2
+* Vinrax — Zombie Pain (zombie_pain.ogg), CC0 option — https://opengameart.org/content/zombie-pain
+* Vinrax — Horror scream1 (scream_horror1_0.mp3) — https://opengameart.org/content/horror-scream1
 
 Scanned textures
 ----------------

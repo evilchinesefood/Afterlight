@@ -4,7 +4,7 @@ const browser=await chromium.launch({args:['--no-sandbox','--enable-unsafe-swift
 let page=await browser.newPage({viewport:{width:480,height:270}})
 page.on('pageerror',e=>console.error(e));page.on('console',m=>console.log(m.text().slice(0,500)))
 try{
-await page.goto('http://localhost:3000/?test')
+await page.goto((process.env.GAME_URL||'http://localhost:3000/')+'?test')
 await page.evaluate(()=>{localStorage.afterlight='{"quality":"low"}'})
 await page.reload()
 await page.click('#play')
@@ -24,8 +24,30 @@ let res=await page.evaluate(()=>{
  check('Death from horde',lab.state.life<=0)
  reset()
  check('New run',lab.state.life===100&&lab.state.kills===0)
- look(.118);shoot(false);frames(2);check('Fire',lab.state.mag[0]===11)
+ // Wait for the initial draw, then use normal firing input.
+ frames(24);check('Pistol drawn',lab.state.swap===0)
+ look(.118);lab.trigger(true);frames(1);lab.trigger(false);frames(1);check('Fire',lab.state.mag[0]===11)
  press('KeyR');frames(95);check('Reload',lab.state.mag[0]===12&&lab.state.reserve[0]===47)
+ const played=[]
+ const play=lab.audio.play
+ lab.audio.play=(name,...params)=>{played.push([name,...params]);play(name,...params)}
+ lab.unlock()
+ for(let i=0;i<3;i++){
+   if(i){
+    press('Digit'+(i+1))
+    check('Holstering '+(i-1),lab.state.holster>0&&lab.state.index===i-1)
+    frames(14);check('Drawing '+i,lab.state.index===i&&lab.state.swap>0)
+    frames(22)
+   }
+   lab.state.mag[i]=1
+   lab.trigger(true);frames(1);lab.trigger(false)
+   check('Final shot '+i,lab.state.mag[i]===0)
+   frames(49);lab.trigger(true);frames(1);lab.trigger(false)
+   check('Empty and auto reload '+i,lab.state.loading>0&&played.some(([n,j])=>n==='empty'&&i===j))
+   frames([92,146,113][i])
+   check('Reload complete '+i,lab.state.mag[i]===[12,6,30][i]&&!lab.state.loading)
+ }
+ reset();frames(24)
  for(let kind of ['glass','door','wall','prop']){
    const b=ctx.boxes.find(b=>b.kind===kind&&b.hp>0)
    let c=b.min.clone().lerp(b.max,.5);let dx=b.max.x-b.min.x,dz=b.max.z-b.min.z

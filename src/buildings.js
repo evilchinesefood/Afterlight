@@ -367,7 +367,9 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
     if(obj){
       obj.position.x=X;obj.position.z=Z;obj.rotation.y+=rot
     }
-    ctx.solid(X,Z,cos?W:D,cos?D:W,H,kind,hp,yBottom,obj)
+    const b=ctx.solid(X,Z,cos?W:D,cos?D:W,H,kind,hp,yBottom,obj)
+    if(kind==='prop')b.surface=hp===42||H===1.83?'metal':'wood'
+    if(kind==='wall'&&!hp&&Math.min(W,D)<.1)b.surface='metal'
   }
   function box(a,b,c,W,H,D,col,mat=metal,parent=room,theta=0){
     const geom = tint(new T.BoxGeometry(W,H,D), col, H>.6)

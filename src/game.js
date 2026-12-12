@@ -7,9 +7,9 @@ import {effects,caches} from './effects'
 const V=T.Vector3, {damp,clamp}=T.MathUtils, PI=Math.PI,rand=Math.random
 const $=id=>document.getElementById(id)
 const arms=[
- {name:'V09 Vale',mag:12,delay:.235,load:1.31,damage:39,spread:.007,kick:.036},
- {name:'Rook 12',mag:6,delay:.78,load:2.04,damage:24,spread:.079,kick:.082},
- {name:'NYX 4',mag:30,delay:.095,load:1.66,damage:31,spread:.018,kick:.021}
+ {name:'V09 Vale',mag:12,delay:.235,load:1.50,damage:39,spread:.007,kick:.036},
+ {name:'Rook 12',mag:6,delay:.78,load:2.40,damage:24,spread:.079,kick:.082},
+ {name:'NYX 4',mag:30,delay:.095,load:1.85,damage:31,spread:.018,kick:.021}
 ]
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 function text(id,v){const el=$(id);if(el.textContent!==String(v))el.textContent=v}
@@ -44,12 +44,13 @@ function compass(){
  }
 }
 export async function createGame(opts,audio,end){
- const {camera,scene,renderer,render}=display($('world'),opts)
+ const {camera,scene,renderer,render,tracers}=display($('world'),opts)
  if(window.packedTextures)T.DefaultLoadingManager.setURLModifier(url=>window.packedTextures[url]||url)
  const ready=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
  const ctx=createWorld(scene),fx=effects(ctx),loot=caches(ctx),bear=compass(),map=districtMap(ctx,loot.items)
  const p=camera.position,dir=new V(),v=new V(),up=new V(0,1,0)
  let time,life,packs,fuses,kills,siege,noise,stamina,broken,walk,aim,run,sway,recoil,hurt,invuln,hit,lockout
+ let holster=0,nextGun=0,fireId=0,foot=1,indoor=false,airborne=false,buffered=0
  let index,mag,reserve,owned,loading,cool,swap,kick,flash,heal,shove,torch
  let yaw,pitch,lookX,lookY,step,jump,velocity,interact,note,notice,nearest,win
  let mapping=false,active=false,firing=false,click=false,scope=false,last=0,frames=0,elapsed=0,fps=0,request
@@ -59,24 +60,34 @@ export async function createGame(opts,audio,end){
   if(invuln>0)return
   life=Math.max(0,life-amount);hurt=1;invuln=.42;audio.play('hurt')
  }
+ function pan(pos){
+   const dx=pos.x-p.x,dz=pos.z-p.z
+   return .83*(Math.cos(yaw)*dx-Math.sin(yaw)*dz)/Math.max(.1,Math.hypot(dx,dz))
+ }
+ function surface(pos){
+   if(ctx.sites.some(a=>Math.abs(a.x-pos.x)<9.5&&Math.abs(a.z-pos.z)<10))return 2
+   if(Math.max(Math.abs(pos.x),Math.abs(pos.z))<=72||Math.abs(pos.x)<5.5)return 0
+   return Math.sin(.6*pos.x)+Math.cos(.7*pos.z)>.15?3:1
+ }
  function breakPart(b,dmg,point,vec=up){
   if(b.gone)return
   const destroy=b.hp>0&&(b.hp-=dmg)<=0
-  const kind=b.initial?b.kind:'stone'
-  fx.burst(point,vec,kind,destroy?b:null,destroy?48:6)
+  const kind=b.surface||(b.kind==='prop'||b.kind==='relay'?'metal':b.kind==='wall'&&!b.initial?'stone':b.kind)
+  fx.burst(point,vec,kind,destroy?b:null,destroy?50:9,b)
   if(destroy){
     broken++;ctx.hide(b)
     if(kind!=='glass')renderer.shadowMap.needsUpdate=true
   }
-  audio.play(kind==='glass'?'glass':kind==='wall'||kind==='door'?'wood':'stone')
+  audio.play(kind==='door'?'wood':kind==='wall'?'stone':kind,+destroy,pan(point))
  }
- Object.assign(ctx,{audio,hurt:damage,break:breakPart})
+ Object.assign(ctx,{audio,pan,hurt:damage,break:breakPart})
  const horde=makeHorde(ctx)
  function reset(){
   p.set(0,1.62,14);camera.rotation.set(0,0,0,'YXZ')
   life=stamina=100;packs=1;fuses=kills=broken=time=0;siege=-1;noise=90
   mag=[12,6,30];reserve=[48,0,0];owned=[true,false,false]
-  index=loading=cool=swap=kick=flash=heal=shove=yaw=pitch=lookX=lookY=step=jump=velocity=0
+  holster=nextGun=buffered=0;foot=1;airborne=indoor=false;swap=1;tracers.reset()
+  index=loading=cool=kick=flash=heal=shove=yaw=pitch=lookX=lookY=step=jump=velocity=0
   walk=aim=run=sway=recoil=hurt=invuln=hit=lockout=0
   mapping=torch=win=false;interact=null;nearest=100
   ctx.resetWorld();fx.reset();loot.reset();horde.reset()
@@ -90,12 +101,13 @@ export async function createGame(opts,audio,end){
   return inside?.name||(Math.abs(p.x)<8?'Main Street':p.z<0?'North district':'South district')
  }
  function change(i){
-  if(i===index||swap>0)return
+  if(i===index||holster||heal)return
   if(!owned[i]){tell('Search stores for the '+arms[i].name);return}
-  index=i;swap=1;kick=loading=0;cool=.25;audio.play('switch',i)
+  if(loading)audio.cancelReload?.()
+  nextGun=i;holster=.001;swap=kick=loading=buffered=0;cool=.54;audio.play('switch',index)
  }
  function reload(){
-  if(loading||swap||heal||shove||mag[index]===arms[index].mag)return
+  if(loading||holster||swap||heal||shove||mag[index]===arms[index].mag)return
   if(!reserve[index]){tell('Out of ammo  ·  Search for supplies');return}
   loading=.001;audio.play('reload',index)
  }
@@ -127,23 +139,26 @@ export async function createGame(opts,audio,end){
     interact={label:a.title,use:()=>take(a)}
    }
    if(!interact&&b?.kind==='door')interact={label:'Open door',use:()=>{
-     ctx.hide(b);renderer.shadowMap.needsUpdate=true;audio.play('wood')
+     ctx.hide(b);renderer.shadowMap.needsUpdate=true;audio.play('wood',0,pan(b.min))
    }}
    if(pressed.has('KeyE')&&interact){interact.use();interact=null}
    if(pressed.has('KeyM'))mapping=!mapping
    if(pressed.has('KeyT'))torch=!torch
-   if(pressed.has('KeyH')&&!heal&&life<100){
+   if(pressed.has('KeyH')&&!heal&&!loading&&!holster&&!swap&&!shove&&life<100){
      if(!packs)tell('No medkits')
      else {heal=1;packs--;life=Math.min(life+55,100);audio.play('heal');tell('Wound treated')}
    }
    for(let i=0;i<3;i++)if(pressed.has('Digit'+(i+1)))change(i)
    if(pressed.has('KeyR'))reload()
-   if(pressed.has('KeyF')&&!shove&&!heal){
-    shove=1;loading=0;cool=.48;audio.play('switch',0)
+   if(click)buffered=.13
+   if(pressed.has('KeyF')&&!shove&&!heal&&!holster&&!swap){
+    if(loading)audio.cancelReload?.()
+    shove=1;loading=0;cool=.48;audio.play('shove')
     shoot(true)
-   }else if((click||(firing&&index===2))&&cool<=0&&!loading&&!swap&&!heal&&!shove){
+   }else if((buffered>0||(firing&&index===2))&&cool<=0&&!loading&&!holster&&!swap&&!heal&&!shove){
+    buffered=0
     if(mag[index]>0)shoot(false)
-    else{audio.play('empty');cool=.3;reload()}
+    else{audio.play('empty',index);cool=.3;if(reserve[index])reload()}
    }
    click=false;pressed.clear()
  }
@@ -151,7 +166,7 @@ export async function createGame(opts,audio,end){
  function shoot(melee){
    const gun=arms[index]
    if(!melee){
-    mag[index]--;cool=gun.delay;noise=0;flash=kick=1;recoil+=gun.kick;audio.play('shot',index)
+    fireId++;mag[index]--;cool=gun.delay+Math.max(-.012,cool);noise=0;flash=kick=1;recoil+=gun.kick;audio.play('shot',index)
    }
    let score=0,spread=gun.spread*(1-aim*(index===1?.24:.78))*(1+run)
    for(let i=0;i<(index===1&&!melee?10:1);i++){
@@ -161,6 +176,8 @@ export async function createGame(opts,audio,end){
       vector.add(v.set(Math.cos(a)*d,Math.sin(a)*d,0).applyQuaternion(camera.quaternion)).normalize()
     }
     let distance=melee?2.05:78
+    const floor=vector.y<-.001?(p.y-.05)/-vector.y:Infinity
+    distance=Math.min(distance,floor)
     const solid=ctx.ray(p,vector,distance);if(solid)distance=solid.dist
     ray.set(p,vector)
     let target,head=false
@@ -177,13 +194,21 @@ export async function createGame(opts,audio,end){
      }
     }
     ray.at(distance,point)
+    if(!melee&&i<5)tracers.spawn(point,index)
     if(target){
      target.damage(melee?42:gun.damage*(head?3:1),vector)
      fx.burst(point,vector,'blood',null,head?16:9)
-     if(target.hp<=0){kills++;score=2}else score=Math.max(score,1)
+     if(target.hp<=0){
+       kills++;score=2;audio.play('kill',1,pan(point))
+     }else if(!score){score=1;audio.play('hit',1,pan(point))}
     }else if(solid)breakPart(solid.box,melee?36:gun.damage,point,vector)
+    else if(distance===floor){
+      const kind=[1,3].includes(surface(point))?'dirt':'stone'
+      fx.burst(point,vector,kind,null,10)
+      if(i<2)audio.play(kind,0,pan(point))
+    }
    }
-   if(score){hit=.22;text('kills',kills);$('hit').style.color=score===2?'#ff6829':'white';audio.play(score===2?'kill':'hit')}
+   if(score){hit=.22;text('kills',kills);$('hit').style.color=score===2?'#ff6829':'white'}
  }
  function move(dt){
   const held=k=>+keys.has(k)
@@ -194,24 +219,35 @@ export async function createGame(opts,audio,end){
   if(fast){stamina=Math.max(0,stamina-13*dt);if(stamina===0)lockout=1}
   else{stamina=Math.min(100,stamina+10*dt);if(stamina>21)lockout=0}
   walk=damp(walk,+moving,12,dt);run=damp(run,+fast,10,dt)
-  aim=damp(aim,scope&&!loading&&!swap&&!shove&&!heal?1:0,17,dt)
+  aim=damp(aim,scope&&!loading&&!holster&&!swap&&!shove&&!heal?1:0,17,dt)
   v.set(x,0,z).normalize().applyAxisAngle(up,yaw).multiplyScalar(dt*(3.85+run*2.82-1.74*aim))
   ctx.move(p,v.x,v.z,.32,jump)
-  if(pressed.has('Space')&&jump===0&&stamina>9){velocity=4.4;stamina-=9}
+  const terrain=surface(p)
+  indoor=terrain===2
+  if(pressed.has('Space')&&jump===0&&stamina>9){velocity=4.4;stamina-=9;airborne=true;audio.play('jump',terrain)}
   velocity-=dt*14;jump=Math.max(0,jump+velocity*dt);if(velocity<0&&!ctx.clear(p.x,p.z,.32,jump)){
    for(const b of ctx.boxes)if(!b.gone&&b.max.y<.75&&p.x+.32>b.min.x&&p.x-.32<b.max.x&&p.z+.32>b.min.z&&p.z-.32<b.max.z)jump=Math.max(jump,b.max.y)
    velocity=0
   }
   if(!jump)velocity=0
+  if(airborne&&!velocity){airborne=false;step=.18;audio.play('land',terrain)}
   sway+=dt*(9+run*4.6)*walk
-  if(moving&&jump===0&&(step-=dt)<=0){audio.play('step',+inWoods());step=.37-run*.12}
+  if(moving&&jump===0&&(step-=dt)<=0){foot*=-1;audio.play('step',terrain,.14*foot);step=.37-run*.12}
   p.y=1.62+jump+Math.cos(sway*2)*.027*walk
   camera.rotation.set(pitch+recoil, yaw+recoil*.11,Math.sin(sway)*walk*.009+hurt*.04,'YXZ')
   camera.getWorldDirection(dir)
  }
  function tick(dt){
    time+=dt;noise+=dt;notice-=dt;cool-=dt;hit-=dt;invuln-=dt
-   kick=Math.max(0,kick-dt*4);flash=Math.max(0,flash-dt*14);swap=Math.max(0,swap-dt*4)
+   kick=Math.max(0,kick-dt*4);flash=Math.max(0,flash-dt*14);swap=Math.max(0,swap-dt/.36)
+   buffered-=dt
+   if(holster){
+    holster+=dt/.18
+    if(holster>=1){
+      index=nextGun;swap=1;holster=0
+      audio.play('draw',index)
+    }
+   }
    shove=Math.max(0,shove-dt*1.93);heal=Math.max(0,heal-dt*1.45)
    recoil*=Math.exp(-dt*11);hurt=Math.max(0,hurt-dt*1.7)
    if(loading){
@@ -233,7 +269,9 @@ export async function createGame(opts,audio,end){
    if(siege>=0&&meters(14,-105,p)<=18){
      siege=Math.max(0,siege-dt);if(siege===0)win=true
    }
-   fx.tick(dt,p,time);audio.update(Math.max(siege>=0?.7:0,1-nearest/15),+inWoods())
+   fx.tick(dt,p,time)
+   const woods=T.MathUtils.smoothstep(Math.max(Math.abs(p.x),Math.abs(p.z)),65,84)
+   audio.update(Math.max(siege>=0?.7:0,1-nearest/15),woods,life/100,indoor,T.MathUtils.smoothstep(Math.sin(time*.06-1.45),-.3,.72))
  }
  function hud(){
   map(p,yaw,fuses,siege,mapping||keys.has('Tab'))
@@ -255,7 +293,7 @@ export async function createGame(opts,audio,end){
  }
  function draw(dt){
   ctx.tickForest(p.x,p.z);hud()
-  render({dt,time,index,move:walk,run,aim,kick,flash,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
+  render({dt,time,index,holster,fireId,move:walk,run,aim,kick,flash,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
   lookX=lookY=0
  }
  function loop(now){
@@ -300,15 +338,16 @@ export async function createGame(opts,audio,end){
  }
  const game={
   reset,zone,stats:()=>clock(time)+' survived  ·  '+kills+' kills  ·  '+fuses+' fuses',
-  start(){active=true;last=performance.now();request=requestAnimationFrame(loop)},
+  start(){if(!time)audio.play('draw',index);active=true;last=performance.now();request=requestAnimationFrame(loop)},
   pause(){active=false;mapping=false;cancelAnimationFrame(request);keys.clear();pressed.clear();firing=click=scope=false}
  }
- reset();await ready
+ reset();await Promise.all([ready,audio.ready])
  $('loadtext').textContent='Preparing the district…'
  draw(0)
  if(import.meta.env.DEV&&location.search.includes('test')){
-   window.lab={game,opts,ctx,camera,horde,loot,tick,draw,keys,pressed,reset,shoot,change,
-    look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
+   window.lab={game,opts,ctx,audio,renderer,damage,
+    trigger(down){click=down&&!firing;firing=down},unlock(){owned.fill(true);reserve.fill(99)},setAim(on){scope=on},camera,horde,loot,tick,draw,keys,pressed,reset,shoot,change,
+    look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,loading,swap,holster,fireId,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
  }
  return game
 }

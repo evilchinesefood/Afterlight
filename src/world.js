@@ -52,6 +52,9 @@ function batcher(scene){
     }
     const mesh=new T.Mesh(geo,mat)
     mesh.castShadow=mesh.receiveShadow=!mat.transparent&&!mat.isMeshBasicMaterial
+    // The performance path caches opaque scenery and ground decals separately.
+    // Keep glazing live to composite correctly over moving actors inside.
+    if(!partsHere.some(({box})=>box?.kind==='glass'))mesh.layers.set(1)
     mesh.matrixAutoUpdate=false;scene.add(mesh)
   }
   parts.clear()

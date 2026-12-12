@@ -178,8 +178,9 @@ export function makeHorde(ctx) {
         z.goal=open?null:paths.next(p,player)
       }
       const hunting=z.alert>0
-      if(hunting&&z.growl<=0&&dist<21) {
-        ctx.audio.play('growl',clamp(1.14-dist*.048,.15,1))
+      if(z.growl<=0&&dist<24) {
+        const voice=hunting&&(dist<5||Math.random()<.44)?'growl':'groan'
+        ctx.audio.play(voice,clamp(1.15-dist*.045,.14,1)*(z.goal?.62:1),ctx.pan(p))
         z.growl=random(3.4,8.3)
       }
       let speed=0
@@ -198,6 +199,7 @@ export function makeHorde(ctx) {
           const wall=probe(p,moveX,moveZ,Math.min(1.04,dist))
           if(wall?.box.hp>0||!wall&&dist<1.32) {
             z.attack=.001
+            if(dist<9)ctx.audio.play('attack',wall?.45:.89,ctx.pan(p))
             z.wall=wall?.box
             z.swingX=moveX; z.swingZ=moveZ
           }
