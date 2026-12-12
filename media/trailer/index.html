@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Afterlight — The Last Broadcast</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080a0c">
+<meta name="robots" content="noindex,nofollow">
+<style>
+*{box-sizing:border-box}
+html{background:#080a0c;color:#fff6e7;font:16px system-ui,sans-serif}
+body{min-height:100vh;min-height:100svh;margin:0;display:grid;align-items:center;justify-items:center}
+main{width:min(94vw,1280px,calc((100svh - 110px)*16/9));margin:auto}
+video{aspect-ratio:16/9;width:100%;display:block;object-fit:contain;background:#000;box-shadow:0 14px 70px #0008}
+footer{margin-top:1.15rem;display:flex;flex-wrap:wrap;align-items:center;gap:1.25rem}
+h1{display:flex;align-items:center;gap:.8rem;font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin:0 auto 0 0}
+h1:before{content:'';width:.36rem;height:1.25rem;background:#ffb441;box-shadow:.58rem 0 0 #ffb441;transform:skew(-19deg);margin:0 .7rem 0 .13rem}
+span{font:normal .875rem ui-monospace,monospace;color:#c6c5bd;letter-spacing:.04em}
+a,button{font:600 .9rem system-ui,sans-serif;letter-spacing:.01em;cursor:pointer;padding:.75rem 1.05rem;border-radius:4px}
+a{background:#ffb441;color:#171408;text-decoration:none}
+a:hover{background:#ffd180}
+button{background:none;border:none;color:#d3d5d3;padding-inline:0}
+button:hover{color:#ffb441}
+a:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:5px}
+#status:empty{display:none}
+@media(max-width:760px){main{width:94vw}footer{gap:.9rem;margin-top:1rem}h1{width:100%;justify-content:flex-start}span{margin-left:auto}button{margin-right:auto}}
+@media(max-height:480px) and (orientation:landscape){main{width:100vw}video{max-height:100svh}footer{padding:0 1rem 1rem}}
+</style>
+</head>
+<body>
+<main>
+<video aria-label="Afterlight feature trailer" controls playsinline preload="metadata" poster="poster.jpg">
+<source src="Afterlight.mp4" type="video/mp4">
+<source src="Afterlight.webm" type="video/webm">
+</video>
+<footer>
+<h1>Afterlight <span>00:36 &nbsp; / &nbsp; 720p</span></h1>
+<button type="button">Play WebM</button>
+<a href="Afterlight.mp4" download="Afterlight.mp4">Download MP4</a>
+</footer>
+<p id="status" role="status"></p>
+</main>
+<script>
+const movie=document.querySelector('video'),toggle=document.querySelector('button'),message=document.querySelector('#status')
+function onWebM(){return movie.currentSrc.endsWith('.webm')}
+movie.addEventListener('loadedmetadata',()=>{toggle.textContent=onWebM()?'Play MP4':'Play WebM'})
+movie.addEventListener('error',()=>{message.textContent='Try the other format or download the MP4 to watch it offline.'})
+movie.addEventListener('playing',()=>message.textContent='')
+toggle.onclick=async()=>{
+  const t=movie.ended?0:movie.currentTime
+  movie.src=onWebM()?'Afterlight.mp4':'Afterlight.webm'
+  if(t>0) movie.currentTime=t
+  try{await movie.play()}catch{message.textContent='Select play to start the trailer.'}
+}
+</script>
+</body></html>
