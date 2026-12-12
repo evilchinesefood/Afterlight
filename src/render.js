@@ -267,7 +267,10 @@ export function display(canvas,opts){
      if((count>=9&&elapsed>.38)||count>=45){
        const rate=count/elapsed
        spare=rate>59.2&&!cached?spare+1:0
-       if(rate<52)scale=Math.max(.55,scale-(rate<30?.22:rate<43?.12:.06))
+       // Reserve room to respond to overload in software WebGL. Keep
+       // small canvases legible and leave the explicit presets stable.
+       const floor=software?Math.min(.55,Math.max(.4,500/innerWidth)):.55
+       if(rate<55)scale=Math.max(floor,scale-(rate<30?.22:rate<43?.12:.06))
        if(spare>=4){scale=Math.min(1,scale+.05);spare=0}
        count=elapsed=0
      }

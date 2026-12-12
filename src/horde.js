@@ -8,6 +8,13 @@ const bodyRadius=.3, limit=174
 // The ordinary walkers remain the majority even on later nights.
 const cast=['walker','stalker','walker','siren','walker','brute','walker','walker','stalker','walker','walker','siren']
 
+const makeActor=(seed,variant)=>Object.assign(createInfected(seed,variant),{seed})
+const exclusion=.73
+function nearPerson(ctx,x,z,r=exclusion){
+  if(ctx.people)for(const p of ctx.people)if((x-p.x)**2+(z-p.z)**2<r*r)return true
+  return false
+}
+
 export function makeHorde(ctx) {
   const list=[], spares=[]
   const shadow=new InstancedMesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2),ctx.shade,18)
@@ -76,19 +83,39 @@ export function makeHorde(ctx) {
     actor.root.geometry.dispose()
     actor.root.skeleton.dispose()
   }
-  function spawn(x,z,seed,speed,yaw,alert,type) {
+  // Separation also applies to knockback and a survivor who has just
+  // joined the party. Only infected move, never the NPC's interaction point.
+  function separate(p){
+    if(!ctx.people)return
+    for(const person of ctx.people){
+      const x=p.x-person.x,z=p.z-person.z,r2=x*x+z*z
+      if(r2>=exclusion*exclusion)continue
+      const d=Math.sqrt(r2),gap=exclusion+.003-d
+      ctx.move(p,d?gap*x/d:gap,d?gap*z/d:0,bodyRadius)
+      if(nearPerson(ctx,p.x,p.z,exclusion-.01)){
+        for(let i=0;i<8;i++){
+          const x=person.x+.76*Math.cos(i*TAU/8),z=person.z+.76*Math.sin(i*TAU/8)
+          if(!nearPerson(ctx,x,z)&&ctx.clear(x,z,bodyRadius)&&Math.abs(x)<=limit&&Math.abs(z)<=limit){
+            p.x=x;p.z=z;break
+          }
+        }
+      }
+    }
+  }
+  function spawn(x,z,seed,speed,yaw,alert,type,saved) {
     const index=type?spares.findIndex(z=>z.variant===type):0
-    const actor=(index<0?null:spares.splice(index,1)[0]) || createInfected(seed,type)
+    const actor=saved || (index<0?null:spares.splice(index,1)[0]) || makeActor(seed,type)
     const {root,height,variant}=actor
     const brute=variant==='brute',siren=variant==='siren',stalker=variant==='stalker'
     if(brute)speed=.98
     if(siren)speed=1.28
     if(stalker)speed=1.69
     root.position.set(x,0,z)
+    separate(root.position)
     root.rotation.y=yaw
     ctx.scene.add(root)
     const zed={
-      root,height,speed,variant,
+      root,height,speed,variant,seed:actor.seed,
       ability:0,rest:0,
       hp:Math.round((brute?154:siren?66:stalker?60:81)+52*(height-1.7)+random(-9,11)),
       alert, attack:0, cooldown:0, age:0, corpse:0, pain:0, stagger:0,
@@ -136,12 +163,12 @@ export function makeHorde(ctx) {
       [-8,21,7,1.03,2.1,0,'siren'],
       [9,-4,15,1.37,-1.3,0,'brute'],
     ]) {
-      if(ctx.clear(x,z,.34))spawn(x,z,seed,v,yaw,alert,type)
+      if(ctx.clear(x,z,.34)&&!nearPerson(ctx,x,z))spawn(x,z,seed,v,yaw,alert,type)
     }
     // Prebuild the remaining cast at load time. A FIFO rotation keeps each
     // visible actor unique without generating mesh data during combat.
     const base=Math.floor(Math.random()*0xffff)+200
-    while(spares.length+list.length<17)spares.push(createInfected(base+spares.length,cast[spares.length%cast.length]))
+    while(spares.length+list.length<17)spares.push(makeActor(base+spares.length,cast[spares.length%cast.length]))
     groundShadows()
   }
   function replenish(player,difficulty,siege,pressure) {
@@ -152,7 +179,7 @@ export function makeHorde(ctx) {
     for(let i=0;i<16;i++) {
       const a=i>6||spawnIndex%3===1||siege||ctx.driving?random(0,TAU):random(-1.4,1.4)
       const x=player.x+Math.sin(a)*d,z=player.z-Math.cos(a)*d
-      if(Math.abs(x)>limit-.6||Math.abs(z)>limit-.6||!ctx.clear(x,z,.45)) continue
+      if(Math.abs(x)>limit-.6||Math.abs(z)>limit-.6||!ctx.clear(x,z,.45)||nearPerson(ctx,x,z,1.5)) continue
       if(hidden&&ctx.sites.some(site=>Math.abs(x-site.x)<10&&Math.abs(z-site.z)<10))continue
       if(list.some(o=>(o.root.position.x-x)**2+(o.root.position.z-z)**2<4)) continue
       const runner=Math.random()<(siege?.48:.1+difficulty*.29+pressure*.135)
@@ -172,7 +199,8 @@ export function makeHorde(ctx) {
     return ctx.ray(origin,direction,max)
   }
   function update(dt,time,player,siege,noise) {
-    const difficulty=clamp(time/215,0,1)
+    const late=ctx.mode==='endless'?Math.min(1,((ctx.climate?.day||1)-1)/6):0
+    const difficulty=clamp(time/215,0,1)+late*.42
     const {night=0,dusk=0}=ctx.climate||{}
     const pressure=Math.max(.68*dusk,night)
     const quiet=ctx.sheltered&&!siege&&!ctx.driving&&noise>3.5
@@ -342,6 +370,7 @@ export function makeHorde(ctx) {
       }
       const wasX=p.x,wasZ=p.z
       ctx.move(p,vx*dt,vz*dt,bodyRadius)
+      separate(p)
       const actual=Math.hypot(p.x-wasX,p.z-wasZ)/(dt||1)
       if(speed>0&&actual<.12)z.nextCheck=Math.min(z.nextCheck,time+.076)
       z.animate(time,Math.min(actual,4.85),z.attack,z.pain/.27,0,special)
@@ -354,7 +383,61 @@ export function makeHorde(ctx) {
     }
     groundShadows()
   }
-  return {list,reset,update,spawnVariant}
+  // Snapshots intentionally contain only game data. Preserve the seed of
+  // the actual pooled model, rather than the seed of the latest spawn event.
+  const fields=['hp','speed','alert','attack','cooldown','age','corpse','pain',
+    'stagger','growl','wander','pushX','pushZ','ability','rest','dashX',
+    'dashZ','swingX','swingZ']
+  function snapshot(){
+    return {
+      version:1,spawnTime,spawnIndex,wasSiege,nextCall,replyTime,fromSide,
+      list:list.map(z=>{
+        const {x,y,z:depth}=z.root.position
+        const out={seed:z.seed,variant:z.variant,x,y,z:depth,yaw:z.root.rotation.y}
+        for(const key of fields)if(Number.isFinite(z[key]))out[key]=z[key]
+        if(z.wall&&z.attack)out.wall=ctx.boxes.indexOf(z.wall)
+        return out
+      }),
+      reserve:spares.map(({seed,variant})=>({seed,variant}))
+    }
+  }
+  function restore(data){
+    const valid=o=>o&&cast.includes(o.variant)&&Number.isSafeInteger(o.seed)
+    if(data?.version!==1||!Array.isArray(data.list)||data.list.length>17||
+       !Array.isArray(data.reserve)||data.reserve.length>17||!data.reserve.every(valid)||
+       ![data.spawnTime,data.spawnIndex,data.nextCall,data.replyTime,data.fromSide].every(Number.isFinite))return false
+    for(const z of data.list){
+      if(!valid(z)||![z.x,z.y,z.z,z.yaw,z.hp,z.speed,z.alert].every(Number.isFinite)||
+         Math.abs(z.x)>limit||Math.abs(z.z)>limit)return false
+      if(z.variant==='stalker'&&z.ability>0&&![z.dashX,z.dashZ].every(Number.isFinite))return false
+    }
+    // Consume each live or spare mesh at most once, and keep the same list
+    // reference for collision checks and other observers across a load.
+    const pool=[...list,...spares]
+    for(const z of list)ctx.scene.remove(z.root)
+    list.length=spares.length=0
+    function take(o){
+      const index=pool.findIndex(a=>a.seed===o.seed&&a.variant===o.variant)
+      return index<0?makeActor(o.seed,o.variant):pool.splice(index,1)[0]
+    }
+    for(const o of data.list){
+      const z=spawn(o.x,o.z,o.seed,o.speed,o.yaw,o.alert,o.variant,take(o))
+      z.root.position.y=o.y
+      for(const key of fields)if(Number.isFinite(o[key]))z[key]=o[key]
+      if(o.wall!=null){
+        z.wall=ctx.boxes[o.wall]
+        if(!z.wall||z.wall.gone||!Number.isFinite(z.swingX)||!Number.isFinite(z.swingZ))z.attack=0
+      }
+      z.animate(z.age,0,z.attack,z.pain/.27,Math.min(1,z.corpse/.89))
+    }
+    for(const o of data.reserve)spares.push(take(o))
+    for(const actor of pool)dispose(actor)
+    spawnTime=data.spawnTime;spawnIndex=data.spawnIndex;wasSiege=!!data.wasSiege
+    nextCall=data.nextCall;replyTime=data.replyTime;fromSide=data.fromSide
+    paths.reset();groundShadows()
+    return true
+  }
+  return {list,reset,update,spawnVariant,snapshot,restore}
 }
 
 // A single breadth-first field shared by the entire horde. Solids are
@@ -384,6 +467,13 @@ function makePaths(ctx) {
       const n=Math.max(0,Math.ceil((b.min.z-rad)/cell)-baseZ)
       const s=Math.min(width-1,Math.floor((b.max.z+rad)/cell)-baseZ)
       for(let j=n;j<=s;j++)cost.fill(-2,j*width+l,j*width+r+1)
+    }
+    // Include survivors in the same local route field as fixed obstacles.
+    if(ctx.people)for(const friend of ctx.people){
+      const x=friend.x/cell-baseX,z=friend.z/cell-baseZ
+      for(let j=Math.max(0,Math.floor(z)-1);j<=Math.min(width-1,Math.ceil(z)+1);j++)
+      for(let i=Math.max(0,Math.floor(x)-1);i<=Math.min(width-1,Math.ceil(x)+1);i++)
+        if((i-x)**2+(j-z)**2<(exclusion/cell)**2)cost[j*width+i]=-2
     }
     const cells=Math.floor(limit/cell)
     for(let j=0;j<width;j++){
@@ -429,7 +519,7 @@ function makePaths(ctx) {
   }
   function direct(p,x,z,length) {
     for(let i=.33;i<length;i+=.46)
-      if(!ctx.clear(p.x+i*x,p.z+i*z,bodyRadius))return false
+      if(!ctx.clear(p.x+i*x,p.z+i*z,bodyRadius)||nearPerson(ctx,p.x+i*x,p.z+i*z))return false
     return true
   }
   return {reset,refresh,next,direct}

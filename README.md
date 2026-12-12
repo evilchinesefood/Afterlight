@@ -2,6 +2,14 @@
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
+## 1.6 · The Last Broadcast
+
+- **Story** starts on Main Street facing South Camp. Follow the gold marker to the handwritten log. Speak to Cal, visit Mara in the hospital and recover two radio fuses. The second log contains the channel for the northern relay. Answer the call after the defense. Your earlier decisions affect which of three endings you can reach. Conversations and reading pause the world.
+- **Extraction** keeps the original open route. Collect two fuses, signal the northern relay and survive in range for 45 seconds.
+- **Endless** tracks the highest calendar day reached. Each midnight brings a new relief drop, rotating between the city, highway, forest and east district. The case supplies food, medical supplies, charge, boards and ammunition. Away from the player, supply caches refresh and the threat increases over the first seven days. There is no final extraction.
+
+The game keeps one local save per mode in browser storage. It saves every 20 simulated seconds, when leaving a conversation, on pause and on page hide. K saves manually. To continue, choose the same mode on the same browser and origin. A standalone file and a hosted game can have different save locations. Private browsing or disabled storage may prevent persistence. Story and Extraction let you retry from your last checkpoint after death. Finishing either mode clears that checkpoint. Death ends an Endless run and keeps your day record. New run replaces the save for the selected mode.
+
 ## 1.5 · Dead City
 
 The map spans 348 × 348 metres. The eastern district has a hospital, police station, apartments and supermarket. Approach on the road east from the Main Street intersection. The east–west highway crosses the forest south of the city. M opens the district map. Blue V markers show the two Forest Service pickups. One is just southwest of the start. Press V nearby to enter, drive and reverse with W and S, steer with A and D, brake with Space and press V again to exit. Driving draws infected.
@@ -38,7 +46,7 @@ Each gun has a separate set of shot, reload, empty and casing sounds. The zombie
 
 Open Afterlight.html in a desktop browser with WebGL 2 and hardware acceleration. This standalone build embeds its images, sounds, scripts, styles, fonts and credits. If your browser restricts local HTML, use the web build over HTTP. Use headphones for the directional cues.
 
-Start at Main Street with a V09 Vale pistol. Check the map for the Rook 12 shotgun, NYX 4 automatic carbine, medkits and supplies. Recover any two of four radio fuses. Activate the forest relay to the north and survive 45 seconds within 18 metres. Leaving the area pauses the rescue timer. You can explore as long as you like before calling for rescue. Run progress resets on death or when you return to the main menu.
+Start at Main Street with a V09 Vale pistol. Check the map for the Rook 12 shotgun, NYX 4 automatic carbine, medkits and supplies. For Extraction, recover any two of four radio fuses. Activate the forest relay to the north and survive 45 seconds within 18 metres. Leaving the area pauses the rescue timer. You can explore as long as you like before calling for rescue.
 
 | Input | Action |
 |---|---|
@@ -50,7 +58,15 @@ Start at Main Street with a V09 Vale pistol. Check the map for the Rook 12 shotg
 | 1, 2, 3 or wheel | Switch between recovered guns |
 | T / H | Flashlight / use medkit |
 | M or hold Tab | District map, live during play |
-| Escape or P | Pause and change settings |
+| B / G | Place or recover boards / rest near bunks |
+| I / Q | Backpack / eat a ration |
+| W or S, Enter | Select and use or craft an item in the backpack |
+| V | Enter or exit a pickup |
+| WASD, Space in truck | Drive, steer and brake |
+| 1, 2, 3 in dialogue | Choose a reply |
+| E when reading | Close the log |
+| K | Save this mode |
+| Escape or P | Pause, save and change settings |
 
 The arrow keys can turn the view if pointer lock is unavailable. Doors, glazed storefront panes, planked side-wall sections, parcels, vending machines, dumpsters and barricades can break. Structural walls, vehicles and upper storeys remain intact. The city buildings have decorative upper storeys.
 
@@ -65,6 +81,19 @@ The asset and license register is in public/ASSETS.txt. All gameplay is rendered
 Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. With the development server on port 3000, run `npm test` for the two scripted Chromium tests. The first checks jump height at four simulation rates, input buffering, camera reuse, quality switches, death and reset, hit detection, ammunition, all four destruction types, scavenging and relay activation. The second uses a pathfinding controller to move from spawn through both weapon upgrades, two fuses and a supply cache, then completes the rescue. These tests advance simulation ticks directly and render only selected frames.
 
 Run `npm run capture` with the same server to capture the menu and staged gameplay views in shots. The development-only test interface is stripped from production. Captures use High quality at 1600 × 900.
+
+## Release tests and performance
+
+Run `node tests/story-route.mjs` to walk the campaign from the spawn point through the convoy ending. Run `RELEASE=6 OUT=/tmp/afterlight16 node tests/release.mjs` to measure real-time combat, exercise story decisions, restore saves after a browser reload, check Endless replenishment and capture staged High views. Earlier source archives support their own release number. Run `node tests/full.mjs` in 1.6 for the integrated survival and city scenarios, eight accelerated nights in Endless, actual key events for reading, inventory, saving and the final choice, plus restart and exit. The route and scenario tests accelerate the game clock. The FPS test uses actual browser animation frames with sound at 80% volume.
+
+| Release | Average FPS | 95th percentile frame time |
+|---|---:|---:|
+| 1.3 Nightfall | 32.7 | 66.6 ms |
+| 1.4 Survival | 35.1 | 50.1 ms |
+| 1.5 Dead City | 34.2 | 66.6 ms |
+| 1.6 The Last Broadcast | 30.4 | 66.7 ms |
+
+The benchmark uses Chromium with Mesa llvmpipe on the CPU, a 1280 × 720 viewport and a 704 × 396 internal image on the Performance preset. Each run lasts about 11.5 seconds. The figures miss the 60 FPS goal. No hardware GPU was available. On the same system the two continuous movement tests in 1.6 averaged 16.3 FPS on Main Street and 29.2 FPS in the forest. Both involve simultaneous turning and strafing. See motion.json. The High screenshots are a separate visual review. Inside the release bundle, each folder contains its own raw fps.json and screenshots. Run `node tools/showcase.mjs /path/to/Afterlight-releases` after installing dependencies to generate the standalone gallery.
 
 ## Version 1.2 performance and capture
 

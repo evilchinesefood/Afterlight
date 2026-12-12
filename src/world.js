@@ -1,3 +1,4 @@
+import {camps} from "./camps"
 import {east} from './east'
 import {furnishEast} from './rooms'
 import {highway} from './highway'
@@ -98,7 +99,7 @@ function batcher(scene){
     if(!partsHere.some(({box})=>box?.kind==='glass'))mesh.layers.set(1)
     geo.computeBoundingBox()
     batches.push({mesh,box:geo.boundingBox,detail:idx.length-end})
-    mesh.matrixAutoUpdate=false;scene.add(mesh)
+    mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;scene.add(mesh)
   }
   parts.clear()
  }
@@ -305,6 +306,7 @@ export function createWorld(scene){
    ctx.sites.push({x,z,name,type});shadow(x,z,34,35)
  }
  east(ctx);furnishEast(ctx);highway(ctx)
+ ctx.camps=camps(ctx)
  bake(forest(ctx))
  return ctx
 }

@@ -7,6 +7,7 @@ Original work
 -------------
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
 
+* Version 1.6 — Original character geometry, clothing, hair and animation (people.js), camp models, painted signs and props (camps.js), relief case, smoke and parachute (drops.js), dialogue and story (broadcast.js), journal layout, ink sketch, paper effects (journal.js, journal.css) and game mode selection. Gallery artwork consists of screenshots captured in the game.
 * Version 1.5 — original eastern district architecture and signage (east.js), interiors, painted surfaces and props (rooms.js), Route 8 gantries, barriers, freight and service vehicles (highway.js), detailed truck, dashboard, livery and synthesized engine (drive.js), infected models and animation (infected.js), map and expanded terrain. Shared textures use existing credits below.
 * Version 1.4 — original supply meshes and painted labels (scavenge.js), safehouse furnishings, lanterns, refuge and signs (havens.js), inventory UI and original SVG art (bagui.js, bagui.css) with Lucide icons as licensed below.
 * Version 1.3 — original sky.js, wet.js, night.js and reclaim.js for lighting, wet streets, reflection shaders, vegetation and barricades. Additional original facial geometry, shaders, weather, synthesized thunder, movement and effects. Distant calls reuse the credited voice bank.
@@ -53,6 +54,7 @@ Software, type and icons
 ------------------------
 * Three.js r180 and addons RoundedBoxGeometry and BufferGeometryUtils — MIT — https://github.com/mrdoob/three.js/tree/r180
 * Lucide 1.91.0 — ISC, inherited Feather icons under MIT — https://lucide.dev/license . Play, Settings, Keyboard, MapPin, Volume2, VolumeX, Maximize, Minimize, X, LogOut, Users, Skull, Clock, Plus, BriefcaseMedical, Diamond.
+* Caveat SemiBold Latin (600) — Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat). SIL OFL 1.1 — https://www.npmjs.com/package/@fontsource/caveat/v/5.3.1 . Embedded in src/journal.css. Full license text reproduced below with the other OFL fonts.
 * Anton Regular — SIL OFL 1.1 — https://fontsource.org/fonts/anton
 * Barlow Condensed SemiBold / Bold — SIL OFL 1.1 — https://fontsource.org/fonts/barlow-condensed
 * IBM Plex Mono Medium — SIL OFL 1.1 — https://fontsource.org/fonts/ibm-plex-mono

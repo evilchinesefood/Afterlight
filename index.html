@@ -20,8 +20,10 @@
 <section id="menu">
 <div id="cover"></div><div id="shade"></div><div id="sparks"></div>
 <main>
-<div id="title"><h1>AFTERLIGHT</h1><div id="tag">1.5 / Dead City</div></div>
-<div id="result" hidden><small id="status"></small><h2 id="summary"></h2><p id="stats"></p></div>
+<div id="title"><h1>AFTERLIGHT</h1><div id="tag">1.6 / The Last Broadcast</div>
+<div id="modes" role="group" aria-label="Game mode"><button data-mode="story">Story</button><button data-mode="extract">Extraction</button><button data-mode="endless">Endless</button></div>
+<p id="brief"></p><div id="resume" hidden><small id="slot"></small><button id="fresh">New run</button></div></div>
+<div id="result" hidden><small id="status"></small><h2 id="summary"></h2><p id="epilogue" hidden></p><p id="stats"></p></div>
 <nav><button class="primary" id="play"><i data-i="play"></i><span>Start survival</span></button>
 <button id="controls"><i data-i="keys"></i>Controls</button>
 <button id="settings"><i data-i="settings"></i>Settings</button>
@@ -31,7 +33,7 @@
 <footer><div id="location"><i data-i="pin"></i>Greyhaven, Oregon</div><div class="tools"><button id="sound" aria-label="Mute audio"></button><button id="expand" aria-label="Fullscreen"><i data-i="expand"></i></button></div></footer>
 </section>
 <dialog id="panel"><button id="close" aria-label="Close"><i data-i="close"></i></button><h3></h3><div id="help" hidden>
-<p>Find two radio fuses in the city. Reach the relay in the northern forest, call for rescue and survive until evacuation. At dusk, shelter indoors. Press B near a doorway to install or remove boards. Supply caches replenish boards and charge. Press I to manage the pack with arrows and Enter. In a safehouse, secure a door, bring a ration and press G to sleep through the night.</p>
+<p>In Story, read camp logs and meet survivors. In Extraction, find two radio fuses in the city. Reach the relay in the northern forest, call for rescue and survive until evacuation. In Endless, look for a new drop each day. Press B near a doorway to install or remove boards. Supply caches replenish boards and charge. Press I to manage the pack with arrows and Enter. In a safehouse, secure a door, bring a ration and press G to sleep through the night.</p>
 <div id="bindings"></div></div>
 <div id="options" hidden>
 <label>Volume <input type="range" id="volume" min="0" max="100"></label>
@@ -40,8 +42,8 @@
 <label>Show FPS <input type="checkbox" id="showfps"></label>
 </div>
 <div id="about" hidden><p>Afterlight is an original single-player survival game built with Three.js. Character parts, equipment, architecture and effects were created for this project. The soundscape combines original synthesis with CC0 voice recordings by artisticdude, Ogrebane and Vinrax.</p>
-<p>Surface scans by Poly Haven. Menu artwork generated with OpenAI. Type set in Anton, Barlow Condensed and IBM Plex Mono. Icons by Lucide.</p>
+<p>Surface scans by Poly Haven. Menu artwork generated with OpenAI. Type set in Caveat, Anton, Barlow Condensed and IBM Plex Mono. Icons by Lucide.</p>
 <a href="./ASSETS.txt" target="_blank">Sources &amp; licenses ↗</a></div>
 </dialog>
-<div id="loading" hidden><div><small>GREYHAVEN &nbsp; / &nbsp; DAY 01</small><h2>Last signal</h2><p>Search the city for two radio fuses, then call for rescue at the northern forest relay.</p><div class="progress"></div><small id="loadtext">Entering the city…</small></div></div>
+<div id="loading" hidden><div><small>GREYHAVEN &nbsp; / &nbsp; OREGON</small><h2>Last signal</h2><p>Search the city for two radio fuses, then call for rescue at the northern forest relay.</p><div class="progress"></div><small id="loadtext">Entering the city…</small></div></div>
 <script type="module" src="/src/main.js"></script></body></html>

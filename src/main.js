@@ -1,3 +1,4 @@
+import {loadSlot,forget,record} from './saves'
 import './style.css'
 import {createElement,Play,Settings,Keyboard,MapPin,Volume2,VolumeX,Maximize,Minimize,X,LogOut,Users,Skull,Clock,Plus,BriefcaseMedical,Diamond} from 'lucide'
 const icons={play:Play,settings:Settings,keys:Keyboard,pin:MapPin,expand:Maximize,close:X,exit:LogOut,credits:Users,skull:Skull,clock:Clock,cross:Plus,kit:BriefcaseMedical,target:Diamond}
@@ -28,11 +29,37 @@ for(let i=0;i<74;i++){
  b.style.cssText='left:'+rnd()*96+'%;top:'+(42+rnd()*87)+'%;width:'+s+'px;height:'+s*.65+'px;animation-duration:'+(6+rnd()*13)+'s;animation-delay:-'+rnd()*20+'s'
  $('sparks').append(b)
 }
-$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1 2 3 / Wheel'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Barricade / remove','B'],['Backpack / eat','I / Q'],['Rest at safehouse','G'],['Enter / exit truck','V'],['Drive / brake','WASD / Space'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
+$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1 2 3 / Wheel'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Barricade / remove','B'],['Backpack / eat','I / Q'],['Rest at safehouse','G'],['Enter / exit truck','V'],['Drive / brake','WASD / Space'],['Save run','K'],['Dialogue','1 / 2 / 3'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
 let saved={}
 try{saved=JSON.parse(localStorage.afterlight||"{}")}catch{}
 const opts=Object.assign({volume:65,sens:80,quality:'auto',showfps:false,muted:false},saved)
 let game,audio,ended=false,playing=false,loading=false
+const modes={
+ story:['The last broadcast','Find the missing convoy. Decide who gets out.'],
+ extract:['Last signal','Recover two fuses and hold the forest relay for rescue.'],
+ endless:['Endless survival','Survive as many days as you can. Find daily relief drops.']
+}
+let slot
+function select(mode){
+ opts.mode=mode
+ slot=loadSlot(mode)
+ for(const button of document.querySelectorAll('#modes button'))button.setAttribute('aria-pressed',button.dataset.mode===mode)
+ $('brief').textContent=modes[mode][1]
+ $('resume').hidden=!slot
+ if(slot)$('slot').textContent='Day '+slot.day+'    /    '+slot.life+' HP   /   '+slot.kills+' kills'
+ else if(mode==='endless'&&record())$('brief').textContent='Best day '+record()+'    ·    Find a fresh relief drop each day.'
+ $('play').querySelector('span').textContent=slot?'Continue':'Start survival'
+ $('loading').querySelector('h2').textContent=modes[mode][0]
+ $('loading').querySelector('p').textContent=slot?'Returning to Greyhaven on day '+slot.day+'…':modes[mode][1]
+ update()
+}
+for(const b of document.querySelectorAll('#modes button'))b.onclick=()=>select(b.dataset.mode)
+$('fresh').onclick=()=>{
+ if(!confirm('Replace this mode’s saved run and start over?'))return
+ forget(opts.mode);select(opts.mode);play()
+}
+select(import.meta.env.DEV&&location.search.includes('test')?'extract':Object.hasOwn(modes,opts.mode)?opts.mode:'story')
+window.addEventListener('pagehide',()=>{if(playing)game.save()})
 function update(){
  try{localStorage.afterlight=JSON.stringify(opts)}catch{}
  $('sound').replaceChildren(createElement(opts.muted||!opts.volume?VolumeX:Volume2))
@@ -67,16 +94,22 @@ function menu(stop,win=false){
  if(!playing)return
  playing=false;ended=stop
  game.pause()
- if(!stop)audio.pause()
- else {audio.update(0,0);audio.play(win?'win':'lose')}
+ let stored
+ if(!stop){audio.pause();stored=game.save()}
+ else if(win||opts.mode==='endless')forget(opts.mode)
+ if(stop)slot=loadSlot(opts.mode)
+ if(stop){audio.update(0,0);audio.play(win?'win':'lose')}
  document.exitPointerLock?.()
  $('menu').className='session';$('menu').hidden=false;$('hud').hidden=true
  $('title').hidden=$('credits').hidden=true
  $('result').hidden=$('exit').hidden=false
  $('status').textContent=game.zone()
- $('summary').textContent=stop?(win?'Evacuated':'You died'):'Paused'
+ const ending=win&&game.ending
+ $('summary').textContent=ending?ending[0]:stop?(win?'Evacuated':'You died'):'Paused'
+ $('epilogue').hidden=!ending&&stop
+ $('epilogue').textContent=ending?ending[1]:stored?'Progress saved on this device.':'Browser storage unavailable. Progress could not be saved.'
  $('stats').textContent=game.stats()
- $('play').querySelector('span').textContent=stop?'Try again':'Resume'
+ $('play').querySelector('span').textContent=stop?(slot?'Load save':'Play again'):'Resume'
 }
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&playing&&game.locked)menu(false);else if(document.pointerLockElement&&game)game.locked=true}
 window.addEventListener('blur',()=>{if(playing)menu(false)})
@@ -84,8 +117,10 @@ document.addEventListener('keydown',e=>{if(playing&&(e.code==='KeyP'||e.code==='
 async function play(){
  if(loading||playing)return
  loading=true
+ document.activeElement?.blur()
  $('world').requestPointerLock?.()?.catch(()=>{})
- if(!game){
+ const firstLaunch=!game
+ if(firstLaunch){
   $('loading').hidden=false
   try{
    const [{makeAudio},{createGame}]=await Promise.all([import('./audio.js'),import('./game.js')])
@@ -95,7 +130,9 @@ async function play(){
    console.error(err);$('loadtext').textContent='Unable to start. Enable WebGL 2 and reload. '+err.message;document.exitPointerLock?.();return
   }
  }
- if(ended)game.reset()
+ if(slot&&(firstLaunch||ended)){
+   try{game.restore(slot)}catch(e){console.error(e);game.reset()}
+ }else if(ended)game.reset()
  audio.start()
  game.locked=!!document.pointerLockElement
  $('menu').hidden=$('loading').hidden=true
