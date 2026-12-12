@@ -111,3 +111,7 @@ small{color:var(--gold)}
 #charge{bottom:calc(5% + 5.4em);left:3.3%;right:auto}
 #fps{top:12.5%;font-size:12px}
 @media(max-height:510px){#forecast{top:11%}#fps{top:17%}#note{max-width:68%;text-align:center}}
+#bagstatus,#refuge{font:500 clamp(10px,.94vw,16px)/1.45 var(--mono);letter-spacing:.04em;text-transform:uppercase}
+#bagstatus{bottom:calc(5% + 7.2em);left:3.3%}
+#refuge{top:16%;left:3.3%;color:#8bf0ce}
+#refuge:empty{display:none}

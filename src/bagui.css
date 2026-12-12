@@ -1,0 +1,49 @@
+#hud #bagUI{position:absolute;inset:0;display:grid;place-items:center;z-index:42;background:radial-gradient(ellipse at 50% 50%,#0c161d42,#070c0dc7);backdrop-filter:blur(5px);font:600 min(2.04vw,3.12vh,36px)/1.1 var(--bold);text-shadow:none;color:var(--ivory)}
+#hud #bagUI[hidden]{display:none}
+#bagUI article{width:46em;padding:1.25em 1.65em 1.1em;background:linear-gradient(117deg,#24312fed,#101716fa 53%,#0b100ffa),#161f1cdd;box-shadow:0 1em 5em #000c,inset 0 0 0 1px #ebe6d626;border-top:.17em solid var(--gold)}
+#bagUI svg{display:block;flex:none;width:1.06em;height:1.06em;stroke-width:1.8;filter:none}
+.bag-banner,.bag-banner>div,.bag-action,.bag-outside,.bag-hints,.bag-hints>span,.bag-group{display:flex;align-items:center}
+.bag-banner{justify-content:space-between;padding-bottom:.95em;border-bottom:1px solid #a9c4b83b}
+.bag-banner>div{gap:.7em}
+.bag-banner h3{font:400 1.75em/1.17 var(--display);mask-image:var(--wear);mask-size:cover;letter-spacing:.015em}
+#bagUI .bag-banner svg{width:1.6em;height:1.6em;color:var(--gold)}
+.bag-banner>span,.bag-cap,.bag-group,.bag-stocks span,.bag-hints,.bag-load,.bag-meters b,.bag-action span,.bag-tip{font:500 .56em/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.bag-banner>span{color:#cacdc2;letter-spacing:.12em}
+.bag-grid{display:grid;grid-template-columns:43% 1fr;gap:1.8em;margin:1.1em 0}
+.bag-grid>div:first-child{border-right:1px solid #a9c4b83b;padding-right:1.75em}
+.bag-profile{display:grid;grid-template-columns:45% 1fr;align-items:center;height:5.6em;gap:.34em}
+#bagUI .bag-art{width:100%;height:100%;filter:drop-shadow(0 .22em .3em #0006)}
+.bag-cap,.bag-group,.bag-tip{color:#ffba56}
+.bag-name{font:400 1.26em/1.3 var(--display);text-transform:uppercase;margin:.08em 0 .18em}
+.bag-slots{height:.29em;margin-top:.31em;background:linear-gradient(to right,#ffc061 var(--load),#e0e5cd33 var(--load));mask:linear-gradient(to right,#000 82%,transparent 82%) 0 0/calc(100% / var(--slots)) 100%}
+.bag-stocks{margin:.85em 0 .75em;display:grid;grid-template-columns:repeat(4,1fr);gap:.27em}
+.bag-stocks>div{display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;row-gap:.34em;padding:.63em .25em .52em;background:#e5ebd70d;box-shadow:inset 0 0 0 1px #e5ebd71a}
+#bagUI .bag-stocks svg{color:#ead4a6;width:1.05em;height:1.05em}
+.bag-stocks b{font:400 1em/1.1 var(--display)}
+.bag-stocks span{grid-column:1/-1;font-size:.52em;color:#d8ded6;letter-spacing:.04em}
+.bag-stocks .empty{opacity:.52}
+.bag-outside{font-size:.81em;gap:.52em;padding:.3em 0 1.1em;border-bottom:1px solid #a9c4b83b}
+.bag-outside svg{color:#b6c7be}
+.bag-outside svg:nth-of-type(2){margin-left:auto}
+.bag-meters{display:grid;gap:.75em;margin-top:.92em}
+.bag-meters>div{display:grid;grid-template-columns:1.25em 3.9em 1fr 2.95em;gap:.45em;align-items:center;font-size:.79em;--ink:#c5d6cb}
+.bag-meters>div.low{--ink:#ff824c}
+.bag-meters svg,.bag-meters b{color:var(--ink)}
+.bag-meters b{text-align:right;font-size:.79em}
+.bag-meters i{height:.38em;background:linear-gradient(to right,var(--ink) var(--load),#b2c9bd30 var(--load))}
+.bag-group{gap:1.2em;letter-spacing:.15em;margin-bottom:.66em}
+.bag-group:after{content:"";height:1px;background:#a9c4b83b;flex:1}
+.bag-action+.bag-group{margin-top:1.45em}
+.bag-action{gap:.65em;height:2em;padding:0 .62em;background:#f6f5db0b;position:relative}
+.bag-action+.bag-action{margin-top:.16em}
+.bag-action b{font-size:.9em;letter-spacing:.015em;font-weight:600}
+#bagUI .bag-action svg{width:.93em;height:.93em}
+.bag-action span{margin-left:auto;font-size:.56em;letter-spacing:.02em}
+.bag-action[aria-disabled=true]{color:#a1aaa6}
+.bag-action[aria-selected=true]{background:var(--gold);color:#15160f}
+.bag-action[aria-selected=true]:before{content:"";position:absolute;left:-.5em;border-left:.29em solid var(--gold);border-top:.28em solid transparent;border-bottom:.28em solid transparent}
+.bag-tip{margin-top:1.1em;min-height:1.4em;text-overflow:ellipsis;white-space:nowrap;max-width:39em;overflow:hidden}
+.bag-hints{padding-top:1.45em;border-top:1px solid #a9c4b83b;gap:2.15em;color:#d2d9d3}
+.bag-hints span{gap:.58em}
+.bag-hints span:last-child{margin-left:auto}
+.bag-hints kbd{font:inherit;letter-spacing:.02em;padding:.1em .52em;background:#bbcdb213;border:1px solid #b6cebe66;color:var(--ivory)}

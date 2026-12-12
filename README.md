@@ -2,6 +2,12 @@
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 16 enterable ground-floor shops surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
+## 1.4 · Survival
+
+Press I to pause the world and inspect the pack. W and S or the arrow keys move between actions. Enter confirms. I returns to play. Q eats a ration immediately. Fullness decreases faster when sprinting. Below 20% stamina recharges slowly, and starvation drains health. Backpack upgrades can be found or crafted and expand the 12-slot satchel to 20 or 30 slots. Medkits and barricade bundles are carried outside the bag.
+
+Scavenge street-level food, medical kits, batteries and components. Each new calendar day refreshes loose supplies away from the player, except backpack upgrades. Green crosses mark Orbit Diner, Haven and Pine Watch. From 17:00 until 06:00, secure a doorway there with B, approach the bunks and press G to spend a ration and wake at 06:45. Sleep requires a quiet area and is unavailable during extraction.
+
 ## 1.3 · Nightfall
 
 Greyhaven now starts at 15:30. A full day lasts eight minutes. Lightning precedes thunder, the power grid fails by district, dusk screams herald a larger horde, and stormy nights give way to dawn. Check the clock and weather at the upper right. The flashlight has about 128 seconds of charge. Supply caches recharge it. Face an entrance within 2.55 metres and press B to place or recover boards. Shelter reduces exposure, but noise still draws a crowd. Doors can be breached.

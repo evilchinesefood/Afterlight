@@ -1,3 +1,4 @@
+import {survival} from './survival'
 import {climateAt,thresholds} from './night'
 import {districtMap} from './map'
 import * as T from 'three'
@@ -56,7 +57,33 @@ export async function createGame(opts,audio,end){
  const ready=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
  const ctx=createWorld(scene),fx=effects(ctx),loot=caches(ctx),bear=compass(),map=districtMap(ctx,loot.items)
  const climate=ctx.climate=climateAt(0),doors=thresholds(ctx)
+ const supplies=survival(ctx),allItems=[...loot.items,...supplies.items]
  let battery,boards,anchor
+ const vital=()=>({charge:battery,life,packs,boards,stamina})
+ function manage(action){
+   const s=vital(),out=action(s)
+   battery=s.charge;life=s.life;packs=s.packs;boards=s.boards
+   return out
+ }
+ function bagKey(code){
+   if(code==='KeyI'){
+     mapping=false;clearInput();supplies.toggle(!supplies.open,vital())
+     return true
+   }
+   if(!supplies.open)return false
+   manage(s=>supplies.input(code,s));return true
+ }
+ function sleep(){
+   if(!supplies.rest){tell('Rest at a green safehouse marker');return}
+   if(siege>=0||nearest<6){tell('Cannot rest  ·  Danger nearby');return}
+   if(climate.hour>6&&climate.hour<17){tell('Rest after 17:00');return}
+   if(!ctx.barricades.some(b=>b.distanceToPoint(p)<20)){tell('Barricade a safehouse door first');return}
+   if(!supplies.bag.food){tell('Need one ration to rest');return}
+   supplies.bag.food--;supplies.bag.used--;supplies.bag.hunger=Math.min(100,supplies.bag.hunger+25)
+   time+=((6.75-climate.hour+24)%24)*20;climateAt(time,climate)
+   life=Math.min(100,life+45);stamina=100;torch=false;noise=90
+   renderer.shadowMap.needsUpdate=true;audio.play('heal');tell('Dawn  ·  Rested and recovered',4)
+ }
  const p=camera.position,dir=new V(),v=new V(),up=new V(0,1,0)
  let time,life,packs,fuses,kills,siege,noise,stamina,broken,walk,aim,run,sway,recoil,hurt,invuln,hit,lockout
  let holster=0,nextGun=0,fireId=0,foot=1,indoor=false,airborne=false,buffered=0
@@ -85,7 +112,7 @@ export async function createGame(opts,audio,end){
    return .83*(Math.cos(yaw)*dx-Math.sin(yaw)*dz)/Math.max(.1,Math.hypot(dx,dz))
  }
  function surface(pos){
-   if(ctx.sites.some(a=>Math.abs(a.x-pos.x)<9.5&&Math.abs(a.z-pos.z)<10))return 2
+   if(supplies.indoors(pos)||ctx.sites.some(a=>Math.abs(a.x-pos.x)<9.5&&Math.abs(a.z-pos.z)<10))return 2
    if(Math.max(Math.abs(pos.x),Math.abs(pos.z))<=72||Math.abs(pos.x)<5.5)return 0
    return Math.sin(.6*pos.x)+Math.cos(.7*pos.z)>.15?3:1
  }
@@ -111,12 +138,13 @@ export async function createGame(opts,audio,end){
   index=loading=cool=kick=flash=heal=shove=yaw=pitch=lookX=lookY=step=jump=velocity=0
   walk=aim=run=sway=recoil=hurt=invuln=hit=lockout=0
   mapping=torch=win=false;interact=null;nearest=100
-  ctx.resetWorld();doors.reset();battery=100;boards=2;anchor=null;ctx.sheltered=ctx.indoor=false;climateAt(0,climate);fx.reset();loot.reset();horde.reset()
+  ctx.resetWorld();doors.reset();supplies.reset();battery=100;boards=2;anchor=null;ctx.sheltered=ctx.indoor=false;climateAt(0,climate);fx.reset();loot.reset();horde.reset()
   renderer.shadowMap.needsUpdate=true
-  tell('M   Map    ·    E   Search    ·    F   Shove    ·    P   Pause',5)
+  tell('M   Map    ·    E   Search    ·    I   Pack    ·    B   Boards',5)
  }
  const inWoods=()=>Math.max(Math.abs(p.x),Math.abs(p.z))>72
  function zone(){
+  if(supplies.site)return supplies.site.name
   if(inWoods())return meters(14,-105,p)<19?'North relay':'Greyhaven forest'
   let inside=ctx.sites.find(a=>Math.abs(a.x-p.x)<9.5&&Math.abs(a.z-p.z)<10)
   return inside?.name||(Math.abs(p.x)<8?'Main Street':p.z<0?'North district':'South district')
@@ -134,6 +162,7 @@ export async function createGame(opts,audio,end){
   loading=.001;audio.play('reload',index)
  }
  function take(item){
+   if(supplies.items.includes(item)){tell(manage(s=>supplies.take(item,s)));return}
    const t=item.type
    if(t==='relay'){
     if(fuses<2){tell('Two radio fuses needed');return}
@@ -152,19 +181,24 @@ export async function createGame(opts,audio,end){
  }
  function actions(){
    interact=null
-   for(const a of loot.items){
+   let best=Infinity
+   for(const a of allItems){
     if(a.taken||a.d>2.35)continue
+    const priority=a.d-(loot.items.includes(a)?.45:0)
+    if(priority>=best)continue
     v.set(a.x,1,a.z).sub(p)
     const limit=v.length()-.3
     const obstruction=ctx.ray(p,v.normalize(),limit)
     if(obstruction&&obstruction.box.kind!=='relay')continue
-    interact={label:a.title,use:()=>take(a)}
+    best=priority;interact={label:a.title,use:()=>take(a)}
    }
    const b=!interact&&ctx.ray(p,dir,2.55)?.box
    if(b?.kind==='door')interact={label:'Open door',use:()=>{
      ctx.hide(b);renderer.shadowMap.needsUpdate=true;audio.play('wood',0,pan(b.min))
    }}
    if(pressed.has('KeyE')&&interact){interact.use();interact=null}
+   if(pressed.has('KeyQ'))tell(manage(s=>supplies.use(0,s)))
+   if(pressed.has('KeyG'))sleep()
    if(pressed.has('KeyM'))mapping=!mapping
    if(pressed.has('KeyT')){
     if(battery>0)torch=!torch
@@ -258,7 +292,7 @@ export async function createGame(opts,audio,end){
   const moving=!!(x||z)
   let fast=moving&&(held('ShiftLeft')||held('ShiftRight'))&&!scope&&!firing&&!lockout&&stamina>0
   if(fast){stamina=Math.max(0,stamina-13*dt);if(stamina===0)lockout=1}
-  else{stamina=Math.min(100,stamina+10*dt);if(stamina>21)lockout=0}
+  else{stamina=Math.min(100,stamina+(supplies.bag.hunger<20?4:10)*dt);if(stamina>21)lockout=0}
   run=damp(run,+fast,10,dt)
   aim=damp(aim,scope&&!loading&&!holster&&!swap&&!shove&&!heal?1:0,17,dt)
   v.set(x,0,z).normalize().applyAxisAngle(up,yaw).multiplyScalar(dt*(3.85+run*2.82-1.74*aim))
@@ -333,8 +367,8 @@ export async function createGame(opts,audio,end){
      }
    }
    climateAt(time,climate)
-   move(dt);ctx.indoor=indoor;loot.update(time,p);actions()
-   ctx.sheltered=indoor&&ctx.barricades.some(b=>b.distanceToPoint(p)<12)
+   move(dt);supplies.tick(p,dt,run,climate.day);ctx.indoor=indoor;loot.update(time,p);actions()
+   ctx.sheltered=indoor&&(!!supplies.site||ctx.barricades.some(b=>b.distanceToPoint(p)<12))
    if(torch){
      battery=Math.max(0,battery-dt*.78)
      if(!battery){torch=false;tell('Flashlight empty  ·  Search supplies')}
@@ -377,6 +411,10 @@ export async function createGame(opts,audio,end){
   if(interact&&$('use').textContent!=='E'+interact.label)$('use').innerHTML='<kbd>E</kbd>'+interact.label
   $('hit').style.opacity=clamp(hit*7,0,1);$('crosshair').style.opacity=(1-aim*.86).toFixed(3)
   $('crosshair').style.setProperty('--gap',(5+walk*2+kick*12+(index===1?9:0)).toFixed(2)+'px')
+  const bag=supplies.bag
+  text('bagstatus','I  Pack '+bag.used+'/'+bag.capacity+'   ·   Q  Food '+Math.ceil(bag.hunger)+'%')
+  $('bagstatus').style.color=bag.hunger<20?'#ff7748':''
+  text('refuge',supplies.rest?'G   Rest until dawn   /   1 ration':supplies.site?'Safehouse   /   Find the bunks':'')
   text('forecast','Day '+climate.day+'  /  '+climate.clock+'  ·  '+climate.weather)
   text('charge',anchor?(anchor.b.gone?'B   Barricade  ×'+boards:'B   Recover boards   '+Math.ceil(anchor.b.hp/1.4)+'%'):(ctx.sheltered?'Sheltered   /   ':'')+'T   Light '+Math.ceil(battery)+'%')
   $('charge').style.color=(torch||anchor)?'#ffd281':''
@@ -392,6 +430,7 @@ export async function createGame(opts,audio,end){
  }
  function loop(now){
    if(!active)return
+   if(supplies.open){last=now;request=requestAnimationFrame(loop);return}
    const raw=Math.max(.001,(now-last)*.001),dt=Math.min(raw,.1)
    last=now;elapsed+=raw;frames++
    if(elapsed>.65){fps=Math.round(frames/elapsed);elapsed=frames=0}
@@ -404,7 +443,7 @@ export async function createGame(opts,audio,end){
    else request=requestAnimationFrame(loop)
  }
  function mouse(e){
-  if(!active)return
+  if(!active||supplies.open)return
   const gain=opts.sens*.000028*(1-.42*aim)
   lookX+=e.movementX;lookY+=e.movementY
   yaw-=e.movementX*gain;pitch=clamp(pitch-e.movementY*gain,-1.45,1.45)
@@ -412,6 +451,9 @@ export async function createGame(opts,audio,end){
  document.addEventListener('mousemove',mouse)
  window.addEventListener('keydown',e=>{
   if(active){
+   if((e.code==='KeyI'||supplies.open)){
+    e.preventDefault();if(!e.repeat)bagKey(e.code);return
+   }
    if(!e.repeat)pressed.add(e.code)
    keys.add(e.code)
    if(e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
@@ -419,7 +461,7 @@ export async function createGame(opts,audio,end){
  })
  window.addEventListener('keyup',e=>keys.delete(e.code))
  $('world').onmousedown=e=>{
-   if(!active)return
+   if(!active||supplies.open)return
    if(!document.pointerLockElement)$('world').requestPointerLock?.()?.catch(()=>{})
    if(e.button===0)trigger(true)
    if(e.button===2)scope=true
@@ -427,21 +469,21 @@ export async function createGame(opts,audio,end){
  window.addEventListener('mouseup',e=>{if(e.button===0)trigger(false);if(e.button===2)scope=false})
  $('world').oncontextmenu=e=>e.preventDefault()
  $('world').onwheel=e=>{
-   if(!active)return
+   if(!active||supplies.open)return
    for(let i=1;i<=3;i++){let n=(index+i*Math.sign(e.deltaY)+3)%3;if(owned[n]){change(n);break}}
  }
  const game={
   reset,zone,stats:()=>clock(time)+' survived  ·  '+kills+' kills  ·  '+fuses+' fuses',
   start(){if(!time)audio.play('draw',index);active=true;frames=elapsed=0;last=performance.now();request=requestAnimationFrame(loop)},
-  pause(){active=false;mapping=false;cancelAnimationFrame(request);clearInput()}
+  pause(){active=false;mapping=false;supplies.toggle(false);cancelAnimationFrame(request);clearInput()}
  }
  reset();await Promise.all([ready,audio.ready])
  $('loadtext').textContent='Preparing the district…'
  draw(0)
  if(import.meta.env.DEV&&location.search.includes('test')){
-   window.lab={game,opts,ctx,audio,renderer,damage,climate,doors,setTime(t){time=t;climateAt(t,climate);renderer.shadowMap.needsUpdate=true},
+   window.lab={game,opts,ctx,audio,renderer,damage,climate,doors,supplies,bagKey,setTime(t){time=t;climateAt(t,climate);renderer.shadowMap.needsUpdate=true},
     trigger,unlock(){owned.fill(true);reserve.fill(99)},setAim(on){scope=on},camera,horde,loot,tick,draw,keys,pressed,reset,shoot,change,
-    look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,battery,boards,torch,indoor,loading,swap,holster,fireId,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
+    look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,packs,battery,boards,torch,indoor,loading,swap,holster,fireId,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
  }
  return game
 }

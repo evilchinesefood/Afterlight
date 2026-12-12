@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {building} from './buildings'
 import {forest} from './forest'
+import {havens} from './havens'
 import {wetRoad} from './wet'
 import {street} from './street'
 const V=T.Vector3, PI=Math.PI
@@ -276,7 +277,7 @@ export function createWorld(scene){
    ctx.sites.push({x,z,name:names[i],type:[1,'med','supply','fuse','fuse',2,2,'supply',1,'med','fuse',2,'med','supply','fuse',1][i]})
    shadow(x,z,34,35);i++
  }
- street(ctx);relay(ctx)
+ street(ctx);relay(ctx);ctx.havens=havens(ctx)
  bake(forest(ctx))
  return ctx
 }

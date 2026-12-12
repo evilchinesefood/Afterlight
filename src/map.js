@@ -40,6 +40,12 @@ export function districtMap(ctx,items){
      rect(x,z,11,11,paper)
     }
    }
+   for(const a of ctx.havens){
+     const x=X(a.x),y=Z(a.z)
+     rect(x,y,28,26,'#76f6d6');label('+',x,y,'#11251d',24)
+     if(a.z<-75)label('PINE WATCH',x-62,y-26,'#85ffe2',16)
+   }
+   label('+  SAFEHOUSE',735,91,'#85ffe2',16)
    // Pin the player to the border while roaming in the outer woods.
    g.save()
    g.translate(Math.min(886,Math.max(54,X(p.x))),Math.min(961,Math.max(139,Z(p.z))))

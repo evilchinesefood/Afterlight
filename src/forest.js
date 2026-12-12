@@ -276,7 +276,7 @@ export function forest(ctx) {
       }
     }
   }
-  const wild=(x,z)=>Math.max(Math.abs(x),Math.abs(z))>72 && Math.abs(x)>5.6 && (x-14)**2+(z+105)**2>90
+  const wild=(x,z)=>(Math.abs(x+16)>7||Math.abs(z+90)>6)&&Math.max(Math.abs(x),Math.abs(z))>72 && Math.abs(x)>5.6 && (x-14)**2+(z+105)**2>90
   for(let x=-153;x<=153;x+=9) for(let z=-153;z<=153;z+=9){
     const a=x+r(-3.57,3.57),b=z+r(-3.57,3.57)
     if(!wild(a,b)) continue

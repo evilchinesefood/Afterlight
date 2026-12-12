@@ -94,6 +94,7 @@ function makeSquall(ctx){
  const roofs=texture(512,(g,s)=>{
    g.fillStyle='#fff'
    for(const {x,z} of ctx.sites)g.fillRect(s/2+Math.round(2*x)-19,s/2+Math.round(2*z)-20,38,40)
+   for(const a of ctx.havens||[])g.fillRect(s/2+2*(a.cx-a.hw),s/2+2*(a.cz-a.hd),4*a.hw,4*a.hd)
  })
  roofs.flipY=false;roofs.minFilter=roofs.magFilter=T.NearestFilter;roofs.generateMipmaps=false
  const common={roof:{value:roofs},t:{value:0},wet:{value:0},glow:{value:1}}
