@@ -229,6 +229,15 @@ export function forest(ctx) {
   function put(list,x,z,size,height,color,angle=r(0,tau),depth=size,y=0) {
     list.push({x,z,matrix:new T.Matrix4().makeRotationY(angle).scale(v(size,height,depth)).setPosition(x,y,z),color})
   }
+  // Reserve the eastern district, both road corridors and the Pine Watch
+  // clearing. Keep the original random stream so old routes stay familiar.
+  const edge=174
+  function available(x,z,pad=0){
+    return Math.abs(z-88)>11+pad &&
+      (x<72-pad || x>147+pad || Math.abs(z)>39+pad) &&
+      (Math.abs(x+16)>7+pad || Math.abs(z+90)>6+pad) &&
+      (Math.abs(z)<72 || Math.abs(x)>5.6+pad)
+  }
   const gold=[0xffb23d,0xb56728,0xff7d2d,0xebce58,0xb75123,0xc9c044,0xe5a42d]
   const green=[0x9baf63,0x78955f,0x92a54a,0x7c7b39,0xaca349]
   function tree(x,z,conifer,city=false) {
@@ -239,8 +248,10 @@ export function forest(ctx) {
       new T.Color(choice(gold)).multiplyScalar(r(1.1,1.86))
     put(conifer?fir:oak,x,z,s,height,tint,angle)
     put(conifer?firWood:oakWood,x,z,s,height,new T.Color(0xcecbc7).multiplyScalar(r(.73,1.39)),angle)
-    ctx.shadow(x,z,3.86*s,3.86*s,.81)
-    ctx.solid(x,z,.48*s,.48*s,5*height,'prop').surface='wood'
+    if(available(x,z,.55)){
+      ctx.shadow(x,z,3.86*s,3.86*s,.81)
+      ctx.solid(x,z,.48*s,.48*s,5*height,'prop').surface='wood'
+    }
     for(let i=0;i<6;i++){
       const a=i*2.4, d=r(.27,city?.83:1.3)
       grass(x+cos(a)*d,z+sin(a)*d,r(.22,.58))
@@ -261,6 +272,7 @@ export function forest(ctx) {
       const a=r(0,tau),d=i?r(.52,1.44)*s:0,size=i?r(.09,.4)*s:s
       put(boulders,x+cos(a)*d,z+sin(a)*d,size,size*r(.51,.98),new T.Color(0xbebcb8).multiplyScalar(r(.4,1.16)),a,size*r(.6,1.4),-size*.22)
     }
+    if(!available(x,z,1.2))return
     if(s>.76) ctx.solid(x,z,s*1.18,s*1.23,s*.62,'prop').surface='stone'
     ctx.shadow(x,z,3.3*s,3.1*s,.71)
   }
@@ -287,7 +299,7 @@ export function forest(ctx) {
     }else{
       for(let i=0;i<4;i++) {
         const s=r(.57,1.5)
-        const px=a+r(-4,4),pz=b+r(-4,4)
+        const px=(a+r(-4,4))*1.42,pz=(b+r(-4,4))*1.42
         put(distant,px,pz,s*r(1,1.54),s*r(.81,1.15),new T.Color(0x9bbda8).multiplyScalar(r(.55,.93)),r(0,tau),s*r(1,1.44),hill(px,pz)-.42)
       }
     }
@@ -295,24 +307,24 @@ export function forest(ctx) {
   // Rolling treeline beyond the playable forest. Use the same heights for
   // roots and the terrain ring, with a shallow cut through it along the road.
   function hill(x,z){
-    const distance=Math.max(Math.abs(x),Math.abs(z))-127
+    const distance=Math.max(Math.abs(x),Math.abs(z))-edge
     const density=.31+.09*sin(x*.19+z*.11)+.09*cos(x*.13-z*.15)+.06*sin(x*.39-z*.34)
-    const verge=T.MathUtils.smoothstep(Math.abs(x),6,17)
-    const pass=T.MathUtils.smoothstep(distance,5,24)
-    return Math.max(0,distance)*density*(verge+(1-verge)*pass)
+    const main=T.MathUtils.smoothstep(Math.abs(x),10,25)
+    const highway=T.MathUtils.smoothstep(Math.abs(z-88),16,32)
+    return Math.max(0,distance)*density*main*highway
   }
   const ground=new T.BufferGeometry()
   const positions=[],uv=[],faces=[]
   for(let edge=0;edge<4;edge++){
-    for(let i=0;i<=64;i++){
-      const span=(i/64-.5)*2
-      for(let j=0;j<=6;j++){
-        const radius=127+j*6
+    for(let i=0;i<=88;i++){
+      const span=(i/88-.5)*2
+      for(let j=0;j<=9;j++){
+        const radius=174+j*6
         const x=radius*(edge<2?span:edge===2?1:-1),z=radius*(edge>1?span:edge===0?1:-1)
         const k=positions.length/3
         positions.push(x,hill(x,z)-.09,z)
         uv.push(x*.13,z*.13)
-        if(i && j)faces.push(k-8,k-7,k,k-8,k,k-1)
+        if(i && j)faces.push(k-11,k-10,k,k-11,k,k-1)
       }
     }
   }
@@ -357,6 +369,44 @@ export function forest(ctx) {
   for(let i=0;i<84;i++){
     const s=r(1.82,3.19),z=choice([-1,1])*r(68,127)
     put(litter,choice([-1,1])*r(2.14,5.65),z,s,1,new T.Color(0xc7bdb5),r(0,tau),s*r(.63,1.23),.003)
+  }
+  // A second seeded belt fills the expanded map. The sparse skyline trees
+  // stay beyond the playable boundary, rising with the new terrain ring.
+  const saved=seed
+  seed=543121
+  for(let x=-180;x<=180;x+=9)for(let z=-180;z<=180;z+=9){
+    const a=x+r(-3.57,3.57),b=z+r(-3.57,3.57)
+    const size=Math.max(Math.abs(a),Math.abs(b))
+    if(size<131 || size>edge+4 || !available(a,b,1.2))continue
+    if(r()<.86)tree(a,b,r()<.78)
+    else rocks(a,b)
+    for(let i=0;i<2;i++){
+      const s=r(1.98,3.42)
+      put(litter,a+r(-1.5,1.5),b+r(-1.5,1.5),s,1,new T.Color(0xefd4ab),r(0,tau),s*r(.42,1.1),-.031)
+    }
+  }
+  // Clusters alternate with gaps, so the player can still read distant
+  // silhouettes. Seed extra grasses at the boundary of the highway shoulder.
+  for(let i=0;i<5480;i++){
+    const x=r(-178,178),z=r(-178,178)
+    if(Math.max(Math.abs(x),Math.abs(z))<=131 || !available(x,z,1))continue
+    if(r()<.42)bush(x,z)
+    const size=r(.2,.83)
+    for(let j=0;j<7;j++)grass(x+r(-2,2),z+r(-2,2),size*r(.61,1.18))
+  }
+  for(let sign of [-1,1])for(let i=0;i<138;i++){
+    const x=r(-177,177),z=88+sign*r(11.8,14.82)
+    if(!available(x,z,.5))continue
+    if(r()<.28)bush(x,z)
+    for(let j=0;j<7;j++)grass(x+r(-1.64,1.64),z+r(-.92,.92),r(.25,.77))
+  }
+  seed=saved
+  // Filter after placement, before spatial partitioning. The same pad on
+  // trunks and crowns prevents orphan canopies on the new highway.
+  for(const [list,pad] of [[oak,.55],[fir,.55],[oakWood,.55],[firWood,.55],[boulders,1.2],[tufts,.12],[shrubs,.68],[distant,1.4],[litter,0]]){
+    let n=0
+    for(const entry of list)if(available(entry.x,entry.z,pad))list[n++]=entry
+    list.length=n
   }
   sets.push(...reclaim(ctx,batch,put,tufts,shrubs))
   sets.push(batch(ctx.scene,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),leafMat,litter,23,false))

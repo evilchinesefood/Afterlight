@@ -645,6 +645,7 @@ export function makeAudio(context) {
     }
   }
   return {
+    get engineBus(){return mixer?.environment},
     get ready() { return ready },
     start() {
       if(!ac) init()

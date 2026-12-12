@@ -701,3 +701,4 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
   }
   ctx.add(room)
 }
+export const facadeMaterials=()=>materials ||= makeMaterials()

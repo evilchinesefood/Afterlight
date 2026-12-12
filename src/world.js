@@ -1,3 +1,6 @@
+import {east} from './east'
+import {furnishEast} from './rooms'
+import {highway} from './highway'
 import * as T from 'three'
 import {building} from './buildings'
 import {forest} from './forest'
@@ -118,12 +121,14 @@ function collision(add){
   return b
  }
  const empty=[]
+ let dynamicBlocks
  function clear(x,z,r,lift=0){
+   if(dynamicBlocks?.(x,z,r))return false
    for(let b of cells.get(key(x,z))||empty)if(!b.gone&&b.max.y>lift&&b.min.y<1.7+lift&&x+r>b.min.x&&x-r<b.max.x&&z+r>b.min.z&&z-r<b.max.z)return false
    return true
  }
  function move(p,dx,dz,r,lift=0){
-  let x=T.MathUtils.clamp(p.x+dx,-127,127),z=T.MathUtils.clamp(p.z+dz,-127,127)
+  let x=T.MathUtils.clamp(p.x+dx,-174,174),z=T.MathUtils.clamp(p.z+dz,-174,174)
   if(clear(x,p.z,r,lift))p.x=x
   if(clear(p.x,z,r,lift))p.z=z
  }
@@ -161,7 +166,7 @@ function collision(add){
   }
  }
  function resetWorld(){for(let b of boxes){b.hp=b.initial;if(b.gone)hide(b,false)}}
- return {solid,clear,move,ray:cast,boxes,hide,resetWorld}
+ return {setDynamicBlocks(fn){dynamicBlocks=fn},solid,clear,move,ray:cast,boxes,hide,resetWorld}
 }
 function ground(ctx){
  const load=new T.TextureLoader()
@@ -207,13 +212,31 @@ function ground(ctx){
   for(let j=0;j<4;j++)uv.setXY(j,x+(uv.getX(j)-.5)*w,-z+(uv.getY(j)-.5)*d)
   const o=new T.Mesh(g,mat);o.rotation.x=-PI/2;o.position.set(x,y,z);ctx.add(o)
  }
- plane(0,0,380,380,-.043,woodland)
+ plane(0,0,480,480,-.043,woodland)
  plane(0,0,144,144,-.02,pavement)
+ plane(0,88,440,18,-.008,asphalt)
+ plane(109,0,74,77,-.02,pavement)
+ plane(108,0,72,11,-.005,asphalt)
+ for(const x of [72,108,144]){
+  plane(x,0,10,74,-.011,asphalt)
+  for(const side of [-1,1]){
+   for(let i=0;i<7;i++)plane(x+.12*side,(8+4*i)*side,.10,3.65,.001,yellow)
+   for(let i=-4;i<=4;i++)plane(x+i,6.5*side,.48,1.6,.002,white)
+  }
+ }
+ for(let x=80;x<144;x+=4){
+   if(Math.abs(x-108)<7||x>138)continue
+   for(const sign of [-1,1]){
+    plane(x,.12*sign,3.95,.10,.003,yellow)
+    plane(x,5*sign,3.91,.105,.002,white)
+   }
+ }
  for(let i of [-36,0,36])for(let axis of [0,1]){
    function road(a,b,w,d,y,m){if(axis)plane(b,i+a,d,w,y,m);else plane(i+a,b,w,d,y,m)}
-   let length=(!axis&&i===0)?348:144
+   let length=(!axis&&i===0)?424:144
    road(0,0,11,length,-.011+axis*.006,asphalt)
    for(let j=-length/2+2;j<length/2;j+=4){
+     if(!axis&&!i&&Math.abs(j-88)<11)continue
      if(Math.abs(j)<45&&Math.abs(j-Math.round(j/36)*36)<8)continue
      for(let s of [-1,1]){
        road(.12*s,j,.096,3.96,.002,yellow)
@@ -278,6 +301,10 @@ export function createWorld(scene){
    shadow(x,z,34,35);i++
  }
  street(ctx);relay(ctx);ctx.havens=havens(ctx)
+ for(const [x,z,name,type] of [[90,-18,'HOSPITAL','med'],[126,-18,'POLICE STATION',2],[90,18,'APARTMENTS','supply'],[126,18,'SUPERMARKET','supply']]){
+   ctx.sites.push({x,z,name,type});shadow(x,z,34,35)
+ }
+ east(ctx);furnishEast(ctx);highway(ctx)
  bake(forest(ctx))
  return ctx
 }

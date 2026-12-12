@@ -95,7 +95,8 @@ function weathered() {
   return shared;
 }
 
-export function createInfected(seed=1) {
+export function createInfected(seed=1,variant='walker') {
+  const brute=variant==='brute',siren=variant==='siren',stalker=variant==='stalker';
   const rnd = randomSource((Math.imul(seed * 101001,23917)^12389475)>>>0);
   const choose = arr => arr[(rnd()*arr.length)|0];
   const range = (a,b) => a+rnd()*(b-a);
@@ -203,21 +204,22 @@ export function createInfected(seed=1) {
     });
   }
 
-  const height=range(1.66,1.98), build=range(.81,1.26), bulk=build**1.26;
+  const height=brute?range(2.13,2.23):siren?range(1.8,1.94):stalker?range(1.64,1.75):range(1.66,1.98);
+  const build=brute?range(1.47,1.56):siren||stalker?range(.8,.9):range(.81,1.26),bulk=build**1.26;
   const skin=choose([0xb2ac91,0x878879,0xc1b39c,0xb0aaa2,0x93877a,0x837c66,0x737967,0x847469]);
   const pallor=tint(skin,1.05), hollow=tint(skin,.32), bruise=0x5a3937;
   const raw=0x93231c, clot=0x4c1616, black=0x1d1416, boneWhite=0xd4c2a4;
   const hair=choose([0x251d19,0x47372c,0x655449,0x333132,0x7b6950,0x3b2c21,0x252628]);
-  const outfit=choose(['uniform','hood','shirt','work','vest','biker','tee']);
+  const outfit=brute?'vest':siren?'tee':stalker?'hood':choose(['uniform','hood','shirt','work','vest','biker','tee']);
   const coat=choose([0x7d342e,0x42647a,0x494a50,0x62716a,0x798795,0x90463a,0x44503e,0x99948b,0xc2b39c,0x415254,0x6f525d,0x9d733f]);
-  const jacket=outfit==='uniform'?0x294256:outfit==='biker'?0x302f2d:coat;
-  const top=outfit==='vest'?choose([0xd97426,0xa5a94a]):jacket;
-  const pants=outfit==='uniform'?0x343b43:choose([0x424244,0x3e5462,0x393f4a,0x66574a,0x454a3e,0x383536,0x586575]);
+  const jacket=brute?0x423f36:siren?0xb8eedb:stalker?0x891d2b:outfit==='uniform'?0x294256:outfit==='biker'?0x302f2d:coat;
+  const top=brute?0xff7329:outfit==='vest'?choose([0xd97426,0xa5a94a]):jacket;
+  const pants=siren?0x569e97:outfit==='uniform'?0x343b43:choose([0x424244,0x3e5462,0x393f4a,0x66574a,0x454a3e,0x383536,0x586575]);
   const shoes=choose([0x2f2926,0x382f2d,0x434347,0x574336]);
   let jaw;
   const hips=bone(null,0,.947,0), spine=bone(hips,0,.047,0), head=bone(spine,0,.54,.067);
   const side=[-1,1], legs=[], arms=[];
-  const gait=rnd()*tau, lurch=range(.105,.32), tilt=range(-.29,.29);
+  const gait=rnd()*tau, lurch=stalker?.36:siren?.1:range(.105,.32), tilt=range(-.29,.29);
   const injured=choose(side);
   const sleeve= ['hood','uniform','biker','work'].includes(outfit);
   const belt=0x302723;
@@ -437,7 +439,7 @@ export function createInfected(seed=1) {
       limb(jaw,i===2?raw:clot,[x,-.042,.104],[x,-range(.06,.073),.086],.005,.002,5);
     }
   }
-  const hairstyle=choose(['bald','comb','shag','shaved','hawk','receding','fringe','cap','long','beanie']);
+  const hairstyle=brute||siren?'bald':stalker?'shaved':choose(['bald','comb','shag','shaved','hawk','receding','fringe','cap','long','beanie']);
   if(hairstyle!=='bald'&&hairstyle!=='hawk'){
     const short=['shaved','receding','cap','beanie'].includes(hairstyle);
     const starting=hairstyle==='receding'?.182:.148;
@@ -482,6 +484,56 @@ export function createInfected(seed=1) {
     for(let i=0;i<5;i++) {
       const x=range(-.045,.045);
       limb(head,i===2?raw:clot,[x,.157,.118-x*x*8],[x+.014,.187,.094-x*x*8],.003,.001,5);
+    }
+  }
+
+  // A few large silhouettes read through fog and remain in coarse meshes.
+  // Pieces share the skin, rig and atlas with the standard mixed outfits.
+  if(brute){
+    const yellow=choose([0xffbf1c,0xf3c928,0xf99a11]);
+    loft(head,yellow,[[.141,.118,.142,.018],[.164,.119,.14,.016],[.211,.097,.118,.005],
+          [.235,.066,.08],[.245,.039,.049]],16);
+    loft(head,yellow,[[.138,.134,.174,.028],[.15,.134,.174,.028]],16);
+    loft(head,0x363632,[[.153,.121,.145,.018],[.168,.12,.14,.016]],16);
+    for(const s of side){
+      limb(head,yellow,[s*.032,.218,.103],[s*.032,.249,-.031],.011,.008,6);
+      oval(head,black,s*.104,.106,.007,.037,.06,.042);
+      // Heavy fabric panels, kneepads and reflective armbands.
+      oval(arms[(s+1)/2].upper,0x4b4d4d,s*.021,.01,0,.116,.11,.134);
+      loft(arms[(s+1)/2].lower,0x473f38,[[-.218,.061],[-.183,.065],[-.074,.084]],8);
+      loft(arms[(s+1)/2].lower,yellow,[[-.17,.069],[-.142,.076]],8);
+      oval(legs[(s+1)/2].shin,black,0,-.03,.082,.081,.106,.067);
+      patch(0xebe7b7,s*.63-.11,s*.63+.11,.12,.43,.021,0,8);
+    }
+  }else if(siren){
+    // Swollen throat and cheek sacs rise above the faded scrub collar.
+    oval(spine,0x78212b,0,.465,.099,.11,.084,.086,10);
+    for(const s of side){
+      for(let i=0;i<6;i++){
+        const t=i/5,r=range(.032,.055);
+        oval(spine,choose([0xde4938,0xc53026,0x8d231e]),s*(.057+t*.086),
+             .494+sin(t*3)*.042,.116-t*.071,r,r*1.23,r,7);
+        oval(spine,0xe89965,s*(.057+t*.086),.505+sin(t*3)*.042,.11-t*.071+r,r*.36,r*.35,r*.22,5);
+      }
+      limb(head,clot,[s*.063,.038,.071],[s*.104,.117,.018],.043,.028,7);
+      limb(head,raw,[s*.064,.033,.071],[s*.088,.139,-.011],.03,.01,6);
+    }
+    patch(0x2f6f70,.2,.86,.266,.371,.023,0,7);
+    patch(0xf6efd7,.448,.612,.271,.362,.029,0,5);
+    patch(0xf6efd7,.288,.772,.301,.334,.029,0,5);
+  }else if(stalker){
+    // Bone quills break up the crouched silhouette of the torn jacket.
+    for(const s of side){
+      for(let i=0;i<5;i++){
+        const a=i*.043,tail=.085+rnd()*.1;
+        limb(spine,tint(boneWhite,range(.69,1.13)),
+          [s*(.15-a*.68),.404+a*.28,-.04],[s*(.223-a*.78),.49+tail-a*.36,-.18-a],.036,.001,6);
+      }
+      for(let i=0;i<3;i++){
+        const b=arms[(s+1)/2].lower
+        limb(b,boneWhite,[s*.038,-.07-i*.056,.012],[s*.134,-.021-i*.068,-.085],.025,.002,6)
+      }
+      patch(0xe9c094,s*.81-.082,s*.81+.082,.04,.417,.014,0,9);
     }
   }
 
@@ -540,11 +592,12 @@ export function createInfected(seed=1) {
   root.receiveShadow=true;
   root.scale.setScalar(height/1.733);
   root.boundingSphere=new T.Sphere(new T.Vector3(0,.82,0),1.49);
-  root.userData.appearance={hairstyle,outfit};
-  const hanging=range(-.046,.095);
+  root.userData.appearance={hairstyle,outfit,variant};
+  const hanging=siren?.21:range(-.046,.095);
   let last=0, cycle=gait, pending=false;
-  let poseSpeed=0,poseAttack=0,poseFlinch=0,poseDeath=0;
-  function animate(time,speed=0,attack=0,flinch=0,death=0) {
+  let ability=0,poseSpeed=0,poseAttack=0,poseFlinch=0,poseDeath=0;
+  function animate(time,speed=0,attack=0,flinch=0,death=0,special=0) {
+    ability=special;
     const dt=Math.min(.12,Math.max(0,time-last));
     last=time;
     // Distance-driven stride with an uneven cadence on the injured side.
@@ -589,10 +642,18 @@ export function createInfected(seed=1) {
       (tilt+sin(time*3.8+gait)*.066+shake*.022+recoil*.29*injured)*active);
     jaw.rotation.x=.036+hanging+(.043*sin(time*5+gait)+.056*twitch+.225*strike+.046*run)*active;
     jaw.rotation.z=.044*injured+.027*breath*active;
+    if(siren&&ability>0){
+      head.rotation.x-=.64*ability;spine.rotation.x-=.12*ability;
+      jaw.rotation.x+=.63*ability;
+    }
+    if(stalker){
+      spine.rotation.x+=.14*active;head.rotation.x-=.1*active;
+      hips.position.y-=(.054+.046*ability)*active;
+    }
     for(const {thigh,shin,foot,s} of legs) {
       const phase=s*sway, raised=clamp(-s*planted);
       const swing=phase*(.36+.22*run)*blend*(s===injured?.87:1);
-      const knee=.286+raised**2*blend*(s===injured?.43:.64)+raised*.52*run+.24*strike+(s===injured?.14*limp:0);
+      const knee=(stalker?.65:.286)+raised**2*blend*(s===injured?.43:.64)+raised*.52*run+.24*strike+(s===injured?.14*limp:0);
       thigh.rotation.set((swing-knee*.56+.031*s)*active-(s===injured?.59:.19)*dead,
         .14*s,s*(.074+dead*.17));
       shin.rotation.x=knee*active+(s===injured?1.18:.39)*dead;
@@ -607,9 +668,12 @@ export function createInfected(seed=1) {
         s*((.23+.083*breath+.08*blend+strike*.28)*active+(lead?.88:1.51)*dead));
       lower.rotation.set((-rest*.55-.28-.16*sin(cycle+s)-run*.18+reach*.16)*active-.17*dead,
         s*(.2+strike*.15),-s*(.14+strike*.16));
+      if(siren)upper.rotation.z+=s*.89*ability;
+      if(brute)upper.rotation.x-=.51*brace;
+      if(stalker)upper.rotation.z+=s*.16*active;
       hand.rotation.set(.21+.16*sin(time*5+s)-reach*.61+.21*twitch,s*.46,s*(.19+strike*.22));
     }
   }
   animate(0);
-  return {root,height,animate};
+  return {root,height,animate,variant};
 }

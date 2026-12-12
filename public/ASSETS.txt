@@ -7,6 +7,7 @@ Original work
 -------------
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
 
+* Version 1.5 — original eastern district architecture and signage (east.js), interiors, painted surfaces and props (rooms.js), Route 8 gantries, barriers, freight and service vehicles (highway.js), detailed truck, dashboard, livery and synthesized engine (drive.js), infected models and animation (infected.js), map and expanded terrain. Shared textures use existing credits below.
 * Version 1.4 — original supply meshes and painted labels (scavenge.js), safehouse furnishings, lanterns, refuge and signs (havens.js), inventory UI and original SVG art (bagui.js, bagui.css) with Lucide icons as licensed below.
 * Version 1.3 — original sky.js, wet.js, night.js and reclaim.js for lighting, wet streets, reflection shaders, vegetation and barricades. Additional original facial geometry, shaders, weather, synthesized thunder, movement and effects. Distant calls reuse the credited voice bank.
 * src/infected.js and horde.js — modular character meshes, materials, outfits, skeletal poses and animation, procedural stains and shadows.

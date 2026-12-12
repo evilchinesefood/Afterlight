@@ -4,7 +4,9 @@ import {createInfected} from './infected.js'
 const TAU=Math.PI*2
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const random=(a,b)=>a+(b-a)*Math.random()
-const bodyRadius=.3
+const bodyRadius=.3, limit=174
+// The ordinary walkers remain the majority even on later nights.
+const cast=['walker','stalker','walker','siren','walker','brute','walker','walker','stalker','walker','walker','siren']
 
 export function makeHorde(ctx) {
   const list=[], spares=[]
@@ -74,15 +76,21 @@ export function makeHorde(ctx) {
     actor.root.geometry.dispose()
     actor.root.skeleton.dispose()
   }
-  function spawn(x,z,seed,speed,yaw,alert) {
-    const actor=spares.shift() || createInfected(seed)
-    const {root,height}=actor
+  function spawn(x,z,seed,speed,yaw,alert,type) {
+    const index=type?spares.findIndex(z=>z.variant===type):0
+    const actor=(index<0?null:spares.splice(index,1)[0]) || createInfected(seed,type)
+    const {root,height,variant}=actor
+    const brute=variant==='brute',siren=variant==='siren',stalker=variant==='stalker'
+    if(brute)speed=.98
+    if(siren)speed=1.28
+    if(stalker)speed=1.69
     root.position.set(x,0,z)
     root.rotation.y=yaw
     ctx.scene.add(root)
     const zed={
-      root,height,speed,
-      hp:Math.round(81+52*(height-1.7)+random(-9,11)),
+      root,height,speed,variant,
+      ability:0,rest:0,
+      hp:Math.round((brute?154:siren?66:stalker?60:81)+52*(height-1.7)+random(-9,11)),
       alert, attack:0, cooldown:0, age:0, corpse:0, pain:0, stagger:0,
       growl:random(.75,3.3), wander:random(0,TAU),
       pushX:0, pushZ:0, animate:actor.animate, nextCheck:0,
@@ -92,15 +100,22 @@ export function makeHorde(ctx) {
         zed.alert=12
         zed.pain=.27
         zed.stagger=amount>22?.225:.09
-        zed.attack=0
+        zed.attack=zed.ability=0
+        zed.rest=Math.max(zed.rest,1.9)
         zed.cooldown=Math.max(zed.cooldown,.45)
-        const kick=clamp(amount*.068,1.4,5.5)
+        const kick=clamp(amount*.068,1.4,5.5)*(brute?.38:1)
         zed.pushX=dir.x*kick
         zed.pushZ=dir.z*kick
       }
     }
     actor.animate(0)
     list.push(zed)
+    return zed
+  }
+  function spawnVariant(type,x,z,yaw=0,alert=0) {
+    if(!cast.includes(type)||list.length>=17)return null
+    const zed=spawn(x,z,45000+spawnIndex++,1.21,yaw,alert,type)
+    groundShadows()
     return zed
   }
   function reset() {
@@ -113,20 +128,20 @@ export function makeHorde(ctx) {
     spawnIndex=0
     paths.reset()
     // First avenue. Keep the near lane open for a clear initial read.
-    for (const [x,z,seed,v,yaw,alert] of [
+    for (const [x,z,seed,v,yaw,alert,type] of [
       [-.92,6.2,10,.78,.24,9],
       [1.79,4.6,30,.96,-.19,6],
       [-.66,.1,3,1.26,.22,0],
-      [2.56,-4.5,9,1.12,-.09,0],
-      [-8,21,7,1.03,2.1,0],
-      [9,-4,15,1.37,-1.3,0],
+      [2.56,-4.5,9,1.12,-.09,0,'stalker'],
+      [-8,21,7,1.03,2.1,0,'siren'],
+      [9,-4,15,1.37,-1.3,0,'brute'],
     ]) {
-      if(ctx.clear(x,z,.34))spawn(x,z,seed,v,yaw,alert)
+      if(ctx.clear(x,z,.34))spawn(x,z,seed,v,yaw,alert,type)
     }
     // Prebuild the remaining cast at load time. A FIFO rotation keeps each
     // visible actor unique without generating mesh data during combat.
     const base=Math.floor(Math.random()*0xffff)+200
-    while(spares.length+list.length<17)spares.push(createInfected(base+spares.length))
+    while(spares.length+list.length<17)spares.push(createInfected(base+spares.length,cast[spares.length%cast.length]))
     groundShadows()
   }
   function replenish(player,difficulty,siege,pressure) {
@@ -135,14 +150,18 @@ export function makeHorde(ctx) {
     const d=siege?random(14,21):random(22,32)-pressure*3
     const hidden=ctx.sheltered&&!siege
     for(let i=0;i<16;i++) {
-      const a=spawnIndex%3===1||siege?random(0,TAU):random(-1.4,1.4)
+      const a=i>6||spawnIndex%3===1||siege||ctx.driving?random(0,TAU):random(-1.4,1.4)
       const x=player.x+Math.sin(a)*d,z=player.z-Math.cos(a)*d
-      if(Math.abs(x)>122||Math.abs(z)>122||!ctx.clear(x,z,.45)) continue
+      if(Math.abs(x)>limit-.6||Math.abs(z)>limit-.6||!ctx.clear(x,z,.45)) continue
       if(hidden&&ctx.sites.some(site=>Math.abs(x-site.x)<10&&Math.abs(z-site.z)<10))continue
       if(list.some(o=>(o.root.position.x-x)**2+(o.root.position.z-z)**2<4)) continue
       const runner=Math.random()<(siege?.48:.1+difficulty*.29+pressure*.135)
       const v=runner?random(2.28,2.9):random(.99,1.61)
-      spawn(x,z,100+spawnIndex++,v,Math.atan2(player.x-x,player.z-z),siege?120:hidden?0:10+pressure*7)
+      // Shift encounters in the eastern medical district and at the highway
+      // without allocating extra characters or pinning spawns to a room.
+      const local=Math.abs(player.z-88)<14?'brute':player.x>72&&Math.abs(player.z)<38?(player.x<108?'siren':'stalker'):null
+      const preferred=local&&spawnIndex%3===0&&spares.some(z=>z.variant===local)?local:undefined
+      spawn(x,z,100+spawnIndex++,v,Math.atan2(player.x-x,player.z-z),siege?120:hidden?0:10+pressure*7,preferred)
       return true
     }
     return false
@@ -156,12 +175,12 @@ export function makeHorde(ctx) {
     const difficulty=clamp(time/215,0,1)
     const {night=0,dusk=0}=ctx.climate||{}
     const pressure=Math.max(.68*dusk,night)
-    const quiet=ctx.sheltered&&!siege&&noise>3.5
+    const quiet=ctx.sheltered&&!siege&&!ctx.driving&&noise>3.5
     distantVoices(dt,pressure)
-    const cap=siege?12:Math.min(14,6+Math.floor(difficulty*5+pressure*4))
+    const cap=siege?12:Math.min(14,6+Math.floor(difficulty*5+pressure*4)+(ctx.driving?3:0))
     if(siege&&!wasSiege) spawnTime=0
     wasSiege=siege
-    const hear=noise<2.6
+    const hear=ctx.driving||noise<2.6
     paths.refresh(time,player)
     let active=0
     for(let i=list.length-1;i>=0;i--) {
@@ -187,12 +206,14 @@ export function makeHorde(ctx) {
         continue
       }
       active++
+      const brute=z.variant==='brute',siren=z.variant==='siren',stalker=z.variant==='stalker'
+      z.rest-=dt
       z.cooldown-=dt
       z.pain=Math.max(0,z.pain-dt)
       z.stagger=Math.max(0,z.stagger-dt)
       z.alert=Math.max(0,z.alert-dt*(quiet?2.4:1))
       z.growl-=dt
-      if(siege||hear&&dist<39||dist<(quiet?2.2:7.6+night*4))z.alert=15
+      if(siege||ctx.driving||hear&&dist<39||dist<(quiet?2.2:7.6+night*4))z.alert=15
       let moveX=delX/dist,moveZ=delZ/dist
       const check=time>=z.nextCheck
       if(check) {
@@ -208,7 +229,7 @@ export function makeHorde(ctx) {
         ctx.audio.play(voice,clamp(1.15-dist*.045,.14,1)*(z.goal?.62:1),ctx.pan(p))
         z.growl=random(3.4,8.3)-night*.85
       }
-      let speed=0
+      let speed=0,special=0
       if(hunting) {
         if(z.goal&&dist>1.12) {
           const ex=z.goal.x-p.x,ez=z.goal.z-p.z
@@ -220,7 +241,44 @@ export function makeHorde(ctx) {
         }
         speed=z.speed*(1+difficulty*.41+(siege?.34:0)+night*(siege?.115:.28))
         speed*=1+Math.sin(z.age*4+z.wander)*.095
-        if(z.attack===0&&z.cooldown<=0&&!z.stagger&&(dist<1.32||check&&z.goal)) {
+        // A siren plants its feet and raises both arms. A stagger can
+        // interrupt the call before it rouses a second pack.
+        if(siren){
+          if(!z.ability&&z.rest<=0&&dist>3&&dist<15&&!z.attack&&!z.goal&&!z.stagger)z.ability=.001
+          if(z.ability>0){
+            const before=z.ability
+            z.ability+=dt
+            speed=0
+            special=Math.sin(Math.min(1,z.ability/1.78)*Math.PI)
+            if(before<.72&&z.ability>=.72){
+              ctx.audio.play('attack',1,ctx.pan(p))
+              ctx.audio.play('groan',.86,ctx.pan(p))
+              for(const ally of list)if(ally.hp>0&&ally.root.position.distanceToSquared(p)<32*32)ally.alert=15
+              spawnTime=0
+            }
+            if(z.ability>=1.78){z.ability=0;z.rest=14}
+          }
+        }else if(stalker){
+          // Feint across the street, then charge briefly in a fixed lane.
+          if(!z.ability&&z.rest<=0&&!z.goal&&!z.stagger&&!z.attack&&dist>3&&dist<11){
+            z.ability=.001;z.dashX=moveX;z.dashZ=moveZ
+            ctx.audio.play('growl',.78,ctx.pan(p))
+          }
+          if(z.ability>0){
+            z.ability+=dt
+            special=clamp(z.ability*3,0,1)*clamp((1.52-z.ability)*3,0,1)
+            if(z.ability<.42)speed=.2
+            else if(z.ability<1.24&&dist>1.4&&!z.goal){
+              moveX=z.dashX;moveZ=z.dashZ;speed=siege?3.85:4.82
+            }else speed*=.52
+            if(z.ability>1.52||dist<1.38){z.ability=0;z.rest=3.84}
+          }else if(z.rest>1.3&&dist>2.7&&!z.goal){
+            const angle=.63*Math.sin(z.wander+z.age*1.8)
+            const x=moveX*Math.cos(angle)+moveZ*Math.sin(angle)
+            moveZ=moveZ*Math.cos(angle)-moveX*Math.sin(angle);moveX=x
+          }
+        }
+        if(z.attack===0&&(!siren||!z.ability)&&z.cooldown<=0&&!z.stagger&&(dist<1.32||check&&z.goal)) {
           const wall=probe(p,moveX,moveZ,Math.min(1.04,dist))
           if(wall?.box.hp>0||!wall&&dist<1.32) {
             z.attack=.001
@@ -231,19 +289,19 @@ export function makeHorde(ctx) {
         }
         if(z.attack>0) {
           const before=z.attack
-          z.attack+=dt*(1+night*.13)/(z.speed>2?.76:.89)
+          z.attack+=dt*(1+night*.13)/(brute?1.21:stalker?.69:z.speed>2?.76:.89)
           if(z.attack>=.47&&before<.47) {
             // Recheck at contact so a dodge or a closing obstacle can save the player.
             if(z.wall) {
               const target=probe(p,z.swingX,z.swingZ,1.2)
               if(target&&target.box===z.wall) {
                 const braced=z.wall.kind==='barricade'
-                const damage=braced?(z.speed>2?16:12):(z.speed>2?33:25)
+                const damage=brute?(braced?37:68):braced?(z.speed>2?16:12):(z.speed>2?33:25)
                 ctx.break(z.wall,damage,origin.clone().addScaledVector(direction,target.dist),direction)
                 if(z.wall.gone)paths.reset()
               }
             } else if(dist<1.54&&!probe(p,delX/dist,delZ/dist,dist)) {
-              ctx.hurt(Math.round(14+difficulty*5+(siege?2:0)))
+              ctx.hurt(Math.round((brute?25:stalker?11:14)+difficulty*5+(siege?2:0)))
             }
           }
           if(z.attack>=1) {
@@ -272,7 +330,12 @@ export function makeHorde(ctx) {
         vz+=z0*f
       }
       // Leave breathing room at the camera even if a crowd presses forward.
-      if(dist<.81) {
+      if(ctx.driving&&dist<1.67){
+        // Keep actors outside the vehicle's cabin without moving the camera.
+        const force=(1.67-dist)*22
+        vx-=delX*force/dist
+        vz-=delZ*force/dist
+      }else if(dist<.81) {
         const force=(.81-dist)*17
         vx-=delX*force/dist
         vz-=delZ*force/dist
@@ -281,17 +344,17 @@ export function makeHorde(ctx) {
       ctx.move(p,vx*dt,vz*dt,bodyRadius)
       const actual=Math.hypot(p.x-wasX,p.z-wasZ)/(dt||1)
       if(speed>0&&actual<.12)z.nextCheck=Math.min(z.nextCheck,time+.076)
-      z.animate(time,actual,z.attack,z.pain/.27,0)
+      z.animate(time,Math.min(actual,4.85),z.attack,z.pain/.27,0,special)
     }
     spawnTime-=dt
     if(active<cap&&spawnTime<=0&&list.length<17){
       if(replenish(player,difficulty,siege,pressure))
-        spawnTime=siege?(active<7?.47:1.41):active<3?.81:(random(2.64,4.21)-1.04*difficulty)*(1-.38*pressure)
+        spawnTime=ctx.driving?.71:siege?(active<7?.47:1.41):active<3?.81:(random(2.64,4.21)-1.04*difficulty)*(1-.38*pressure)
       else spawnTime=.4
     }
     groundShadows()
   }
-  return {list,reset,update}
+  return {list,reset,update,spawnVariant}
 }
 
 // A single breadth-first field shared by the entire horde. Solids are
@@ -305,7 +368,9 @@ function makePaths(ctx) {
   let baseX=0,baseZ=0,expires=-1
   function reset(){expires=-1}
   function refresh(time,p) {
-    if(expires>time)return
+    // A sliding field covers only the simulated neighborhood, even at
+    // the highway's outer edge. Recenter early after driving or teleporting.
+    if(expires>time&&Math.abs(p.x/cell-baseX-pad)<7&&Math.abs(p.z/cell-baseZ-pad)<7)return
     expires=time+.46
     baseX=Math.round(p.x/cell)-pad
     baseZ=Math.round(p.z/cell)-pad
@@ -319,6 +384,14 @@ function makePaths(ctx) {
       const n=Math.max(0,Math.ceil((b.min.z-rad)/cell)-baseZ)
       const s=Math.min(width-1,Math.floor((b.max.z+rad)/cell)-baseZ)
       for(let j=n;j<=s;j++)cost.fill(-2,j*width+l,j*width+r+1)
+    }
+    const cells=Math.floor(limit/cell)
+    for(let j=0;j<width;j++){
+      if(Math.abs(baseZ+j)>cells)cost.fill(-2,j*width,(j+1)*width)
+      else {
+        if(baseX< -cells)cost.fill(-2,j*width,j*width-cells-baseX)
+        if(baseX+width>cells+1)cost.fill(-2,j*width+cells-baseX+1,(j+1)*width)
+      }
     }
     // Give the outer ring a sentinel value for branch-free neighbor reads.
     cost.fill(-2,0,width)

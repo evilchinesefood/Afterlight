@@ -115,3 +115,5 @@ small{color:var(--gold)}
 #bagstatus{bottom:calc(5% + 7.2em);left:3.3%}
 #refuge{top:16%;left:3.3%;color:#8bf0ce}
 #refuge:empty{display:none}
+#drivehint{bottom:6%;left:50%;transform:translateX(-50%);font:500 .78em var(--mono);text-transform:uppercase;background:#071111cd;color:#ffbe55;padding:.6em .9em;letter-spacing:.07em}
+#drivehint:empty,#hud.driving .ammo,#hud.driving #crosshair,#hud.driving #charge{display:none}

@@ -1,3 +1,4 @@
+import {vehicles} from './drive'
 import {survival} from './survival'
 import {climateAt,thresholds} from './night'
 import {districtMap} from './map'
@@ -67,7 +68,7 @@ export async function createGame(opts,audio,end){
  }
  function bagKey(code){
    if(code==='KeyI'){
-     mapping=false;clearInput();supplies.toggle(!supplies.open,vital())
+     mapping=false;clearInput();drive.stopSound();supplies.toggle(!supplies.open,vital())
      return true
    }
    if(!supplies.open)return false
@@ -113,6 +114,7 @@ export async function createGame(opts,audio,end){
  }
  function surface(pos){
    if(supplies.indoors(pos)||ctx.sites.some(a=>Math.abs(a.x-pos.x)<9.5&&Math.abs(a.z-pos.z)<10))return 2
+   if(Math.abs(pos.z-88)<9||pos.x>72&&pos.x<149&&Math.abs(pos.z)<40)return 0
    if(Math.max(Math.abs(pos.x),Math.abs(pos.z))<=72||Math.abs(pos.x)<5.5)return 0
    return Math.sin(.6*pos.x)+Math.cos(.7*pos.z)>.15?3:1
  }
@@ -128,6 +130,7 @@ export async function createGame(opts,audio,end){
   audio.play(kind==='door'?'wood':kind==='wall'?'stone':kind,+destroy,pan(point))
  }
  Object.assign(ctx,{audio,pan,hurt:damage,break:breakPart})
+ const drive=ctx.drive=vehicles(ctx)
  const horde=makeHorde(ctx)
  function reset(){
   clearInput()
@@ -138,13 +141,15 @@ export async function createGame(opts,audio,end){
   index=loading=cool=kick=flash=heal=shove=yaw=pitch=lookX=lookY=step=jump=velocity=0
   walk=aim=run=sway=recoil=hurt=invuln=hit=lockout=0
   mapping=torch=win=false;interact=null;nearest=100
-  ctx.resetWorld();doors.reset();supplies.reset();battery=100;boards=2;anchor=null;ctx.sheltered=ctx.indoor=false;climateAt(0,climate);fx.reset();loot.reset();horde.reset()
+  ctx.resetWorld();drive.reset();doors.reset();supplies.reset();battery=100;boards=2;anchor=null;ctx.sheltered=ctx.indoor=false;climateAt(0,climate);fx.reset();loot.reset();horde.reset()
   renderer.shadowMap.needsUpdate=true
   tell('M   Map    ·    E   Search    ·    I   Pack    ·    B   Boards',5)
  }
  const inWoods=()=>Math.max(Math.abs(p.x),Math.abs(p.z))>72
  function zone(){
   if(supplies.site)return supplies.site.name
+  if(Math.abs(p.z-88)<10)return 'South highway'
+  if(p.x>72&&p.x<149&&Math.abs(p.z)<40)return ctx.sites.find(a=>Math.abs(a.x-p.x)<9.5&&Math.abs(a.z-p.z)<10)?.name||'East district'
   if(inWoods())return meters(14,-105,p)<19?'North relay':'Greyhaven forest'
   let inside=ctx.sites.find(a=>Math.abs(a.x-p.x)<9.5&&Math.abs(a.z-p.z)<10)
   return inside?.name||(Math.abs(p.x)<8?'Main Street':p.z<0?'North district':'South district')
@@ -181,6 +186,20 @@ export async function createGame(opts,audio,end){
  }
  function actions(){
    interact=null
+   if(pressed.has('KeyV')){
+    const facing=drive.toggle(p,yaw)
+    if(facing!=null){
+     yaw=facing;pitch=ctx.driving?-.135:0;torch=false;airborne=false
+     velocity=jump=aim=run=walk=0;camera.rotation.set(pitch,yaw,0,'YXZ');camera.getWorldDirection(dir)
+     clearInput()
+     tell(ctx.driving?'W S   Drive   ·   A D   Turn   ·   Space   Brake':'On foot')
+     return
+    }else tell(ctx.driving?'No room to exit':'Move closer to a utility truck')
+   }
+   if(ctx.driving){
+     if(pressed.has('KeyM'))mapping=!mapping
+     pressed.clear();click=firing=scope=false;return
+   }
    let best=Infinity
    for(const a of allItems){
     if(a.taken||a.d>2.35)continue
@@ -287,6 +306,14 @@ export async function createGame(opts,audio,end){
  }
  const held=k=>+(keys.has(k)||pressed.has(k))
  function move(dt){
+  if(ctx.driving){
+    yaw=drive.update(dt,p,yaw,keys)
+    pitch=clamp(pitch,-.6,.47)
+    camera.rotation.set(pitch,yaw,0,'YXZ')
+    camera.getWorldDirection(dir);indoor=false;anchor=null
+    if(drive.speed>3)noise=0
+    return
+  }
   yaw+=dt*2*(held('ArrowLeft')-held('ArrowRight'));pitch=clamp(pitch+dt*1.5*(held('ArrowUp')-held('ArrowDown')),-1.45,1.45)
   const x=held('KeyD')-held('KeyA'),z=held('KeyS')-held('KeyW')
   const moving=!!(x||z)
@@ -379,7 +406,7 @@ export async function createGame(opts,audio,end){
     if(z.hp<=0)continue
     const pos=z.root.position,d=meters(pos.x,pos.z,p)
     nearest=Math.min(nearest,d)
-    if(d<.7&&d>.001)ctx.move(p,(p.x-pos.x)*(.7-d)/d,(p.z-pos.z)*(.7-d)/d,.32,jump)
+    if(!ctx.driving&&d<.7&&d>.001)ctx.move(p,(p.x-pos.x)*(.7-d)/d,(p.z-pos.z)*(.7-d)/d,.32,jump)
    }
    if(siege>=0&&meters(14,-105,p)<=18){
      siege=Math.max(0,siege-dt);if(siege===0)win=true
@@ -418,6 +445,8 @@ export async function createGame(opts,audio,end){
   text('forecast','Day '+climate.day+'  /  '+climate.clock+'  ·  '+climate.weather)
   text('charge',anchor?(anchor.b.gone?'B   Barricade  ×'+boards:'B   Recover boards   '+Math.ceil(anchor.b.hp/1.4)+'%'):(ctx.sheltered?'Sheltered   /   ':'')+'T   Light '+Math.ceil(battery)+'%')
   $('charge').style.color=(torch||anchor)?'#ffd281':''
+  $('hud').classList.toggle('driving',!!ctx.driving)
+  text('drivehint',ctx.driving?Math.round(Math.abs(drive.speed))+' KM/H   ·   V  Exit truck':drive.near(p)?'V   Drive truck':'')
   text('fps',opts.showfps?fps+' FPS':'')
   let targets=loot.items.filter(a=>fuses>=2?a.type==='relay'&&(siege<0||a.d>18):a.type==='fuse'&&!a.taken)
   bear(yaw,p,targets.sort((a,b)=>a.d-b.d).slice(0,2-fuses||1),aim)
@@ -425,7 +454,7 @@ export async function createGame(opts,audio,end){
  function draw(dt,rawDt=dt){
   hud()
   ctx.updateStreet?.(time,climate,p)
-  render({dt,rawDt,time,climate,airborne,landing:clamp(1-(time-landed)*4,0,1),stamina,stride:sway,strafe:+keys.has('KeyD')-+keys.has('KeyA'),advancing:+keys.has('KeyW')-+keys.has('KeyS'),index,holster,fireId,move:walk,run,aim,kick,flash,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
+  render({dt,rawDt,time,climate,driving:ctx.driving,airborne,landing:clamp(1-(time-landed)*4,0,1),stamina,stride:sway,strafe:+keys.has('KeyD')-+keys.has('KeyA'),advancing:+keys.has('KeyW')-+keys.has('KeyS'),index,holster,fireId,move:walk,run,aim,kick,flash,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
   lookX=lookY=0
  }
  function loop(now){
@@ -475,13 +504,13 @@ export async function createGame(opts,audio,end){
  const game={
   reset,zone,stats:()=>clock(time)+' survived  ·  '+kills+' kills  ·  '+fuses+' fuses',
   start(){if(!time)audio.play('draw',index);active=true;frames=elapsed=0;last=performance.now();request=requestAnimationFrame(loop)},
-  pause(){active=false;mapping=false;supplies.toggle(false);cancelAnimationFrame(request);clearInput()}
+  pause(){drive.stopSound();active=false;mapping=false;supplies.toggle(false);cancelAnimationFrame(request);clearInput()}
  }
  reset();await Promise.all([ready,audio.ready])
  $('loadtext').textContent='Preparing the district…'
  draw(0)
  if(import.meta.env.DEV&&location.search.includes('test')){
-   window.lab={game,opts,ctx,audio,renderer,damage,climate,doors,supplies,bagKey,setTime(t){time=t;climateAt(t,climate);renderer.shadowMap.needsUpdate=true},
+   window.lab={game,opts,ctx,audio,renderer,damage,climate,doors,drive,supplies,bagKey,setTime(t){time=t;climateAt(t,climate);renderer.shadowMap.needsUpdate=true},
     trigger,unlock(){owned.fill(true);reserve.fill(99)},setAim(on){scope=on},camera,horde,loot,tick,draw,keys,pressed,reset,shoot,change,
     look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,packs,battery,boards,torch,indoor,loading,swap,holster,fireId,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
  }

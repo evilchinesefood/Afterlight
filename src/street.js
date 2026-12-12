@@ -619,6 +619,12 @@ export function street(ctx) {
     board(0,2.004,0,.827,1.071,.035,15)
     add()
   }
+  for(const x of [79,99,117,137]){
+    for(const side of [-1,1])lamp(x,side*6.25,-side*PI/2)
+    litter(x,.53)
+  }
+  car(84,-3.8,PI*.42,0xc5c4ac,'wagon')
+  car(121,3.52,-PI*.39,0xb85832,'sedan')
   const updateLights=streetLights(ctx,lamps)
   ctx.updateStreet=(time,climate)=>{
     updateLights(time,climate)

@@ -355,7 +355,7 @@ export function display(canvas,opts){
    renderer.render(scene,camera)
    camera.layers.enable(1)
    if(!low)fx.atmosphere(camera,sun,dome.axis,climate,time,torch)
-   renderer.clearDepth();renderer.render(hands,fp)
+   if(!state.driving){renderer.clearDepth();renderer.render(hands,fp)}
    fx.end(time,damage,low,camera,dome.axis,climate)
  }
  return {renderer,camera,scene,render,tracers}

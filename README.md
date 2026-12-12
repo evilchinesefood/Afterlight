@@ -1,6 +1,12 @@
 # Afterlight
 
-A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 16 enterable ground-floor shops surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
+A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
+
+## 1.5 · Dead City
+
+The map spans 348 × 348 metres. The eastern district has a hospital, police station, apartments and supermarket. Approach on the road east from the Main Street intersection. The east–west highway crosses the forest south of the city. M opens the district map. Blue V markers show the two Forest Service pickups. One is just southwest of the start. Press V nearby to enter, drive and reverse with W and S, steer with A and D, brake with Space and press V again to exit. Driving draws infected.
+
+Brutes in orange are slower and can tear down a barricade. A siren can attract others with a cry. Hooded stalkers feint before they sprint. The variants share the other infected's procedural animation and clothing system.
 
 ## 1.4 · Survival
 

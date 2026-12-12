@@ -1,6 +1,6 @@
 {
   "name": "afterlight",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Afterlight — a first-person survival game in Three.js",
   "scripts": {
     "test": "node tests/sim.mjs && node tests/route.mjs",

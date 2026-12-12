@@ -110,6 +110,8 @@ export function reclaim(ctx,batch,put,tufts,shrubs){
     }
   }
   for(const {x,z} of ctx.sites){
+    // Only downtown blocks use the original 20 × 19 facade measurements.
+    if(Math.abs(x)>72 || Math.abs(z)>72)continue
     const sign=Math.sign(x)
     for(const s of [-1,1]){
       if(r(0,1)<.78)bed(x-sign*10.03,z+s*8.77)
