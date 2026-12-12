@@ -1,6 +1,28 @@
 # Afterlight
 
+[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Trailer](media/trailer/Afterlight.mp4) · [Screenshots](releases/1.6/) · [Asset credits](public/ASSETS.txt)
+
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
+
+## Quick start
+
+Use a desktop browser with WebGL 2, a keyboard and a mouse. The [standalone 1.6 build](releases/1.6/Afterlight-1.6.html) can be downloaded and opened locally. For development, install Node.js 22.12 or newer and run these commands from the checkout.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. Use `npm run build` to create the static site under `dist/`. The deployed game needs no backend. Browser saves are specific to the site and device.
+
+## Project history
+
+The tags `v1.0.0` through `v1.6.0` preserve the original release source archives. Each import commit records the source archive checksum. The main branch also contains the trailer tools and playtest materials produced after the 1.6 source archive.
+
+- [Release builds and captures](releases/) include the standalone games from 1.3 through 1.6, raw benchmarks and playtest reports. Open `releases/Gallery.html` locally for an interactive overview.
+- [Media](media/) includes the earlier gameplay reels and the 720p trailer master. Open `media/trailer/index.html` with its adjacent files for the compact MP4 and WebM versions.
+- [Trailer production](tools/TRAILER.md) documents the original music, sound design and in-engine sequence.
+- [Asset register](public/ASSETS.txt) identifies the third-party assets and their licenses.
 
 ## 1.6 · The Last Broadcast
 
