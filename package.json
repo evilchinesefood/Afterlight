@@ -1,0 +1,29 @@
+{
+  "name": "afterlight",
+  "version": "1.0.0",
+  "description": "Afterlight — a first-person survival game in Three.js",
+  "scripts": {
+    "test": "node tests/sim.mjs && node tests/route.mjs",
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
+    "offline": "node offline.mjs",
+    "capture": "node tests/capture.mjs",
+    "bench": "node tests/bench.mjs",
+    "static": "vite preview --host 127.0.0.1 --port 4173"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "lucide": "^1.91.0",
+    "three": "^0.180.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "vite": "^7.3.8",
+    "playwright": "^1.66.0"
+  }
+}

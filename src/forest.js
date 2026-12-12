@@ -1,0 +1,342 @@
+import * as T from 'three'
+
+// The atlas holds two hand-grown branch cutouts, two tufts and a distant fir.
+// Each branch is a pair of crossed cards extending along its actual growth axis.
+const tau = Math.PI * 2
+const {cos, sin} = Math
+const v = (x,y,z) => new T.Vector3(x,y,z)
+const axis = (a,up=0) => v(cos(a),up,sin(a)).normalize()
+const white = new T.Color(0xffffff)
+const sprites = {
+  oak: [.5,.5,1,1], fir: [0,.5,.5,1], pine: [.5,0,1,.5],
+  weed: [0,.25,.5,.5], seed: [0,0,.5,.25]
+}
+
+function builder() {
+  const pos=[], normals=[], colors=[], uv=[], indices=[]
+  function vert(p,n,u,t,shade,color=white) {
+    pos.push(p.x,p.y,p.z)
+    normals.push(n.x,n.y,n.z)
+    colors.push(color.r*shade,color.g*shade,color.b*shade)
+    uv.push(u,t)
+  }
+  function card(type,base,tip,side,shade,normal,rootTint=.4) {
+    const [x0,y0,x1,y1] = sprites[type]
+    const a=x0+.004,b=y0+.004,c=x1-.004,d=y1-.004
+    const i = pos.length/3
+    vert(base.clone().sub(side),normal,a,b,shade*rootTint)
+    vert(base.clone().add(side),normal,c,b,shade*rootTint)
+    vert(tip.clone().add(side),normal,c,d,shade)
+    vert(tip.clone().sub(side),normal,a,d,shade)
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  // Rings of tapered bark wrap over each bend. Darken around roots.
+  function limb(path,radii,sides) {
+    let t=0
+    for(let j=0;j<path.length;j++){
+      const p=path[j],i=pos.length/3
+      if(j) t+=p.distanceTo(path[j-1])*.61
+      const up=path[Math.min(j+1,path.length-1)].clone().sub(path[Math.max(0,j-1)]).normalize()
+      const tang=v(1,0,0).cross(up).normalize(), bit=up.clone().cross(tang)
+      for(let k=0;k<=sides;k++){
+        const a=tau*k/sides,normal=tang.clone().multiplyScalar(cos(a)).addScaledVector(bit,sin(a))
+        vert(p.clone().addScaledVector(normal,radii[j]),normal,k/sides,t,p.y<.2?.31:p.y<.7?.64:1)
+        if(j && k<sides) {
+          const h=i+k,g=h-sides-1
+          indices.push(g,g+1,h+1,g,h+1,h)
+        }
+      }
+    }
+  }
+  function finish(){
+    const geo=new T.BufferGeometry()
+    for(const [name,data,size] of [['position',pos,3],['normal',normals,3],['color',colors,3],['uv',uv,2]])
+      geo.setAttribute(name,new T.Float32BufferAttribute(data,size))
+    geo.setIndex(indices)
+    return geo
+  }
+  return {card,limb,finish}
+}
+
+function treeMesh(r,fir) {
+  const wood=builder(),crown=builder()
+  const h=fir?14:8, drift=axis(r(0,tau)).multiplyScalar(fir?.26:.73)
+  const center=q=>v(0,q*h,0).addScaledVector(drift,q*q)
+  const path=[-.02,.023,.16,.31,.47,.71,1].map(center)
+  wood.limb(path,[.44,.238,.199,.164,.124,.083,.017],8)
+  for(let i=0;i<4;i++){
+    const p=axis(i*tau/4)
+    wood.limb([p.clone().multiplyScalar(.13).setY(.31),p.multiplyScalar(r(.43,.76)).setY(-.1)],[.12,.062],3)
+  }
+  if(fir) {
+    for(let i=0;i<56;i++){
+      const a=i*2.4, f=i/56, q=.20+.77*f+r(-.024,.024)
+      const base=center(q),dir=axis(a,r(-.44,.13)+Math.pow(f,3)*1.21)
+      const length=r(2.31,4.37)*(1-f*.73)
+      const tip=base.clone().addScaledVector(dir,length)
+      const normal=axis(a,1.18)
+      const side=axis(a+tau/4).multiplyScalar(.39*length)
+      const shade=r(.62,1.27)*(.91+.86*f)
+      crown.card('fir',base,tip,side,shade,normal)
+      crown.card('fir',base,tip,dir.clone().cross(side).multiplyScalar(.47),shade,normal)
+    }
+    for(let i=0;i<7;i++){
+      const a=i*2.4, p=center(.080+i*.018)
+      wood.limb([p,p.clone().addScaledVector(axis(a,r(-.49,.25)),r(.18,.53))],[.036,.007],3)
+    }
+  }else{
+    for(let i=0;i<12;i++){
+      const a=i*2.4,q=.235+i*.051
+      const base=center(q), length=r(2.3,3.4)*(1-.46*q)
+      const mid=base.clone().addScaledVector(axis(a,r(.77,1.8)),length*.53)
+      const end=mid.clone().addScaledVector(axis(a+r(-.28,.28),r(.19,.76)),length*.47)
+      wood.limb([base,mid,end],[.103-q*.07,.062-q*.03,.018],3)
+      for(let j=-1;j<=1;j++){
+        const b=a+j*.9+r(-.16,.16)
+        const p=j?mid:end
+        const dir=axis(b,r(.05,1.41)+q*.43)
+        const size=r(2,3.59)*(1-.26*q)
+        const tip=p.clone().addScaledVector(dir,size)
+        const side=axis(b+tau/4).multiplyScalar(size*.51)
+        const normal=axis(b,r(.71,1.54))
+        const shade=r(.72,1.31)*(.64+q*.68)
+        crown.card('oak',p,tip,side,shade,normal,.36)
+        crown.card('oak',p,tip,dir.clone().cross(side),shade,normal,.31)
+      }
+    }
+  }
+  return [wood.finish(),crown.finish()]
+}
+
+function plantMesh(r,bush) {
+  const grass=builder()
+  for(let i=0;i<(bush?8:3);i++){
+    const a=i*2.4
+    const dir=axis(a,bush?r(.53,2.61):r(2.5,7.1)).multiplyScalar(r(.62,1.27))
+    const base=axis(a).multiplyScalar(bush?.06:.18).setY(-.05)
+    grass.card(bush?'oak':i===0?'seed':'weed',base,base.clone().add(dir),axis(a+tau/4).multiplyScalar(bush?.49:1),r(.99,1.68),axis(a,2.2),.28)
+  }
+  return grass.finish()
+}
+function distantMesh(){
+  const tree=builder()
+  for(const a of [0,tau/4])
+    tree.card('pine',v(0,-.15,0),v(0,15,0),axis(a).multiplyScalar(3.65),1,v(0,1,0),.38)
+  return tree.finish()
+}
+
+// Keep just the nearby matrices on the GPU. The active lists refresh only
+// after the player has walked a few metres, never during mouse-look.
+function batch(scene,geometry,material,entries,radius,shadow) {
+  const mesh=new T.InstancedMesh(geometry,material,entries.length)
+  mesh.castShadow=shadow
+  mesh.receiveShadow=shadow
+  mesh.frustumCulled=false
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(mesh)
+  return (x,z)=>{
+    let count=0
+    for(const entry of entries) {
+      const dx=entry.x-x,dz=entry.z-z
+      if(dx*dx+dz*dz>radius*radius*(scene.userData.fast?.37:1)) continue
+      // The outer stands are occluded by downtown high-rises in the interior.
+      if(Math.abs(x)<48 && Math.abs(z)<48 && radius>60) {
+        if(Math.abs(entry.x)>72 && Math.abs(dz)>17) continue
+        if(Math.abs(entry.z)>72 && Math.abs(dx)>17) continue
+      }
+      mesh.setMatrixAt(count,entry.matrix)
+      mesh.setColorAt(count++,entry.color)
+    }
+    mesh.count=count
+    mesh.visible=count!==0
+    if(!count) return
+    for(const [a,n] of [[mesh.instanceMatrix,16],[mesh.instanceColor,3]]) {
+      a.clearUpdateRanges()
+      a.addUpdateRange(0,count*n)
+      a.needsUpdate=true
+    }
+  }
+}
+
+export function forest(ctx) {
+  let seed=5475
+  const r=(a=0,b=1)=>{seed=seed*16807%2147483647;return a+(b-a)*seed/2147483647}
+  const choice=list=>list[Math.floor(r(0,list.length))]
+  const loader=new T.TextureLoader()
+  function map(file){
+    const tex=loader.load('forest/'+file)
+    tex.colorSpace=T.SRGBColorSpace
+    tex.wrapS=tex.wrapT=T.RepeatWrapping
+    tex.anisotropy=2
+    return tex
+  }
+  const leafMat=new T.MeshLambertMaterial({map:map('litter.webp'),alphaTest:.06,transparent:true,depthWrite:false,opacity:.58})
+  const bark=new T.MeshLambertMaterial({map:map('pine_bark.jpg'), vertexColors:true})
+  const stone=new T.MeshLambertMaterial({map:map('mossy_rock.jpg')})
+  const foliage=new T.MeshLambertMaterial({map:map('foliage.webp'),side:T.DoubleSide,alphaTest:.32,vertexColors:true})
+  // Foliage uses an outward canopy normal, shared by both sides of each twig.
+  const wind={value:0}
+  foliage.onBeforeCompile=shader=>{
+    shader.uniforms.wind=wind
+    shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec2 wp=(instanceMatrix*vec4(position,1.)).xz;
+      float wave=sin(wp.x*.64+wp.y*.53+wind*2.)+.4*sin(wp.x*1.71+wp.y*.83+wind*3.6);
+      float strength=uv.y>.5 ? (uv.y-.5)*.108 : (uv.x>.5 ? 0. : mod(uv.y,.25)*.47);
+      transformed.xz+=vec2(.85,.31)*wave*strength;
+    `)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
+      T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
+  }
+  const sets=[], litter=[], oak=[],fir=[], oakWood=[],firWood=[],tufts=[],shrubs=[],boulders=[],distant=[]
+  function put(list,x,z,size,height,color,angle=r(0,tau),depth=size,y=0) {
+    list.push({x,z,matrix:new T.Matrix4().makeRotationY(angle).scale(v(size,height,depth)).setPosition(x,y,z),color})
+  }
+  const gold=[0xffb23d,0xb56728,0xff7d2d,0xebce58,0xb75123,0xc9c044,0xe5a42d]
+  const green=[0x9baf63,0x78955f,0x92a54a,0x7c7b39,0xaca349]
+  function tree(x,z,conifer,city=false) {
+    const angle=r(0,tau)
+    const s=city?r(.62,.87):conifer?r(.65,1.38):r(.67,1.13)
+    const height=s*r(.87,1.24)
+    const tint=conifer?new T.Color(choice([0xaecfbb,0xb4c9bf,0xccd99b,0x9eb489])).multiplyScalar(r(.84,1.38)):
+      new T.Color(choice(gold)).multiplyScalar(r(1.1,1.86))
+    put(conifer?fir:oak,x,z,s,height,tint,angle)
+    put(conifer?firWood:oakWood,x,z,s,height,new T.Color(0xcecbc7).multiplyScalar(r(.73,1.39)),angle)
+    ctx.shadow(x,z,3.86*s,3.86*s,.81)
+    ctx.solid(x,z,.48*s,.48*s,5*height,'prop')
+    for(let i=0;i<6;i++){
+      const a=i*2.4, d=r(.27,city?.83:1.3)
+      grass(x+cos(a)*d,z+sin(a)*d,r(.22,.58))
+    }
+    if(!city && r()<.47) bush(x+r(-.9,.9),z+r(-.9,.9))
+  }
+  function grass(x,z,s){
+    const c=new T.Color(choice([0x93a250,0xb9b475,0xc5a362,0x84945b,0xe7ce86])).multiplyScalar(r(.83,1.36))
+    put(tufts,x,z,s*r(.91,1.6),s,c)
+  }
+  function bush(x,z){
+    const s=r(.52,1.64)
+    put(shrubs,x,z,s*r(.87,1.54),s,new T.Color(choice(r()<.23?gold:green)).multiplyScalar(r(.68,1.16)))
+  }
+  function rocks(x,z) {
+    const s=r(.38,1.11)
+    for(let i=0;i<6;i++) {
+      const a=r(0,tau),d=i?r(.52,1.44)*s:0,size=i?r(.09,.4)*s:s
+      put(boulders,x+cos(a)*d,z+sin(a)*d,size,size*r(.51,.98),new T.Color(0xbebcb8).multiplyScalar(r(.4,1.16)),a,size*r(.6,1.4),-size*.22)
+    }
+    if(s>.76) ctx.solid(x,z,s*1.18,s*1.23,s*.62,'prop')
+    ctx.shadow(x,z,3.3*s,3.1*s,.71)
+  }
+
+  // Trees along street verges, with smaller clumps pushing through the curb.
+  for(const road of [-36,0,36]) for(const side of [-1,1]) for(const block of [-54,-18,18,54]) {
+    for(const axisX of [true,false]) {
+      const n=road+6.12*side, m=block+choice([-1,1])*r(3.57,4.86)
+      if(r()<.72)tree(axisX?n:m,axisX?m:n,false,true)
+      for(let i=0;i<13;i++) {
+        const a=road+side*r(5.27,5.64), b=block+r(-9.4,9.4)
+        grass(axisX?a:b,axisX?b:a,r(.19,.48))
+      }
+    }
+  }
+  const wild=(x,z)=>Math.max(Math.abs(x),Math.abs(z))>72 && Math.abs(x)>5.6 && (x-14)**2+(z+105)**2>90
+  for(let x=-153;x<=153;x+=9) for(let z=-153;z<=153;z+=9){
+    const a=x+r(-3.57,3.57),b=z+r(-3.57,3.57)
+    if(!wild(a,b)) continue
+    const extent=Math.max(Math.abs(a),Math.abs(b))
+    if(extent<131) {
+      if(r()<.88) tree(a,b,r()<.74)
+      else rocks(a,b)
+    }else{
+      for(let i=0;i<4;i++) {
+        const s=r(.57,1.5)
+        const px=a+r(-4,4),pz=b+r(-4,4)
+        put(distant,px,pz,s*r(1,1.54),s*r(.81,1.15),new T.Color(0x9bbda8).multiplyScalar(r(.55,.93)),r(0,tau),s*r(1,1.44),hill(px,pz)-.42)
+      }
+    }
+  }
+  // Rolling treeline beyond the playable forest. Use the same heights for
+  // roots and the terrain ring, with a shallow cut through it along the road.
+  function hill(x,z){
+    const distance=Math.max(Math.abs(x),Math.abs(z))-127
+    const density=.31+.09*sin(x*.19+z*.11)+.09*cos(x*.13-z*.15)+.06*sin(x*.39-z*.34)
+    const verge=T.MathUtils.smoothstep(Math.abs(x),6,17)
+    const pass=T.MathUtils.smoothstep(distance,5,24)
+    return Math.max(0,distance)*density*(verge+(1-verge)*pass)
+  }
+  const ground=new T.BufferGeometry()
+  const positions=[],uv=[],faces=[]
+  for(let edge=0;edge<4;edge++){
+    for(let i=0;i<=64;i++){
+      const span=(i/64-.5)*2
+      for(let j=0;j<=6;j++){
+        const radius=127+j*6
+        const x=radius*(edge<2?span:edge===2?1:-1),z=radius*(edge>1?span:edge===0?1:-1)
+        const k=positions.length/3
+        positions.push(x,hill(x,z)-.09,z)
+        uv.push(x*.13,z*.13)
+        if(i && j)faces.push(k-8,k-7,k,k-8,k,k-1)
+      }
+    }
+  }
+  ground.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  ground.setIndex(faces)
+  ground.computeVertexNormals()
+  const hills=new T.Mesh(ground,new T.MeshLambertMaterial({map:stone.map,color:0x72735e,side:T.DoubleSide}))
+  hills.receiveShadow=true
+  ctx.scene.add(hills)
+  // Seed vegetation in patches, leaving open lanes through the undergrowth.
+  for(let i=0;i<3530;i++) {
+    const x=r(-132,132),z=r(-132,132)
+    if(!wild(x,z))continue
+    if(r()<.44)bush(x,z)
+    const size=r(.22,.85)
+    for(let j=0;j<9;j++) {
+      const a=x+r(-2.12,2.12),b=z+r(-2.12,2.12)
+      if(wild(a,b))grass(a,b,size*r(.54,1.26))
+    }
+  }
+  for(let i=0;i<840;i++){
+    const x=choice([-1,1])*r(5.24,7.85), z=choice([-1,1])*r(70,135)
+    grass(x,z,r(.14,.61))
+  }
+  for(let i=0;i<230;i++) {
+    const x=choice([-1,1])*r(6.8,18.9), z=choice([-1,1])*r(73,132)
+    if(wild(x,z)){
+      if(r()<.49) bush(x,z)
+      for(let j=0;j<8;j++)grass(x+r(-.95,.95),z+r(-1.75,1.75),r(.23,.74))
+    }
+  }
+  for(const entry of [...oak,...fir]){
+    const {x,z}=entry
+    const urban=Math.max(Math.abs(x),Math.abs(z))<72
+    for(let j=0;j<(urban?6:2);j++){
+      const s=r(2.14,3.96)
+      put(litter,x+r(-1.84,1.84),z+r(-1.84,1.84),s,1,new T.Color(0xffecd2).multiplyScalar(r(.66,1.34)),r(0,tau),s*r(.45,1.1),urban?.004:-.031)
+    }
+  }
+  for(let i=0;i<84;i++){
+    const s=r(1.82,3.19),z=choice([-1,1])*r(68,127)
+    put(litter,choice([-1,1])*r(2.14,5.65),z,s,1,new T.Color(0xc7bdb5),r(0,tau),s*r(.63,1.23),.003)
+  }
+  sets.push(batch(ctx.scene,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),leafMat,litter,23,false))
+  for(const [needles,trunks,crowns] of [[false,oakWood,oak],[true,firWood,fir]]) {
+    const [trunk,leaves]=treeMesh(r,needles)
+    sets.push(batch(ctx.scene,trunk,bark,trunks,90,true),batch(ctx.scene,leaves,foliage,crowns,90,true))
+  }
+  sets.push(batch(ctx.scene,distantMesh(),foliage,distant,100,false))
+  sets.push(batch(ctx.scene,plantMesh(r,false),foliage,tufts,30,true))
+  sets.push(batch(ctx.scene,plantMesh(r,true),foliage,shrubs,54,true))
+  const rock=new T.IcosahedronGeometry(1,1)
+  sets.push(batch(ctx.scene,rock,stone,boulders,54,true))
+  let px=1e4,pz=1e4
+  function refresh(x,z) {
+    wind.value=performance.now()*.001
+    if((px-x)**2+(pz-z)**2<8)return
+    px=x;pz=z
+    for(const update of sets)update(x,z)
+  }
+  refresh(0,14)
+  return refresh
+}

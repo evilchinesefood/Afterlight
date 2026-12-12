@@ -1,0 +1,334 @@
+import {Vector3, InstancedMesh, PlaneGeometry, Matrix4, DynamicDrawUsage, CanvasTexture, MeshBasicMaterial} from 'three'
+import {createInfected} from './infected.js'
+
+const TAU=Math.PI*2
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
+const random=(a,b)=>a+(b-a)*Math.random()
+const bodyRadius=.3
+
+export function makeHorde(ctx) {
+  const list=[], spares=[]
+  const shadow=new InstancedMesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2),ctx.shade,18)
+  shadow.instanceMatrix.setUsage(DynamicDrawUsage)
+  shadow.frustumCulled=false
+  shadow.count=0
+  ctx.scene.add(shadow)
+  // The city shadow map is cached. Project soft moving silhouettes separately.
+  const canvas=document.createElement('canvas')
+  canvas.width=128;canvas.height=256
+  const pen=canvas.getContext('2d')
+  pen.filter='blur(4px)';pen.lineCap='round'
+  pen.lineWidth=17
+  for(const side of [-1,1]){
+    pen.beginPath()
+    pen.moveTo(64+side*14,6);pen.lineTo(64+side*11,58);pen.lineTo(64+side*8,116)
+    pen.moveTo(64+side*21,184);pen.lineTo(64+side*34,165);pen.lineTo(64+side*44,132)
+    pen.stroke()
+  }
+  pen.beginPath();pen.moveTo(64,112);pen.lineTo(64,180);pen.lineWidth=45;pen.stroke()
+  pen.beginPath();pen.arc(63,218,17,0,TAU);pen.fill()
+  const casts=new InstancedMesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5),
+    new MeshBasicMaterial({map:new CanvasTexture(canvas),transparent:true,opacity:.56,depthWrite:false}),18)
+  casts.frustumCulled=false;casts.count=0;ctx.scene.add(casts)
+  const matrix=new Matrix4(),scale=new Vector3()
+  function groundShadows(){
+    shadow.count=casts.count=list.length
+    for(let i=0;i<list.length;i++){
+      const {root,corpse}=list[i],p=root.position
+      const laid=clamp(corpse*1.5,0,1)
+      const fade=Math.min(1,Math.max(0,5.8-corpse))
+      scale.set(1.42*fade,1,(1.12+1.43*laid)*fade)
+      matrix.makeRotationY(root.rotation.y).scale(scale)
+      matrix.setPosition(p.x,.047,p.z)
+      shadow.setMatrixAt(i,matrix)
+      scale.set(1.3*fade,1,list[i].height*2.02*(1-laid))
+      matrix.makeRotationY(.332+.017*Math.sin(list[i].age*6)).scale(scale)
+      matrix.setPosition(p.x,.019,p.z)
+      casts.setMatrixAt(i,matrix)
+    }
+    casts.instanceMatrix.needsUpdate=shadow.instanceMatrix.needsUpdate=true
+  }
+  const paths=makePaths(ctx)
+  let spawnTime=0, spawnIndex=0, wasSiege=false
+  const origin=new Vector3(), direction=new Vector3()
+  const dispose=actor=>{
+    ctx.scene.remove(actor.root)
+    actor.root.geometry.dispose()
+    actor.root.skeleton.dispose()
+  }
+  function spawn(x,z,seed,speed,yaw,alert) {
+    const actor=spares.shift() || createInfected(seed)
+    const {root,height}=actor
+    root.position.set(x,0,z)
+    root.rotation.y=yaw
+    ctx.scene.add(root)
+    const zed={
+      root,height,speed,
+      hp:Math.round(81+52*(height-1.7)+random(-9,11)),
+      alert, attack:0, cooldown:0, age:0, corpse:0, pain:0, stagger:0,
+      growl:random(.75,3.3), wander:random(0,TAU),
+      pushX:0, pushZ:0, animate:actor.animate, nextCheck:0,
+      damage(amount,dir) {
+        if (zed.hp<=0) return
+        zed.hp-=amount
+        zed.alert=12
+        zed.pain=.27
+        zed.stagger=amount>22?.225:.09
+        zed.attack=0
+        zed.cooldown=Math.max(zed.cooldown,.45)
+        const kick=clamp(amount*.068,1.4,5.5)
+        zed.pushX=dir.x*kick
+        zed.pushZ=dir.z*kick
+      }
+    }
+    actor.animate(0)
+    list.push(zed)
+    return zed
+  }
+  function reset() {
+    for (const z of list) dispose(z)
+    for (const z of spares) dispose(z)
+    list.length=spares.length=0
+    wasSiege=false
+    spawnTime=4
+    spawnIndex=0
+    paths.reset()
+    // First avenue. Keep the near lane open for a clear initial read.
+    for (const [x,z,seed,v,yaw,alert] of [
+      [-.92,6.2,10,.78,.24,9],
+      [1.79,4.6,30,.96,-.19,6],
+      [-.66,.1,3,1.26,.22,0],
+      [2.56,-4.5,9,1.12,-.09,0],
+      [-8,21,7,1.03,2.1,0],
+      [9,-4,15,1.37,-1.3,0],
+    ]) {
+      if(ctx.clear(x,z,.34))spawn(x,z,seed,v,yaw,alert)
+    }
+    // Prebuild the remaining cast at load time. A FIFO rotation keeps each
+    // visible actor unique without generating mesh data during combat.
+    const base=Math.floor(Math.random()*0xffff)+200
+    while(spares.length+list.length<17)spares.push(createInfected(base+spares.length))
+    groundShadows()
+  }
+  function replenish(player,difficulty,siege) {
+    // Replace far stragglers beyond the active district. Bias arrivals
+    // toward the road to the north, then surround the forest beacon.
+    const d=siege?random(14,21):random(22,32)
+    for(let i=0;i<16;i++) {
+      const a=spawnIndex%3===1||siege?random(0,TAU):random(-1.4,1.4)
+      const x=player.x+Math.sin(a)*d,z=player.z-Math.cos(a)*d
+      if(Math.abs(x)>122||Math.abs(z)>122||!ctx.clear(x,z,.45)) continue
+      if(list.some(o=>(o.root.position.x-x)**2+(o.root.position.z-z)**2<4)) continue
+      const runner=Math.random()<(siege?.48:.1+difficulty*.29)
+      const v=runner?random(2.28,2.9):random(.99,1.61)
+      spawn(x,z,100+spawnIndex++,v,Math.atan2(player.x-x,player.z-z),siege?120:10)
+      return true
+    }
+    return false
+  }
+  function probe(p,x,z,max) {
+    origin.set(p.x,.96,p.z)
+    direction.set(x,0,z)
+    return ctx.ray(origin,direction,max)
+  }
+  function update(dt,time,player,siege,noise) {
+    const difficulty=clamp(time/215,0,1)
+    const cap=siege?12:6+Math.floor(difficulty*5)
+    if(siege&&!wasSiege) spawnTime=0
+    wasSiege=siege
+    const hear=noise<2.6
+    paths.refresh(time,player)
+    let active=0
+    for(let i=list.length-1;i>=0;i--) {
+      const z=list[i],p=z.root.position
+      const delX=player.x-p.x,delZ=player.z-p.z
+      const dist=Math.hypot(delX,delZ)||.001
+      z.age+=dt
+      if(dist>48||z.corpse>5.8||(list.length>14&&z.corpse>1.5)) {
+        list.splice(i,1)
+        ctx.scene.remove(z.root)
+        spares.push(z)
+        continue
+      }
+      if(Math.abs(z.pushX)+Math.abs(z.pushZ)>.014) {
+        ctx.move(p,z.pushX*dt,z.pushZ*dt,bodyRadius)
+        const drag=Math.exp(-9*dt)
+        z.pushX*=drag;z.pushZ*=drag
+      }
+      if(z.hp<=0) {
+        z.corpse+=dt
+        if(z.corpse<=1)z.animate(time,0,0,0,Math.min(1,z.corpse/.89))
+        if(z.corpse>4.8)p.y=-(z.corpse-4.8)*.63
+        continue
+      }
+      active++
+      z.cooldown-=dt
+      z.pain=Math.max(0,z.pain-dt)
+      z.stagger=Math.max(0,z.stagger-dt)
+      z.alert=Math.max(0,z.alert-dt)
+      z.growl-=dt
+      if(siege||hear&&dist<39||dist<7.6)z.alert=15
+      let moveX=delX/dist,moveZ=delZ/dist
+      const check=time>=z.nextCheck
+      if(check) {
+        z.nextCheck=time+random(.13,.23)
+        // Sight and movement share the same local obstacle test.
+        const open=paths.direct(p,moveX,moveZ,dist)
+        if(open&&dist<18+difficulty*5)z.alert=11
+        z.goal=open?null:paths.next(p,player)
+      }
+      const hunting=z.alert>0
+      if(hunting&&z.growl<=0&&dist<21) {
+        ctx.audio.play('growl',clamp(1.14-dist*.048,.15,1))
+        z.growl=random(3.4,8.3)
+      }
+      let speed=0
+      if(hunting) {
+        if(z.goal&&dist>1.12) {
+          const ex=z.goal.x-p.x,ez=z.goal.z-p.z
+          const norm=Math.hypot(ex,ez)
+          if(norm>.09) {
+            moveX=ex/norm
+            moveZ=ez/norm
+          } else z.nextCheck=0
+        }
+        speed=z.speed*(1+difficulty*.41+(siege?.34:0))
+        speed*=1+Math.sin(z.age*4+z.wander)*.095
+        if(z.attack===0&&z.cooldown<=0&&!z.stagger&&(dist<1.32||check&&z.goal)) {
+          const wall=probe(p,moveX,moveZ,Math.min(1.04,dist))
+          if(wall?.box.hp>0||!wall&&dist<1.32) {
+            z.attack=.001
+            z.wall=wall?.box
+            z.swingX=moveX; z.swingZ=moveZ
+          }
+        }
+        if(z.attack>0) {
+          const before=z.attack
+          z.attack+=dt/(z.speed>2?.76:.89)
+          if(z.attack>=.47&&before<.47) {
+            // Recheck at contact so a dodge or a closing obstacle can save the player.
+            if(z.wall) {
+              const target=probe(p,z.swingX,z.swingZ,1.2)
+              if(target&&target.box===z.wall) {
+                ctx.break(z.wall,z.speed>2?33:25,origin.clone().addScaledVector(direction,target.dist))
+                if(z.wall.gone)paths.reset()
+              }
+            } else if(dist<1.54&&!probe(p,delX/dist,delZ/dist,dist)) {
+              ctx.hurt(Math.round(14+difficulty*5+(siege?2:0)))
+            }
+          }
+          if(z.attack>=1) {
+            z.attack=0
+            z.cooldown=random(.48,.84)
+          }
+        }
+        if(z.attack||dist<.86||z.stagger)speed=0
+      } else {
+        const yaw=z.wander+Math.sin(time*.34+z.wander)*.71
+        moveX=Math.sin(yaw);moveZ=Math.cos(yaw)
+        speed=Math.max(0,.21*Math.sin(z.age*.45+z.wander))
+      }
+      const heading=Math.atan2(moveX,moveZ)
+      const angle=heading-z.root.rotation.y
+      const turn=Math.atan2(Math.sin(angle),Math.cos(angle))
+      z.root.rotation.y+=turn*(1-Math.exp(-dt*(hunting?10:2)))
+      let vx=moveX*speed,vz=moveZ*speed
+      for(const other of list) {
+        if(other===z||other.hp<=0)continue
+        const x=p.x-other.root.position.x,z0=p.z-other.root.position.z
+        const r2=x*x+z0*z0
+        if(r2>.81||r2<.000001)continue
+        const f=(.9-Math.sqrt(r2))*4.4/Math.sqrt(r2)
+        vx+=x*f
+        vz+=z0*f
+      }
+      // Leave breathing room at the camera even if a crowd presses forward.
+      if(dist<.81) {
+        const force=(.81-dist)*17
+        vx-=delX*force/dist
+        vz-=delZ*force/dist
+      }
+      const wasX=p.x,wasZ=p.z
+      ctx.move(p,vx*dt,vz*dt,bodyRadius)
+      const actual=Math.hypot(p.x-wasX,p.z-wasZ)/(dt||1)
+      if(speed>0&&actual<.12)z.nextCheck=0
+      z.animate(time,actual,z.attack,z.pain/.27,0)
+    }
+    spawnTime-=dt
+    if(active<cap&&spawnTime<=0&&list.length<17){
+      if(replenish(player,difficulty,siege))
+        spawnTime=siege?(active<7?.47:1.41):active<3?.81:random(2.64,4.21)-1.04*difficulty
+      else spawnTime=.4
+    }
+    groundShadows()
+  }
+  return {list,reset,update}
+}
+
+// A single breadth-first field shared by the entire horde. Solids are
+// inflated by the body radius. Breakable cells are legal paths because
+// an infected will stop to force a way through at arm's length.
+function makePaths(ctx) {
+  const cell=.625, width=161, pad=(width-1)/2
+  const size=width*width
+  const cost=new Int16Array(size), queue=new Int32Array(size)
+  const dirs=[1,-1,width,-width,1+width,1-width,width-1,-width-1]
+  let baseX=0,baseZ=0,expires=-1
+  function reset(){expires=-1}
+  function refresh(time,p) {
+    if(expires>time)return
+    expires=time+.46
+    baseX=Math.round(p.x/cell)-pad
+    baseZ=Math.round(p.z/cell)-pad
+    cost.fill(-1)
+    const rad=bodyRadius+.006
+    for(const b of ctx.boxes) {
+      if(b.gone||b.min.y>=1.7||b.hp>0)continue
+      const l=Math.max(0,Math.ceil((b.min.x-rad)/cell)-baseX)
+      const r=Math.min(width-1,Math.floor((b.max.x+rad)/cell)-baseX)
+      if(l>r) continue
+      const n=Math.max(0,Math.ceil((b.min.z-rad)/cell)-baseZ)
+      const s=Math.min(width-1,Math.floor((b.max.z+rad)/cell)-baseZ)
+      for(let j=n;j<=s;j++)cost.fill(-2,j*width+l,j*width+r+1)
+    }
+    // Give the outer ring a sentinel value for branch-free neighbor reads.
+    cost.fill(-2,0,width)
+    cost.fill(-2,size-width)
+    for(let j=width;j<size;j+=width)cost[j]=cost[j-1]=-2
+    const start=pad+pad*width
+    cost[start]=0
+    queue[0]=start
+    let end=1
+    for(let i=0;i<end;i++) {
+      const here=queue[i],v=cost[here]+1
+      for(let k=0;k<8;k++) {
+        const n=here+dirs[k]
+        if(cost[n]!==-1)continue
+        if(k>=4&&(cost[here+(k<6?1:-1)]===-2||cost[here+(k%2?-width:width)]===-2))continue
+        cost[n]=v
+        queue[end++]=n
+      }
+    }
+  }
+  function next(p,player) {
+    const px=Math.round(p.x/cell)-baseX,pz=Math.round(p.z/cell)-baseZ
+    if(px<1||px>=width-1||pz<1||pz>=width-1)return null
+    const i=pz*width+px
+    let best=null,score=Infinity
+    for(let k=0;k<8;k++) {
+      const n=i+dirs[k]
+      if(cost[n]<0) continue
+      if(k>=4&&(cost[i+(k<6?1:-1)]===-2||cost[i+(k%2?-width:width)]===-2))continue
+      const x=(n%width+baseX)*cell,z=(Math.floor(n/width)+baseZ)*cell
+      const d=cost[n]+Math.hypot(x-player.x,z-player.z)*.45
+      if(d<score){score=d;best={x,z}}
+    }
+    return best
+  }
+  function direct(p,x,z,length) {
+    for(let i=.33;i<length;i+=.46)
+      if(!ctx.clear(p.x+i*x,p.z+i*z,bodyRadius))return false
+    return true
+  }
+  return {reset,refresh,next,direct}
+}

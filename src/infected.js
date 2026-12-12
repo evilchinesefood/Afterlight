@@ -1,0 +1,514 @@
+import * as T from 'three';
+
+// Original articulated infected. Dimensions are meters, with +Z forward.
+// One indexed skin per actor. All garments, faces and accessories use the
+// same small procedurally weathered material, including the eyes.
+const tau = Math.PI * 2, sin = Math.sin, cos = Math.cos;
+const clamp = v => Math.min(1, Math.max(0, v));
+function randomSource(s) {
+  return () => {
+    s = (Math.imul(1664525,s) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+let shared;
+function weathered() {
+  if (shared) return shared;
+  const rand = randomSource(4121), n = 512, pixels = new Uint8Array(n*n*4);
+  const heights = new Float32Array(n*n);
+  for(let f=8; f<=n; f*=2) {
+    const grid = Float32Array.from({length:f*f},rand);
+    const sample = (x,y) => grid[(x%f)+(y%f)*f];
+    for (let y=0; y<n; y++) for(let x=0; x<n; x++) {
+      const u=x*f/n, v=y*f/n, i=u|0, j=v|0, a=u-i, b=v-j;
+      heights[x+y*n] += (1-b)*((1-a)*sample(i,j)+a*sample(i+1,j))
+                       + b*((1-a)*sample(i,j+1)+a*sample(i+1,j+1));
+    }
+  }
+  // Green carries a roughness mask, red a height map. The atlas margin
+  // is reserved for the tiny emissive eye highlights.
+  const aux = new Uint8Array(pixels.length);
+  heights.forEach((h,i) => {
+    const k=i*4, v=clamp(.87+(h-3)*.19);
+    pixels[k] = Math.round(v*255);
+    pixels[k+1] = Math.round(v**1.21*255);
+    pixels[k+2] = Math.round(v**1.14*255);
+    pixels[k+3] = 255;
+    aux[k]=Math.floor(v*187);
+    aux[k+1]=Math.round(206+rand()*48);
+    aux[k+3]=255;
+    if(i<n*n*.024) { pixels.fill(255,k,k+4); aux.fill(255,k,k+4); }
+  });
+  // Layered droplets, dried stains and gravity trails in the blue channel.
+  // The same atlas is sampled at distinct scales on each part of the body.
+  function drop(x,y,r,val,stretch=1) {
+    for(let j=Math.floor(y-r*stretch); j<=y+r*stretch; j++) {
+      for(let i=Math.floor(x-r); i<=x+r; i++) {
+        const d=((i-x)**2+((j-y)/stretch)**2)/(r*r);
+        if(d<1) {
+          const k=((i+n)%n+((j+n)%n)*n)*4+2;
+          aux[k]=Math.max(aux[k],val*(1-.24*d)*(.73+.27*rand()));
+        }
+      }
+    }
+  }
+  for(let i=0;i<680;i++){
+    const x=rand()*n,y=rand()*n,r=2+rand()**3*18;
+    drop(x,y,r,rangeDrop(.6),1.5);
+    for(let j=0;j<10;j++)
+      drop(x+(rand()-.5)*r*4,y+(rand()-.5)*r*5,rand()*r*.39,rangeDrop(.5));
+    if(i%3===0)drop(x,y-r*1.75,r*.108,rangeDrop(.8),18);
+  }
+  function rangeDrop(low){return (low+(1-low)*rand())*255;}
+  const texture = data => {
+    const tex = new T.DataTexture(data,n,n);
+    tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    tex.generateMipmaps=true;
+    tex.magFilter=T.LinearFilter;
+    tex.minFilter=T.LinearMipmapLinearFilter;
+    tex.needsUpdate=true;
+    return tex;
+  };
+  const map=texture(pixels), detail=texture(aux);
+  shared = new T.MeshStandardMaterial({map, vertexColors:true, roughnessMap:detail,
+    bumpMap:detail, bumpScale:.0012});
+  // Use a vertex attribute for unlit eyes so their intensity doesn't vary
+  // when mipmaps blend the atlas down at a distance.
+  shared.onBeforeCompile = shader => {
+    shader.vertexShader='attribute float stain; varying float stainLevel; varying float glint;\n'+shader.vertexShader.replace(
+      '#include <uv_vertex>', '#include <uv_vertex>\nglint=step(uv.y,.02); stainLevel=stain;');
+    shader.fragmentShader='varying float stainLevel; varying float glint;\n'+shader.fragmentShader.replace(
+      '#include <map_fragment>', `#include <map_fragment>
+      #ifdef USE_ROUGHNESSMAP
+        float smear = texture2D(roughnessMap, vRoughnessMapUv).b;
+        float wet = smoothstep(.24,.89,smear*stainLevel+max(0.,stainLevel-.95)*.52);
+        vec3 dried = vec3(.103,.009,.006)*(.32+smear);
+        diffuseColor.rgb = mix(diffuseColor.rgb, dried, wet*.92);
+      #endif`).replace(
+      '#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glint*vec3(2.,1.15,.39);');
+  };
+  return shared;
+}
+
+export function createInfected(seed=1) {
+  const rnd = randomSource((Math.imul(seed * 101001,23917)^12389475)>>>0);
+  const choose = arr => arr[(rnd()*arr.length)|0];
+  const range = (a,b) => a+rnd()*(b-a);
+  const bones=[], pos=[], stains=[], indices=[], joints=[], weights=[], colors=[], uv=[];
+  function bone(parent,x,y,z) {
+    const b=new T.Bone();
+    b.position.set(x,y,z);
+    b.userData.joint=bones.length;
+    bones.push(b);
+    if (parent) parent.add(b);
+    b.userData.origin = new T.Vector3(x,y,z).add(parent?.userData.origin || new T.Vector3());
+    return b;
+  }
+  const cache = new Map();
+  function paint(c) {
+    if (!cache.has(c)) cache.set(c,new T.Color(c));
+    return cache.get(c);
+  }
+  const tint = (c,k) => paint(c).clone().multiplyScalar(k).getHex();
+  const eye=0xfff1bc;
+  const vertex = (b,xyz,c,tone,u,v) => {
+    const {x,y,z}=b.userData.origin;
+    pos.push(x+xyz[0],y+xyz[1],z+xyz[2]);
+    const ink=paint(c);
+    colors.push(ink.r*tone,ink.g*tone,ink.b*tone);
+    joints.push(b.userData.joint,0,0,0);
+    weights.push(1,0,0,0);
+    let exposure=0;
+    if (b === head && xyz[2]>.015) {
+      exposure=clamp((.17-xyz[1]) * 8)*1.1;
+      if(Math.abs(xyz[0])>.047)exposure*=1.15;
+    } else if (b===spine) {
+      exposure=clamp(.55+xyz[1]*1.13+xyz[0]*injured);
+    } else if (b===hips) exposure=.71;
+    else if (legs.some(l=>l.shin===b||l.foot===b||l.thigh===b)) exposure=.57;
+    else if (arms.some(a=>a.hand===b)) exposure=1.41;
+    else exposure=.86;
+    stains.push(c===eye||c===black||c===boneWhite||c===hair?0:exposure);
+    const scale=b===head||b===jaw?2.3:1.48;
+    const baseV=b===spine?.131:b===head?.21:.789;
+    uv.push(.34+u*.1+(xyz[0]+xyz[2]*.53)*scale,c===eye?.012:baseV+v*.02+xyz[1]*scale);
+  };
+  // Horizontal contours from bottom to top. Each contour specifies vertical
+  // offset, half width, half depth, front offset, side offset, and occlusion.
+  function loft(b,c,rows,n=10,warp=null) {
+    let first=pos.length/3;
+    const u0=rnd(), v0=range(.07,.35), stretch=range(1,1.65);
+    for(let i=0;i<rows.length;i++) {
+      const [y,rx,rz=rx,z=0,x=0,shade=1] = rows[i];
+      for(let j=0;j<n;j++) {
+        const a=tau*j/n;
+        let p=[x+rx*sin(a),y,z+rz*cos(a)];
+        if(warp) p=warp(p,a,i,j);
+        const u=u0+(z+rz*cos(a)+x+rx*sin(a)*1.4)*stretch;
+        const v=v0+Math.abs(y-rows[0][0])*.89;
+        vertex(b,p,c,shade*range(.80,1.1)*(p[3]??1),u,v);
+        if(i>0) {
+          const l=first+n*(i-1)+j, r=l+(j===n-1?1-n:1);
+          indices.push(l,r,r+n,l,r+n,l+n);
+        }
+      }
+    }
+    const top=first+n*(rows.length-1);
+    for(let i=1;i<n-1;i++) indices.push(first,first+i+1,first+i,top,top+i,top+i+1);
+  }
+  function oval(b,c,x,y,z,w,h,d,n=8) {
+    loft(b,c,[[-.94,.34],[-.58,.82],[0,1],[.6,.83],[.94,.34]].map(([t,r])=>
+      [y+t*h,w*r,d*r,z,x,1+t*.22]),n);
+  }
+  function limb(b,c,from,to,r,tip=r,n=6) {
+    const axis=new T.Vector3(to[0]-from[0],to[1]-from[1],to[2]-from[2]);
+    const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.clone().normalize());
+    const v=new T.Vector3();
+    loft(b,c,[[0,r],[axis.length(),tip]],n,p=>{
+      v.fromArray(p).applyQuaternion(q);
+      return [v.x+from[0],v.y+from[1],v.z+from[2]];
+    });
+  }
+
+  const height=range(1.66,1.98), build=range(.81,1.26), bulk=build**1.26;
+  const skin=choose([0xb2ac91,0x878879,0xc1b39c,0xb0aaa2,0x93877a,0x837c66,0x737967,0x847469]);
+  const pallor=tint(skin,1.05), hollow=tint(skin,.32), bruise=0x5a3937;
+  const raw=0x93231c, clot=0x4c1616, black=0x1d1416, boneWhite=0xd4c2a4;
+  const hair=choose([0x251d19,0x47372c,0x655449,0x333132,0x7b6950,0x3b2c21,0x252628]);
+  const outfit=choose(['uniform','hood','shirt','work','vest','biker','tee']);
+  const coat=choose([0x7d342e,0x42647a,0x494a50,0x62716a,0x798795,0x90463a,0x44503e,0x99948b,0xc2b39c,0x415254,0x6f525d,0x9d733f]);
+  const jacket=outfit==='uniform'?0x294256:outfit==='biker'?0x302f2d:coat;
+  const top=outfit==='vest'?choose([0xd97426,0xa5a94a]):jacket;
+  const pants=outfit==='uniform'?0x343b43:choose([0x424244,0x3e5462,0x393f4a,0x66574a,0x454a3e,0x383536,0x586575]);
+  const shoes=choose([0x2f2926,0x382f2d,0x434347,0x574336]);
+  let jaw;
+  const hips=bone(null,0,.947,0), spine=bone(hips,0,.047,0), head=bone(spine,0,.54,.067);
+  const side=[-1,1], legs=[], arms=[];
+  const gait=rnd()*tau, lurch=range(.105,.32), tilt=range(-.29,.29);
+  const injured=choose(side);
+  const sleeve= ['hood','uniform','biker','work'].includes(outfit);
+  const belt=0x302723;
+  loft(hips,pants,[[-.1,.117*build,.062,0,0,.72],[-.066,.164*build,.129,-.011],[.024,.154*build,.119]],14);
+  loft(hips,belt,[[.003,.159*build,.124],[.043,.16*build,.12]],14);
+  oval(hips,0x817664,0,.018,.123,.035,.019,.012,6);
+  for(const s of side) {
+    const thigh=bone(hips,s*.082*build,-.01,0), shin=bone(thigh,0,-.435,0), foot=bone(shin,0,-.407,0);
+    legs.push({thigh,shin,foot,s});
+    const width=build**.58;
+    const ripped=rnd()<.3;
+    loft(thigh,pants,[[-.474,.051,.061,0,0,.66],[-.435,.069,.075,.008,0,.79],[-.409,.071,.074,.009],
+      [-.394,.067,.07,.003,0,.6],[-.35,.082,.084,-.007],[-.333,.075,.08,0,0,.85],
+      [-.244,.078,.091],[-.113,.09,.111,-.014],[-.042,.093,.115,-.008,0,.64],[.026,.067,.091,0,0,.5]],
+      11,p=>[p[0]*width,p[1],p[2]*width]);
+    if(ripped) {
+      oval(thigh,clot,.003,-.393,.073*width,.044,.028,.008);
+      oval(thigh,raw,.004,-.393,.078*width,.026,.014,.006);
+      limb(thigh,tint(pants,1.6),[-.036,-.405,.076*width],[.032,-.395,.085*width],.003,.002);
+    }
+    if(outfit==='work'||outfit==='uniform'||outfit==='vest') {
+      oval(thigh,tint(pants,.78),s*.081*width,-.226,0,.023,.081,.069);
+      oval(thigh,tint(pants,1.17),s*.091*width,-.18,0,.019,.031,.074);
+    }
+    loft(shin,pants,[[-.413,.066,.079],[-.384,.075,.079],[-.373,.068,.065,0,0,.6],
+      [-.35,.07,.071,.007],[-.335,.056,.068,0,0,.6],[-.275,.06,.067],
+      [-.167,.068,.077,-.01],[-.1,.076,.077,-.011],[-.053,.069,.075,0,0,.68],[.003,.068,.071],[.046,.061,.064]],10,
+      (p,a,i)=>[p[0]*width,p[1]+.008*cos(a*3+i),p[2]*width]);
+    loft(foot,0x221f1c,[[-.095,.069,.151,.061],[-.07,.071,.15,.061]],10);
+    loft(foot,shoes,[[-.071,.071,.15,.061],[-.036,.071,.148,.061],[.002,.066,.106,.026],[.058,.062,.072]],10);
+    for(let i=0;i<3;i++)limb(foot,tint(shoes,1.92),[-.039,-.01+i*.011,.137-i*.017],[.039,-.01+i*.011,.137-i*.017],.005);
+  }
+
+  const torso=[[-.047,.16,.129,0,0,.73],[.017,.164,.13],[.038,.15,.121,0,0,.68],
+    [.081,.157,.123],[.11,.138,.11,0,0,.72],[.17,.154,.123],[.27,.178,.13,.006],
+    [.358,.194,.138,.003],[.402,.193,.119,-.009],[.44,.172,.103,-.012],[.469,.073,.073,0,0,.57]];
+  const tear=range(.12,.88), cx=range(-.8,.8);
+  loft(spine,top,torso,22,(p,a,i,j)=>{
+    const fold=.0029*sin(a*8+p[1]*17);
+    return [p[0]*build+fold,p[1]+(i===0?rnd()*.045:.007*sin(a*2+i*.5)),p[2]*bulk+fold,
+      1-.23*(sin(8*a+p[1]*17)**4)-.25*(j===0&&outfit!=='tee')];
+  });
+  function surface(a,y,out=.006) {
+    let i=1;
+    while(i<torso.length-1 && y>torso[i][0]) i++;
+    const lo=torso[i-1], hi=torso[i], k=clamp((y-lo[0])/(hi[0]-lo[0]));
+    const val=j=>(lo[j]||0)*(1-k)+(hi[j]||0)*k;
+    return [(val(1)*build+out)*sin(a),y,(val(2)*cos(a)+val(3))*bulk+out*cos(a)];
+  }
+  function patch(c,a0,a1,y0,y1,depth=.006,ragged=0,steps=5) {
+    let first=pos.length/3;
+    for(let i=0;i<=steps;i++) {
+      const a=a0+(a1-a0)*i/steps;
+      for(let k=0;k<2;k++){
+        const y=(k?y1:y0)+range(-ragged,ragged);
+        vertex(spine,surface(a,y,depth),c,range(.8,1.12),i/steps*.25,y+.21);
+      }
+      const m=first+i*2;
+      if(i>0) indices.push(m-2,m,m+1,m-2,m+1,m-1);
+    }
+  }
+  if(outfit==='vest') {
+    for(const y of [.128,.217]) patch(0xcac7b6,-Math.PI,Math.PI,y,y+.036,.015,0,34);
+    for(const s of side) for(let i=0;i<5;i++)
+      patch(0xcac7b6,.67*s-.126,.67*s+.126,.244+i*.039,.285+i*.039,.01);
+  }
+  if(outfit==='hood') {
+    oval(spine,tint(top,.68),0,.436,-.088,.184*build,.113,.104);
+    oval(spine,top,0,.461,-.067,.165*build,.106,.096);
+    for(const s of side) limb(spine,0x938270,surface(s*.3,.426),surface(s*.31,.312),.005);
+  }
+  if(outfit!=='tee'&&outfit!=='hood') {
+    for(let i=0;i<7;i++) {
+      patch(tint(top,.58),-.069,.069,.027+i*.055,.082+i*.055,.007,0,2);
+      const p=surface(.014,.047+i*.055,.01);
+      oval(spine,0x8c8573,...p,.006,.006,.006,5);
+    }
+    for(const s of side) {
+      limb(spine,tint(top,1.25),surface(s*.36,.369,.018),[s*.078*build,.452,.062*bulk],.005,.049,5);
+      patch(tint(top,.72),s*.66-.31,s*.66+.31,.23,.322,.011);
+      patch(tint(top,1.14),s*.66-.32,s*.66+.32,.297,.333,.016);
+    }
+    if(outfit==='uniform') patch(0xbaa26c,-.86,-.51,.35,.375,.011);
+  }
+  loft(spine,skin,[[.423,.078,.08,.01,0,.44],[.484,.069,.072,.032],[.574,.063,.066,.055,0,.42]],12);
+  loft(spine,tint(top,.63),[[.427,.106,.097,.004],[.478,.092,.086,.006]],12);
+  for(const s of side)limb(spine,tint(skin,.75),[s*.025,.454,.081],[s*.051,.556,.092],.007,.016);
+
+  // Jagged stained fabric. Each streak follows the shape of the torso.
+  function wound(a,y,size) {
+    patch(clot,a-size*3.14,a+size*3.14,y-size*.5,y+size*.52,.011,size*.53,12);
+    patch(raw,a-size*2.08,a+size*2.08,y-size*.19,y+size*.26,.013,size*.28,8);
+    for(let i=0;i<9;i++) {
+      const b=a+range(-1.98,1.98)*size;
+      let p=surface(b,y,.011);
+      for(let j=1,n=range(1,5);j<=n;j++){
+        const q=surface(b+.04*sin(j),Math.max(0,y-size*.56*j),.010);
+        limb(spine,i%4?clot:raw,p,q,.004*(1-j/6),.003*(1-j/6),4);
+        p=q;
+      }
+    }
+  }
+  wound(cx,.382,.064);
+  if(tear>.3) wound(-cx*1.3,.185,range(.04,.09));
+  for(const s of side){
+    const upper=bone(spine,s*.192*build,.386,-.005),lower=bone(upper,0,-.3,0),hand=bone(lower,0,-.25,0);
+    arms.push({s,upper,lower,hand});
+    const size=build**.59, exposed=!sleeve || (s===injured&&tear>.43);
+    const distort=(p,a,i)=>[p[0]*size,p[1]+.004*cos(i+a*4),p[2]*size];
+    loft(upper,jacket,[[exposed?-.193:-.315,.062,.067,0,0,.7],[exposed?-.156:-.274,.071,.076],
+      [-.115,.069,.076],[-.066,.076,.085],[.002,.081,.09],[.048,.068,.071],[.071,.034,.045]],10,
+      (p,a,i)=>{if(i===0&&exposed)p[1]+=range(-.055,.025); return distort(p,a,i);});
+    if(exposed) {
+      loft(upper,skin,[[-.317,.042],[-.285,.049],[-.222,.057],[-.156,.056,.055,0,0,.54]],9,distort);
+    }
+    if(outfit==='uniform'||outfit==='work'){
+      oval(upper,0x242d30,s*.073*size,-.081,0,.011,.053,.043);
+      oval(upper,0xb09463,s*.081*size,-.078,0,.008,.027,.02,5);
+    }
+    loft(lower,exposed?skin:jacket,[[-.249,.034],[-.214,.035],[-.19,.034],[-.104,.047],[-.057,.053,.051,-.005],[.017,.047],[.039,.03]],9,
+      (p,a,i)=>{if(!exposed) {p[0]*=1.31;p[2]*=1.31;}return distort(p,a,i);});
+    if(!exposed) loft(lower,tint(jacket,.62),[[-.242,.047],[-.203,.05]],10,distort);
+    if(exposed||s===injured) {
+      const w=size*(exposed?.047:.061);
+      oval(lower,clot,s*w*.52,-.091,w*.55,w*.41,.058,w*.52);
+      oval(lower,raw,s*w*.64,-.086,w*.71,w*.25,.032,w*.26);
+      limb(lower,clot,[s*w*.81,-.086,w*.72],[s*w*.62,-.217,w*.5],.008,.002);
+    }
+    oval(hand,skin,0,-.042,0,.03,.066,.05,8);
+    limb(hand,skin,[0,-.038,.028],[-s*.025,-.069,.069],.019,.014);
+    limb(hand,hollow,[-s*.025,-.069,.069],[-s*.046,-.104,.064],.014,.009);
+    for(let i=0;i<4;i++) {
+      const z=-.038+i*.025, l=range(.037,.054), curl=range(.016,.045);
+      const p=[0,-.076,z],q=[-s*.007,-.076-l,z*1.46],r=[-s*curl,-.096-l,z*1.48];
+      limb(hand,i%3?skin:clot,p,q,.012,.01,6);
+      limb(hand,i%3?tint(skin,.66):raw,q,r,.011,.006,6);
+      limb(hand,black,r,[r[0]-s*.009,r[1]-.002,r[2]],.006,.001,5);
+    }
+  }
+  // A gaunt skull with recessed orbits, a separate jaw and layered teeth.
+  jaw=bone(head,0,.055,.022);
+  const breadth=range(.9,1.08), lowerFace=range(.84,1.09);
+  const scalp=[
+    [-.004,.039*lowerFace,.036,.037,0,.37],
+    [.017,.059*lowerFace,.059,.031,0,.53],
+    [.047,.066*lowerFace,.084,.027,0,.59],
+    [.063,.072,.088,.025,0,.75],
+    [.083,.081,.094,.024,0,1],
+    [.104,.082,.091,.015,0,.58],
+    [.121,.084,.102,.019,0,1.11],
+    [.144,.084,.103,.019,0,1.12],
+    [.172,.078,.098,.017],
+    [.197,.059,.078,.013],
+    [.21,.029,.039,.014]
+  ];
+  loft(head,skin,scalp,17,(p,a,i)=>{
+    const gaunt=(i===2||i===3)&&Math.abs(sin(a))>.52;
+    return [p[0]*breadth,p[1],p[2]-(gaunt?.012:0),gaunt?.46:1];
+  });
+  const oneEye=rnd()<.22, woundSide=choose(side);
+  for(const s of side) {
+    const injuredEye=oneEye&&s===woundSide;
+    const x=s*.035*breadth;
+    oval(head,skin,s*.079*breadth,.078,.003,.013,.031,.017);
+    oval(head,hollow,s*.089*breadth,.079,.007,.006,.019,.013);
+    oval(head,injuredEye?clot:hollow,x,.098,.098,.035,.025,.017,9);
+    oval(head,black,x,.101,.105,.028,.016,.014,9);
+    if(!injuredEye) {
+      oval(head,0xcaa675,x,.099,.112,.015,.0095,.011,9);
+      oval(head,eye,x,.099,.119,.009,.007,.006,8);
+    } else {
+      limb(head,raw,[x-.015,.123,.111],[x+.016,.084,.116],.008,.004);
+      limb(head,clot,[x+.005,.099,.126],[x,.037,.114],.008,.003);
+    }
+    // Overhanging frown and high cheekbones.
+    limb(head,pallor,[s*.006,.116,.114],[s*.058,.129,.088],.013,.016,8);
+    limb(head,skin,[s*.044,.124,.095],[s*.073*breadth,.114,.062],.016,.009,7);
+    limb(head,hair,[s*.012,.122,.125],[s*.052,.136,.103],.003,.0025,6);
+    limb(head,skin,[s*.018,.086,.109],[s*.062,.083,.083],.008,.014,7);
+    limb(head,pallor,[s*.041,.08,.094],[s*.069*breadth,.085,.071],.015,.013);
+    limb(head,bruise,[s*.021,.073,.111],[s*.047,.042,.091],.005,.005);
+    limb(head,skin,[s*.02,.073,.11],[s*.048,.044,.091],.014,.013);
+    if(s===woundSide) {
+      oval(head,clot,s*.051,.049,.089,.019,.024,.018);
+      limb(head,raw,[s*.043,.02,.099],[s*.058,.064,.101],.017,.003);
+      limb(head,raw,[s*.036,.038,.107],[s*.072*breadth,.071,.084],.012,.002);
+      limb(head,clot,[s*.061,.048,.097],[s*.043,.001,.089],.006,.003);
+    }
+  }
+  // Hollowed nasal bridge and nostrils.
+  loft(head,skin,[[.061,.009,.008,.118],[.069,.017,.014,.127],
+    [.08,.012,.014,.124],[.108,.009,.009,.117],[.123,.013,.009,.112]],8);
+  for(const s of side){
+    oval(head,skin,s*.013,.069,.121,.011,.01,.013);
+    oval(head,black,s*.011,.066,.132,.005,.004,.004,5);
+  }
+  oval(head,clot,0,.036,.104,.051,.024,.019,11);
+  oval(head,black,0,.026,.106,.043,.028,.02,11);
+  for(let i=-3;i<=3;i++){
+    if(rnd()<.12) continue;
+    const x=i*.0098, z=.123-i*i*.00087;
+    limb(head,boneWhite,[x,.05,z],[x,.05-range(.009,.015),z+.002],.0058,.0052,5);
+    limb(jaw,0xb09878,[x,-.043,z-.019],[x,-.043+range(.008,.012),z-.016],.0052,.0047,5);
+  }
+  oval(jaw,tint(skin,.72),0,-.049,.069,.048,.023,.032,10);
+  oval(jaw,clot,0,-.048,.091,.041,.016,.016,10);
+  oval(jaw,black,0,-.034,.075,.041,.024,.025,9);
+  for(const s of side){
+    limb(jaw,s===woundSide?clot:skin,[s*.045,-.003,.013],[s*.031,-.046,.076],.023,.019,7);
+    for(let i=0;i<3;i++){
+      const x=range(0,.034)*s;
+      limb(jaw,i===2?raw:clot,[x,-.042,.104],[x,-range(.06,.073),.086],.005,.002,5);
+    }
+  }
+  const hairstyle=choose(['bald','comb','shag','shaved','hawk','receding','fringe','cap','long','beanie']);
+  if(hairstyle!=='bald'&&hairstyle!=='hawk'){
+    const short=['shaved','receding','cap','beanie'].includes(hairstyle);
+    const starting=hairstyle==='receding'?.182:.148;
+    const w=short?.003:.009;
+    loft(head,hair,[[starting,.085+w,.105+w,.018],[.18,.078+w,.097+w,.016],[.202,.059+w,.078+w,.012],
+      [.215,.034+w,.045+w,.012],[.216+w,.012,.016,.012]],18,(p,a,i)=>[
+      p[0]*breadth, p[1]-(i===0?.132*Math.pow((1-cos(a))*.5,1.3)+range(0,.014):0), p[2]]);
+    if(!short) for(let i=0;i<36;i++){
+      const a=i*tau/36+range(-.04,.04);
+      const long=hairstyle==='long'||hairstyle==='shag';
+      const fringe=hairstyle==='fringe'||hairstyle==='shag';
+      const swept=hairstyle==='comb';
+      const t=(.5-.5*cos(a));
+      const end=.159-(long?(hairstyle==='long'?.29:.193):.145)*t-rnd()*.026-(fringe?.036:0);
+      const p=[sin(a)*.076*breadth,.182+range(-.019,.014),.019+cos(a)*.097];
+      const q=[sin(a)*.091*breadth+(swept?.03:0),end,.023+cos(a)*.108];
+      const bend=[sin(a)*.086*breadth+.002,(end+.186)*.5,.015+cos(a)*.105];
+      limb(head,tint(hair,range(.72,1.55)),p,bend,.017,.013,5);
+      limb(head,tint(hair,range(.64,1.33)),bend,q,.013,.001,5);
+    }
+    if(hairstyle==='cap'||hairstyle==='beanie'){
+      const hat=choose([0x8d3f31,0x2d373c,0x4e523e,0x303346]);
+      loft(head,hat,[[.137,.108,.134,.018],[.184,.105,.13,.018],
+        [.212,.082,.102,.016],[.229,.057,.075,.016],[.238,.022,.031,.013]],16,
+        (p,a)=>[p[0]*breadth,p[1]+.016*cos(a)-.012*sin(a),p[2]]);
+      if(hairstyle==='cap') {
+        oval(head,hat,0,.149,.134,.096,.009,.074,14);
+        oval(head,tint(hat,.6),0,.24,.012,.013,.008,.013);
+        oval(head,0xb8ad90,0,.188,.139,.02,.017,.005,5);
+      } else {
+        loft(head,tint(hat,.67),[[.13,.113,.142,.018],[.177,.113,.141,.018]],16,
+          (p,a)=>[p[0]*breadth,p[1]+.016*cos(a)-.012*sin(a),p[2]]);
+      }
+    }
+  } else if(hairstyle==='hawk') {
+    for(let i=0;i<33;i++){
+      const a=i*.086-1.68, x=range(-.019,.019);
+      limb(head,hair,[x,.124+.08*cos(a),.014+.084*sin(a)],
+        [x,.127+range(.111,.149)*cos(a),.013+.118*sin(a)],.019,.002,5);
+    }
+  } else {
+    for(let i=0;i<5;i++) {
+      const x=range(-.045,.045);
+      limb(head,i===2?raw:clot,[x,.157,.118-x*x*8],[x+.014,.187,.094-x*x*8],.003,.001,5);
+    }
+  }
+
+  const geom=new T.BufferGeometry();
+  geom.setAttribute('stain',new T.Float32BufferAttribute(stains,1));
+  geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geom.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4));
+  geom.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+  geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  const root=new T.SkinnedMesh(geom,weathered());
+  root.add(hips);
+  root.bind(new T.Skeleton(bones));
+  root.receiveShadow=true;
+  root.scale.setScalar(height/1.733);
+  root.boundingSphere=new T.Sphere(new T.Vector3(0,.82,0),1.49);
+  root.userData.appearance={hairstyle,outfit};
+  const hanging=range(-.046,.095);
+  let last=0, cycle=gait;
+  function animate(time,speed=0,attack=0,flinch=0,death=0) {
+    const dt=Math.min(.12,Math.max(0,time-last));
+    last=time;
+    const blend=clamp(speed*1.4), run=clamp((speed-1.2)*.55);
+    cycle+=dt*(3.6+speed*2.63)*blend;
+    const sway=sin(cycle), breath=sin(time*3+gait), shake=sin(time*14+gait);
+    const strike=Math.pow(Math.max(0,sin(attack*Math.PI)),1.35);
+    const reach=clamp((attack-.11)*2.65)*clamp((1-attack)*3.8);
+    const recoil=flinch*.69;
+    const fall=clamp(death*1.32);
+    const dead=fall*fall*(3-2*fall);
+    const active=1-dead;
+    const heightShift=.019+.041*blend*(1-sway*sway)+run*.036+strike*.105;
+    hips.position.y=(.945-heightShift+.005*breath)*active+.112*dead;
+    hips.position.z=-.17*dead+.13*strike;
+    hips.position.x=sway*.038*blend*active;
+    hips.rotation.set(-dead*1.60,-sway*.133*blend*active,cos(cycle)*.043*blend*active);
+    spine.rotation.set((lurch+.075*run+.027*breath+.05*blend*cos(2*cycle)+strike*.39-recoil*.67)*active-.05*dead,
+      (sway*.31*blend+injured*(strike*.51+recoil*.42))*active,(tilt*.34+.057*sway+recoil*.17)*active);
+    head.rotation.set((-.78*lurch-.031+sin(time*2+gait)*.048+shake*.013-strike*.14-recoil*.42)*active+.15*dead,
+      (-sway*.18*blend+.081*breath+recoil*.35)*active+.59*dead*injured,
+      (tilt+sin(time*3.8+gait)*.066+shake*.022+recoil*.29*injured)*active);
+    jaw.rotation.x=.028+hanging+.036*sin(time*5+gait)+.105*strike;
+    for(const {thigh,shin,foot,s} of legs) {
+      const phase=s*sway, raised=clamp(s*cos(cycle));
+      const swing=phase*(.36+.14*run)*blend;
+      const knee=.335+raised**2*blend*(.58+.31*run)+.24*strike;
+      thigh.rotation.set((swing-knee*.56+.031*s)*active-(s===injured?.59:.19)*dead,
+        .14*s,s*(.074+dead*.17));
+      shin.rotation.x=knee*active+(s===injured?1.18:.39)*dead;
+      foot.rotation.x=(-.67*swing-.41*knee)*active+.23*dead;
+    }
+    for(const {upper,lower,hand,s} of arms) {
+      const lead=s===injured;
+      const swing=s*sway*(.41+run*.23)*blend;
+      const rest=lead?.22:.77;
+      upper.rotation.set((-lurch-rest+swing+.11*breath+.08*shake*run-reach*(lead?1.25:.79)+recoil*.19)*active+.28*dead,
+        -s*.12+strike*.49*injured,
+        s*((.23+.083*breath+.08*blend+strike*.28)*active+(lead?.88:1.51)*dead));
+      lower.rotation.set((-rest*.55-.28-.16*sin(cycle+s)-run*.18+reach*.16)*active-.17*dead,
+        s*(.2+strike*.15),-s*(.14+strike*.16));
+      hand.rotation.set(.21+.16*sin(time*5+s)-reach*.61,s*.46,s*(.19+strike*.22));
+    }
+  }
+  animate(0);
+  return {root,height,animate};
+}

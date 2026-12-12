@@ -1,0 +1,26 @@
+import fs from 'node:fs'
+import {build} from 'esbuild'
+
+const bundle=await build({
+  entryPoints:['src/main.js'],bundle:true,write:false,outdir:'dist',
+  minify:true,format:'iife',define:{'import.meta.env.DEV':'false'},
+  loader:{'.woff':'dataurl','.woff2':'dataurl'},external:['/cover.png']
+})
+function data(file){
+  const mime=file.endsWith('jpg')?'jpeg':file.split('.').pop()
+  return 'data:image/'+mime+';base64,'+fs.readFileSync('public/'+file).toString('base64')
+}
+const assets={}
+for(let dir of ['world','buildings','forest']){
+  for(let f of fs.readdirSync('public/'+dir)){
+    assets[dir+'/'+f]=data(dir+'/'+f)
+  }
+}
+const style=bundle.outputFiles.find(f=>f.path.endsWith('.css')).text.replace('/cover.png',data('cover.png'))
+const script=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text
+const notices=JSON.stringify(fs.readFileSync('public/ASSETS.txt','utf8'))
+let html=fs.readFileSync('index.html','utf8')
+  .replace(/<link rel="preload".*?>/,()=>'<style>'+style+'</style>')
+  .replace(/<script type="module".*?<\/script>/,()=>'<script>window.packedTextures='+JSON.stringify(assets)+';document.querySelector("#about a").href=URL.createObjectURL(new Blob(['+notices+'],{type:"text/plain;charset=utf-8"}));'+script+'</script>')
+fs.mkdirSync('dist',{recursive:true})
+fs.writeFileSync('dist/Afterlight.html',html)
