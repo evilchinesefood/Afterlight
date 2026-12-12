@@ -106,3 +106,8 @@ small{color:var(--gold)}
 #fps{right:3.3%;top:10%}
 @media(max-width:760px){#bearing{display:none}#hud{font-size:14px}.score{font-size:12px}}
 #districtMap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(86vh,105vw);box-shadow:0 8px 90px #000c;border-top:3px solid var(--gold)}
+#forecast,#charge{right:3.3%;font:500 clamp(10px,.92vw,16px)/1.4 var(--mono);letter-spacing:.065em;text-transform:uppercase}
+#forecast{top:8.1%;color:#ffce83}
+#charge{bottom:calc(5% + 5.4em);left:3.3%;right:auto}
+#fps{top:12.5%;font-size:12px}
+@media(max-height:510px){#forecast{top:11%}#fps{top:17%}#note{max-width:68%;text-align:center}}

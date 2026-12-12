@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {streetLights} from './wet'
 
 // One packed sheet for all weathered metal, glazing, paper, traffic signs and livery.
 function streetAtlas(random) {
@@ -179,12 +180,24 @@ export function street(ctx) {
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
   const {PI}=Math
   const white=0xffffff
+  const lamps=[]
+  function source(x,y,z,hue,id){
+    const p=new T.Vector3(x,y,z).applyQuaternion(group.quaternion).add(group.position)
+    lamps.push([p.x,p.y,p.z,hue,id])
+  }
   const paint=new T.MeshLambertMaterial({map:streetAtlas(rand),vertexColors:true})
   // Vehicles have detailed wheels, trim and mirrors. Smaller street cells
   // let the frustum reject whole vehicles behind the camera.
   paint.userData.cellSize=12
   state=4772236
   const lit=new T.MeshBasicMaterial({color:new T.Color(3,3,3),vertexColors:true,side:T.DoubleSide})
+  lit.onBeforeCompile=shader=>{
+    shader.uniforms.circuits=ctx.streetUniforms.circuits
+    shader.vertexShader='uniform float circuits;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+       #include <color_vertex>
+       if(position.y>4.5)vColor.rgb*=1.-.992*smoothstep(.56,.69,circuits);
+    `)
+  }
   const boxG=new T.BoxGeometry()
   const rods=new Map()
   const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3(), normal=new T.Vector3()
@@ -354,6 +367,7 @@ export function street(ctx) {
       box(0,roof+.096,-.179,1.326,.101,.241,iron)
       // Damaged light bar, wipers, push bumper, two radio antennae.
       for(const s of [-1,1]){
+        source(.36*s,roof+.185,-.04,s>0?0xff201a:0x326bff,-2)
         box(.36*s,roof+.185,-.179,.584,.126,.256,s>0?0xee2522:0x395ddc,11)
         box(.36*s,roof+.248,-.179,.61,.022,.266,dark)
         box(.36*s,roof+.132,-.179,.61,.021,.269,dark)
@@ -439,6 +453,7 @@ export function street(ctx) {
         const h=4.846+(1-l)*.429, v=u+(l-1)*tilt*.429
         rod([v,h,.15],[v,h,.199],.182,dark,12)
         const active=l===0&&!tilt
+        if(active)source(v,h,.248,0xff3221,-1)
         rod([v,h,.196],[v,h,.22],.148,active?0xff4123:[0x451915,0x534428,0x1a3530][l],12,active?-1:0)
         box(v,h+.167,.28,.334,.032,.254,dark,0,tilt)
       }
@@ -459,7 +474,8 @@ export function street(ctx) {
     rod([.366,6.224,0],[.968,6.444,0],.061,iron,6)
     rod([.946,6.435,0],[1.911,6.44,0],.058,iron,6)
     box(1.981,6.43,0,.784,.175,.38,iron)
-    box(2.04,6.324,0,.581,.078,.286,0xffecb3,-1)
+    box(2.04,6.324,0,.581,.078,.286,0x949289)
+    source(2.04,6.266,0,lamps.length%4===3?0xadcfff:0xffbc69,lamps.length)
     add()
     ctx.solid(x,z,.216,.216,6.12,'prop')
   }
@@ -543,7 +559,8 @@ export function street(ctx) {
   car(-3.48,7.84,-.153,0x32373a,'police')
   car(3.92,1.19,PI-.15,0xbf7431,'taxi')
   car(-4.06,-12.32,-.108,0x64241b,'wreck')
-  smolder(ctx.scene,-4.25,1.045,-10.61)
+  const fire=smolder(ctx.scene,-4.25,1.045,-10.61)
+  lamps.push([-4.25,1.42,-10.61,0xff5f14,-3])
   car(3.82,-18.52,-.61,0x92a3a4)
   car(-2.24,-25.57,1.954,0xd7d2bc)
   car(4.08,-41.32,PI,0x3b504a,'wagon')
@@ -602,6 +619,13 @@ export function street(ctx) {
     board(0,2.004,0,.827,1.071,.035,15)
     add()
   }
+  const updateLights=streetLights(ctx,lamps)
+  ctx.updateStreet=(time,climate)=>{
+    updateLights(time,climate)
+    fire.clock.value=time
+    fire.rainfall.value=climate.rain
+    fire.dusk.value=climate.night
+  }
 }
 
 // A single draw for smoke, flames and drifting cinders. The turbulence texture
@@ -640,10 +664,10 @@ function smolder(scene,x,y,z){
   geometry.setAttribute('seeds',new T.Float32BufferAttribute(seeds,4))
   geometry.boundingSphere=new T.Sphere(new T.Vector3(1,3,0),5.8)
   const mat=new T.ShaderMaterial({
-    uniforms:{clock:{value:0},cloud:{value:fleck}},
+    uniforms:{clock:{value:0},cloud:{value:fleck},rainfall:{value:0},dusk:{value:0}},
     transparent:true,depthWrite:false,
     vertexShader:`
-      uniform float clock;
+      uniform float clock,rainfall,dusk;
       attribute vec4 seeds;
       varying vec2 vUv;
       varying vec4 tint;
@@ -680,6 +704,20 @@ function smolder(scene,x,y,z){
           width=vec2(.014,.049);
           tint=vec4(4.,1.21,.089,1.-age);
         }
+        // Gusts shear the plume downwind. The cinders and tongues of fire
+        // respond faster than the heavy, colder smoke drifting above them.
+        float gust=.24*sin(clock*.74)+.14*sin(clock*1.17)+.56*rainfall;
+        if(kind<.5){
+          center.x+=gust*age*3.8;
+          center.z+=age*age*sin(clock*.67+age*3.);
+          tint.rgb=mix(tint.rgb,vec3(.004,.008,.015),dusk*.85);
+          tint.rgb+=vec3(.28,.042,.013)*max(0.,1.-age*4.);
+          tint.a*=1.-rainfall*.24;
+        }else if(kind<2.5){
+          center.x+=age*gust*.52;
+          center.y*=1.-rainfall*.24;
+          tint.a*=1.-rainfall*(kind>1.5?.72:.16);
+        }
         vec4 mv=modelViewMatrix*vec4(center,1.);
         float angle=kind<.5?rad:sin(rad)*.37;
         if(kind>3.5)mv=modelViewMatrix*vec4(center+vec3(position.x,0.,-position.y)*width.x,1.);
@@ -706,6 +744,6 @@ function smolder(scene,x,y,z){
   })
   const wreck=new T.Mesh(geometry,mat)
   wreck.position.set(x,y,z)
-  wreck.onBeforeRender=()=>{mat.uniforms.clock.value=performance.now()*.001}
   scene.add(wreck)
+  return mat.uniforms
 }

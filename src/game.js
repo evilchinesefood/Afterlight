@@ -1,3 +1,4 @@
+import {climateAt,thresholds} from './night'
 import {districtMap} from './map'
 import * as T from 'three'
 import {createWorld} from './world'
@@ -54,6 +55,8 @@ export async function createGame(opts,audio,end){
  if(window.packedTextures)T.DefaultLoadingManager.setURLModifier(url=>window.packedTextures[url]||url)
  const ready=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
  const ctx=createWorld(scene),fx=effects(ctx),loot=caches(ctx),bear=compass(),map=districtMap(ctx,loot.items)
+ const climate=ctx.climate=climateAt(0),doors=thresholds(ctx)
+ let battery,boards,anchor
  const p=camera.position,dir=new V(),v=new V(),up=new V(0,1,0)
  let time,life,packs,fuses,kills,siege,noise,stamina,broken,walk,aim,run,sway,recoil,hurt,invuln,hit,lockout
  let holster=0,nextGun=0,fireId=0,foot=1,indoor=false,airborne=false,buffered=0
@@ -92,7 +95,7 @@ export async function createGame(opts,audio,end){
   const kind=b.surface||(b.kind==='prop'||b.kind==='relay'?'metal':b.kind==='wall'&&!b.initial?'stone':b.kind)
   fx.burst(point,vec,kind,destroy?b:null,destroy?50:9,b)
   if(destroy){
-    broken++;ctx.hide(b)
+    broken++;ctx.hide(b);if(b.kind==="barricade")doors.sync()
     if(kind!=='glass')renderer.shadowMap.needsUpdate=true
   }
   audio.play(kind==='door'?'wood':kind==='wall'?'stone':kind,+destroy,pan(point))
@@ -108,7 +111,7 @@ export async function createGame(opts,audio,end){
   index=loading=cool=kick=flash=heal=shove=yaw=pitch=lookX=lookY=step=jump=velocity=0
   walk=aim=run=sway=recoil=hurt=invuln=hit=lockout=0
   mapping=torch=win=false;interact=null;nearest=100
-  ctx.resetWorld();fx.reset();loot.reset();horde.reset()
+  ctx.resetWorld();doors.reset();battery=100;boards=2;anchor=null;ctx.sheltered=ctx.indoor=false;climateAt(0,climate);fx.reset();loot.reset();horde.reset()
   renderer.shadowMap.needsUpdate=true
   tell('M   Map    ·    E   Search    ·    F   Shove    ·    P   Pause',5)
  }
@@ -141,7 +144,7 @@ export async function createGame(opts,audio,end){
     if(t==='fuse'){fuses++;if(fuses>=2)for(const cache of loot.items)if(cache.type==='fuse')cache.taken=true;msg=fuses===2?'Fuses ready  ·  Reach the northern relay':'Radio fuse recovered'}
     if(t==='med'){packs+=2;msg='+2 medkits'}
     if(typeof t==='number'){owned[t]=true;reserve[t]+=t===1?18:90;change(t);msg=arms[t].name+'  +  Ammo'}
-    if(t==='supply'){reserve[0]+=24;reserve[1]+=8;reserve[2]+=45;packs++;msg='Ammo  +  Medkit'}
+    if(t==='supply'){reserve[0]+=24;reserve[1]+=8;reserve[2]+=45;packs++;battery=100;boards++;msg='Ammo  +  Medkit  +  Charge  +  Boards'}
     if(t==='fuse'||t==='med')reserve[0]+=12
     tell(msg);audio.play('pickup')
    }
@@ -163,7 +166,22 @@ export async function createGame(opts,audio,end){
    }}
    if(pressed.has('KeyE')&&interact){interact.use();interact=null}
    if(pressed.has('KeyM'))mapping=!mapping
-   if(pressed.has('KeyT'))torch=!torch
+   if(pressed.has('KeyT')){
+    if(battery>0)torch=!torch
+    else tell('Flashlight empty  ·  Search supplies')
+   }
+   anchor=doors.nearby(p,dir)
+   if(pressed.has('KeyB')){
+    if(!anchor)tell('Face a doorway to barricade it')
+    else if(!anchor.b.gone){
+     doors.change(anchor,false);boards++;tell('Boards recovered')
+    }else if(!boards)tell('Need boards  ·  Search supplies')
+    else if(anchor.b.distanceToPoint(p)<.36)tell('Step back from the doorway')
+    else{
+     boards--;doors.change(anchor,true);renderer.shadowMap.needsUpdate=true
+     interact=null;tell('Barricade installed  ·  B to remove')
+    }
+   }
    if(pressed.has('KeyH')&&!heal&&!loading&&!holster&&!swap&&!shove&&life<100){
      if(!packs)tell('No medkits')
      else {heal=1;packs--;life=Math.min(life+55,100);audio.play('heal');tell('Wound treated')}
@@ -314,7 +332,13 @@ export async function createGame(opts,audio,end){
       mag[index]+=n;reserve[index]-=n;loading=0
      }
    }
-   move(dt);loot.update(time,p);actions()
+   climateAt(time,climate)
+   move(dt);ctx.indoor=indoor;loot.update(time,p);actions()
+   ctx.sheltered=indoor&&ctx.barricades.some(b=>b.distanceToPoint(p)<12)
+   if(torch){
+     battery=Math.max(0,battery-dt*.78)
+     if(!battery){torch=false;tell('Flashlight empty  ·  Search supplies')}
+   }
    horde.update(dt,time,p,siege>=0,noise)
    nearest=100
    for(let z of horde.list){
@@ -328,7 +352,7 @@ export async function createGame(opts,audio,end){
    }
    fx.tick(dt,p,time)
    const woods=T.MathUtils.smoothstep(Math.max(Math.abs(p.x),Math.abs(p.z)),65,84)
-   audio.update(Math.max(siege>=0?.7:0,1-nearest/15),woods,life/100,indoor,T.MathUtils.smoothstep(Math.sin(time*.06-1.45),-.3,.72))
+   audio.update(Math.max(siege>=0?.7:0,1-nearest/15),woods,life/100,indoor,climate.rain)
  }
  let mapVisible=false,mapStamp=-1,ammoPct=-1
  function hud(){
@@ -353,13 +377,17 @@ export async function createGame(opts,audio,end){
   if(interact&&$('use').textContent!=='E'+interact.label)$('use').innerHTML='<kbd>E</kbd>'+interact.label
   $('hit').style.opacity=clamp(hit*7,0,1);$('crosshair').style.opacity=(1-aim*.86).toFixed(3)
   $('crosshair').style.setProperty('--gap',(5+walk*2+kick*12+(index===1?9:0)).toFixed(2)+'px')
+  text('forecast','Day '+climate.day+'  /  '+climate.clock+'  ·  '+climate.weather)
+  text('charge',anchor?(anchor.b.gone?'B   Barricade  ×'+boards:'B   Recover boards   '+Math.ceil(anchor.b.hp/1.4)+'%'):(ctx.sheltered?'Sheltered   /   ':'')+'T   Light '+Math.ceil(battery)+'%')
+  $('charge').style.color=(torch||anchor)?'#ffd281':''
   text('fps',opts.showfps?fps+' FPS':'')
   let targets=loot.items.filter(a=>fuses>=2?a.type==='relay'&&(siege<0||a.d>18):a.type==='fuse'&&!a.taken)
   bear(yaw,p,targets.sort((a,b)=>a.d-b.d).slice(0,2-fuses||1),aim)
  }
  function draw(dt,rawDt=dt){
   hud()
-  render({dt,rawDt,time,index,holster,fireId,move:walk,run,aim,kick,flash,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
+  ctx.updateStreet?.(time,climate,p)
+  render({dt,rawDt,time,climate,airborne,landing:clamp(1-(time-landed)*4,0,1),stamina,stride:sway,strafe:+keys.has('KeyD')-+keys.has('KeyA'),advancing:+keys.has('KeyW')-+keys.has('KeyS'),index,holster,fireId,move:walk,run,aim,kick,flash,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
   lookX=lookY=0
  }
  function loop(now){
@@ -411,9 +439,9 @@ export async function createGame(opts,audio,end){
  $('loadtext').textContent='Preparing the district…'
  draw(0)
  if(import.meta.env.DEV&&location.search.includes('test')){
-   window.lab={game,opts,ctx,audio,renderer,damage,
+   window.lab={game,opts,ctx,audio,renderer,damage,climate,doors,setTime(t){time=t;climateAt(t,climate);renderer.shadowMap.needsUpdate=true},
     trigger,unlock(){owned.fill(true);reserve.fill(99)},setAim(on){scope=on},camera,horde,loot,tick,draw,keys,pressed,reset,shoot,change,
-    look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,loading,swap,holster,fireId,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
+    look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,battery,boards,torch,indoor,loading,swap,holster,fireId,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
  }
  return game
 }

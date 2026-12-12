@@ -87,7 +87,142 @@ function pool(max){
  }
 }
 
+// Streaks and puddle rings sample the same repeating rainfall field on
+// the GPU. Wrap positions in world space so sprinting never drags the rain.
+function makeSquall(ctx){
+ const {scene}=ctx
+ const roofs=texture(512,(g,s)=>{
+   g.fillStyle='#fff'
+   for(const {x,z} of ctx.sites)g.fillRect(s/2+Math.round(2*x)-19,s/2+Math.round(2*z)-20,38,40)
+ })
+ roofs.flipY=false;roofs.minFilter=roofs.magFilter=T.NearestFilter;roofs.generateMipmaps=false
+ const common={roof:{value:roofs},t:{value:0},wet:{value:0},glow:{value:1}}
+ const field=`
+  uniform sampler2D roof;
+  uniform float t,wet,glow;
+  varying float alpha;
+  vec3 drop(vec3 seed,float span,out float cycle){
+    float progress=t*(.98+.54*seed.x)+seed.y;
+    cycle=fract(progress);
+    vec2 p=seed.xz*span+floor(progress)*vec2(3.165,7.841);
+    vec2 at=cameraPosition.xz;
+    vec2 hit=mod(p-at+span*.5,span)+at-span*.5;
+    float h=max(0.,.73-cycle);
+    vec2 xz=hit-h*vec2(2.32+.64*sin(t*1.12),.34);
+    float inside=texture2D(roof,xz/256.+.5).r;
+    alpha=wet*glow*(1.-inside)*(1.-smoothstep(span*.34,span*.50,distance(at,hit)));
+    return vec3(xz.x,h*12.,xz.y);
+  }`
+ const n=1680
+ const seeds=Float32Array.from({length:n*3},r)
+ const lines=new T.BufferGeometry(),vertices=new Float32Array(n*6)
+ for(let i=0;i<n;i++){
+   const s=seeds.subarray(i*3,i*3+3)
+   vertices.set(s,i*6);vertices.set(s,i*6+3)
+ }
+ lines.setAttribute('position',new T.BufferAttribute(vertices,3))
+ const streaks=new T.LineSegments(lines,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,uniforms:common,
+   vertexShader:field+`
+    void main(){
+     float cycle;
+     vec3 p=drop(position,24.,cycle);
+     float tail=mod(float(gl_VertexID),2.);
+     p+=tail*vec3(-.054,.286,-.008)*(.7+.66*position.z);
+     alpha*=step(cycle,.73)*(.13+.14*position.x)*(1.-.78*tail);
+     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+    }`,
+   fragmentShader:'varying float alpha;void main(){gl_FragColor=vec4(.72,.85,.97,alpha);}'
+ }))
+ // Tiny expanding rings and contact glints per impact.
+ const quads=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry())
+ quads.setAttribute('seed',new T.InstancedBufferAttribute(seeds,3))
+ const splash=new T.Mesh(quads,new T.ShaderMaterial({
+   uniforms:common,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   vertexShader:field+`
+    attribute vec3 seed;
+    varying vec2 offset;
+    void main(){
+     float cycle;
+     vec3 p=drop(seed,24.,cycle);
+     float age=max(0.,(cycle-.73)/.27);
+     offset=position.xy*2.;
+     p.xz+=offset*vec2(1.,-1.)*(.033+.115*age);
+     p.y+=.018;
+     alpha*=step(.73,cycle)*(1.-age)*.38;
+     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+    }`,
+   fragmentShader:`
+    varying vec2 offset;
+    varying float alpha;
+    void main(){
+      float d=length(offset);
+      float ring=1.-smoothstep(.04,.25,abs(d-.74));
+      gl_FragColor=vec4(.58,.79,1.,alpha*(ring+.5*max(0.,1.-d*3.)));
+    }`
+ }))
+ for(const o of [streaks,splash]){
+   o.visible=false;o.frustumCulled=false;scene.add(o)
+ }
+ let flash=false
+ return (t,c)=>{
+   const wet=c?.rain??0,f=c?.lightning??0
+   if(f>.2&&!flash)ctx.audio?.play('thunder',1,r()*1.4-.7)
+   flash=f>.05
+   streaks.visible=splash.visible=wet>.015
+   if(!streaks.visible)return
+   const count=scene.userData.fast?760:n
+   lines.setDrawRange(0,count*2)
+   quads.instanceCount=count
+   common.t.value=t;common.wet.value=Math.sqrt(wet)
+   common.glow.value=(1-.48*(c?.night??0)+1.55*f)*(scene.userData.fast?.83:1)
+ }
+}
+
+// A short-lived stress pattern marks the advancing fracture front before
+// the tumbling chips take over. All spokes end inside the original frame.
+function makeFracture(scene){
+ const geo=new T.BufferGeometry()
+ const line=new T.LineSegments(geo,new T.LineBasicMaterial({
+   color:0xcffaff,transparent:true,depthWrite:false,blending:T.AdditiveBlending
+ }))
+ const buf=new T.BufferAttribute(new Float32Array(16*7*2*6),3).setUsage(T.DynamicDrawUsage)
+ geo.setAttribute('position',buf)
+ scene.add(line);line.frustumCulled=false;line.visible=false
+ let life=0
+ function start(o,b){
+   const axis=b.max.x-b.min.x>b.max.z-b.min.z?'x':'z'
+   const p=o.clone(),q=o.clone(),start=o.clone()
+   let i=0
+   function point(v){buf.setXYZ(i++,v.x,v.y,v.z)}
+   for(let j=0;j<16;j++){
+     const angle=(j+r()*.46)*Math.PI/8,dx=Math.cos(angle),dy=Math.sin(angle)
+     const width=Math.min(((dx>0?b.max:b.min)[axis]-o[axis])/dx,
+       ((dy>0?b.max:b.min).y-o.y)/dy)
+     p.copy(o)
+     for(let k=0;k<7;k++){
+       const u=(k+.5+.5*r())/7
+       const w=width*u*u
+       const jitter=(r()-.5)*w*.19
+       q[axis]=T.MathUtils.clamp(o[axis]+dx*w+dy*jitter,b.min[axis],b.max[axis])
+       q.y=T.MathUtils.clamp(o.y+dy*w-dx*jitter,b.min.y,b.max.y)
+       point(p);point(q)
+       if(k<5&&r()<.42){
+         start.copy(q)
+         start[axis]=T.MathUtils.clamp(q[axis]+dy*w*.3,b.min[axis],b.max[axis])
+         start.y=T.MathUtils.clamp(q.y-dx*w*.3,b.min.y,b.max.y)
+         point(q);point(start)
+       }
+       p.copy(q)
+     }
+   }
+   geo.setDrawRange(0,i);buf.needsUpdate=true;life=.185;line.visible=true
+ }
+ return {start,advance(dt){life-=dt;line.visible=life>0;line.material.opacity=Math.max(0,life/.185)**2*.86}}
+}
+
 function impactEffects(scene){
+ const fracture=makeFracture(scene)
  const atlas=impactAtlas()
  const helper=new T.Object3D(),axisZ=new V(0,0,1),axisY=new V(0,1,0)
  const normal=new V(),temp=new V(),vel=new V(),rot=new T.Quaternion(),hot=new T.Color(8,2.26,.17)
@@ -245,12 +380,18 @@ function impactEffects(scene){
     }
    }
   }
-  const amount=b?Math.ceil(n*1.55):blood?n*2:n
+  if(pane&&b)fracture.start(origin,b)
+  const amount=b?Math.ceil(n*(pane?2.46:1.55)):blood?n*2:n
   for(let i=0;i<amount;i++){
    const d=fragments.spawn(origin,b?range(2.2,5.4):blood?range(.24,.81):range(.55,1.32))
    if(b)d.p.set(range(b.min.x,b.max.x),range(b.min.y,b.max.y),range(b.min.z,b.max.z))
    d.v.set(range(-1,1),range(-.54,1.48),range(-1,1))
-   d.v.multiplyScalar(blood?2.38:b?3.19:2.15)
+   d.v.multiplyScalar(blood?2.38:pane?1.65:b?3.19:2.15)
+   if(b&&pane){
+     temp.copy(d.p).sub(origin)
+     d.v.addScaledVector(temp,2.6/(1+temp.lengthSq()))
+     d.v.y+=.62
+   }
    d.v.addScaledVector(dir,blood?range(-2.1,3.6):b?range(.6,3.5):0)
    if(!b&&!blood)d.v.addScaledVector(normal,range(.85,3))
    if(d.p.y<.1)d.v.y=Math.abs(d.v.y)
@@ -279,6 +420,10 @@ function impactEffects(scene){
      return false
     }
     d.v.y*=-.28;d.v.x*=.65;d.v.z*=.65;d.spin*=.49
+    if(d.pane&&d.v.y>1.15&&r()<.39){
+      const flash=puff(d.p,0,0xcae9ff,.165,.115,.98)
+      flash.tint.multiplyScalar(5)
+    }
     d.rest=d.v.y<.69
    }
    if(d.blood)d.q.setFromUnitVectors(axisZ,vel.copy(d.v).normalize())
@@ -316,6 +461,7 @@ function impactEffects(scene){
   sprite(mark,i,d,Math.min(.96,d.t))
  }
  function tick(dt){
+  fracture.advance(dt)
   solid.count=glass.count=0
   fragments.advance(dt,chunk)
   submit(solid,solid.count);submit(glass,glass.count)
@@ -324,6 +470,7 @@ function impactEffects(scene){
   submit(mark,decals.advance(dt,decal))
  }
  function reset(){
+  fracture.advance(1)
   for(let p of [fragments,streaks,motes,decals])p.clear()
   for(let b of batches)submit(b,0)
  }
@@ -344,26 +491,11 @@ export function effects(ctx){
  })
  const points=new T.Points(dust,new T.PointsMaterial({map:dustMap,size:.045,color:0xffd591,transparent:true,opacity:.68,depthWrite:false,blending:T.AdditiveBlending}))
  points.frustumCulled=false;scene.add(points)
- const rainGeo=new T.BufferGeometry(),drops=new Float32Array(6*690)
- for(let i=0;i<drops.length;i+=6){drops[i]=r()*28-14;drops[i+1]=r()*12;drops[i+2]=r()*28-14}
- rainGeo.setAttribute('position',new T.BufferAttribute(drops,3))
- const rain=new T.LineSegments(rainGeo,new T.LineBasicMaterial({transparent:true,opacity:.19,color:0xe5f1fc,depthWrite:false}))
- rain.visible=false;rain.frustumCulled=false;scene.add(rain)
+ const squall=makeSquall(ctx)
  function tick(dt,p,time){
-  const wet=T.MathUtils.smoothstep(Math.sin(time*.06-1.45),-.3,.72)
-  rain.visible=wet>0
-  if(rain.visible){
-    rain.material.opacity=wet*.14
-    rain.position.set(p.x,0,p.z)
-    for(let i=0;i<drops.length;i+=6){
-      drops[i+1]-=dt*(8+i%7);drops[i]+=dt*1.45
-      if(drops[i+1]<0){drops[i]=r()*28-14;drops[i+1]=12;drops[i+2]=r()*28-14}
-      drops[i+3]=drops[i]-.036;drops[i+4]=drops[i+1]+.24;drops[i+5]=drops[i+2]
-      const x=p.x+drops[i],z=p.z+drops[i+2]
-      if(Math.abs(x)<64&&Math.abs(z)<64&&Math.abs(x-36*Math.round(x/36))>8.5&&Math.abs(z-36*Math.round(z/36))>8)drops[i+4]=drops[i+1]=-1
-    }
-    rainGeo.attributes.position.needsUpdate=true
-  }
+  squall(time,ctx.climate)
+  points.material.opacity=.68*(1-.8*(ctx.climate?.rain??0))*(1-.84*(ctx.climate?.night??0))
+  points.visible=points.material.opacity>.035
   impacts.tick(dt)
   for(let i=0;i<puffs.length;i+=3){
    puffs[i]+=dt*(i%5*.17+.37);puffs[i+1]-=dt*(.33+i%7*.12)

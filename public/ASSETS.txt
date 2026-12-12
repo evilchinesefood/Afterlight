@@ -7,6 +7,7 @@ Original work
 -------------
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
 
+* Version 1.3 — original sky.js, wet.js, night.js and reclaim.js for lighting, wet streets, reflection shaders, vegetation and barricades. Additional original facial geometry, shaders, weather, synthesized thunder, movement and effects. Distant calls reuse the credited voice bank.
 * src/infected.js and horde.js — modular character meshes, materials, outfits, skeletal poses and animation, procedural stains and shadows.
 * src/view.js — three original fictional first-person gun models, gloves, wrist gear, sleeves and hand animations. Procedural brushed-steel, patina, wood, fabric, wear and normal maps, painted labels and optic textures. Original additive flash, streaks, drifting smoke and ejection meshes.
 * src/buildings.js — storefronts, architecture, interiors, furniture, decals, lettering and window atlas. The scanned surfaces listed below are CC0.

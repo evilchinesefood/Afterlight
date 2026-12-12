@@ -32,6 +32,7 @@ export function makeHorde(ctx) {
   casts.frustumCulled=false;casts.count=0;ctx.scene.add(casts)
   const matrix=new Matrix4(),scale=new Vector3()
   function groundShadows(){
+    casts.material.opacity=.56-.46*(ctx.climate?.night||0)
     shadow.count=casts.count=list.length
     for(let i=0;i<list.length;i++){
       const {root,corpse}=list[i],p=root.position
@@ -50,6 +51,23 @@ export function makeHorde(ctx) {
   }
   const paths=makePaths(ctx)
   let spawnTime=0, spawnIndex=0, wasSiege=false
+  let nextCall=0,replyTime=0,fromSide=1
+  // A scream is answered across the district before a new group arrives.
+  function distantVoices(dt,pressure) {
+    if(pressure<.17){nextCall=replyTime=0;return}
+    const muffled=ctx.sheltered?.52:1
+    nextCall-=dt
+    if(nextCall<=0){
+      fromSide=random(.48,.86)*(fromSide>0?-1:1)
+      ctx.audio.play('attack',muffled*(.21+.19*pressure),fromSide)
+      replyTime=random(1.05,1.75)
+      nextCall=random(13,21)-5*pressure
+      if(!ctx.sheltered)spawnTime=Math.min(spawnTime,1.8)
+    }else if(replyTime>0&&(replyTime-=dt)<=0){
+      ctx.audio.play('growl',muffled*.24,-fromSide)
+      ctx.audio.play('groan',muffled*.29,-.38*fromSide)
+    }
+  }
   const origin=new Vector3(), direction=new Vector3()
   const dispose=actor=>{
     ctx.scene.remove(actor.root)
@@ -90,6 +108,7 @@ export function makeHorde(ctx) {
     for (const z of spares) dispose(z)
     list.length=spares.length=0
     wasSiege=false
+    nextCall=replyTime=0
     spawnTime=4
     spawnIndex=0
     paths.reset()
@@ -110,18 +129,20 @@ export function makeHorde(ctx) {
     while(spares.length+list.length<17)spares.push(createInfected(base+spares.length))
     groundShadows()
   }
-  function replenish(player,difficulty,siege) {
+  function replenish(player,difficulty,siege,pressure) {
     // Replace far stragglers beyond the active district. Bias arrivals
     // toward the road to the north, then surround the forest beacon.
-    const d=siege?random(14,21):random(22,32)
+    const d=siege?random(14,21):random(22,32)-pressure*3
+    const hidden=ctx.sheltered&&!siege
     for(let i=0;i<16;i++) {
       const a=spawnIndex%3===1||siege?random(0,TAU):random(-1.4,1.4)
       const x=player.x+Math.sin(a)*d,z=player.z-Math.cos(a)*d
       if(Math.abs(x)>122||Math.abs(z)>122||!ctx.clear(x,z,.45)) continue
+      if(hidden&&ctx.sites.some(site=>Math.abs(x-site.x)<10&&Math.abs(z-site.z)<10))continue
       if(list.some(o=>(o.root.position.x-x)**2+(o.root.position.z-z)**2<4)) continue
-      const runner=Math.random()<(siege?.48:.1+difficulty*.29)
+      const runner=Math.random()<(siege?.48:.1+difficulty*.29+pressure*.135)
       const v=runner?random(2.28,2.9):random(.99,1.61)
-      spawn(x,z,100+spawnIndex++,v,Math.atan2(player.x-x,player.z-z),siege?120:10)
+      spawn(x,z,100+spawnIndex++,v,Math.atan2(player.x-x,player.z-z),siege?120:hidden?0:10+pressure*7)
       return true
     }
     return false
@@ -133,7 +154,11 @@ export function makeHorde(ctx) {
   }
   function update(dt,time,player,siege,noise) {
     const difficulty=clamp(time/215,0,1)
-    const cap=siege?12:6+Math.floor(difficulty*5)
+    const {night=0,dusk=0}=ctx.climate||{}
+    const pressure=Math.max(.68*dusk,night)
+    const quiet=ctx.sheltered&&!siege&&noise>3.5
+    distantVoices(dt,pressure)
+    const cap=siege?12:Math.min(14,6+Math.floor(difficulty*5+pressure*4))
     if(siege&&!wasSiege) spawnTime=0
     wasSiege=siege
     const hear=noise<2.6
@@ -165,23 +190,23 @@ export function makeHorde(ctx) {
       z.cooldown-=dt
       z.pain=Math.max(0,z.pain-dt)
       z.stagger=Math.max(0,z.stagger-dt)
-      z.alert=Math.max(0,z.alert-dt)
+      z.alert=Math.max(0,z.alert-dt*(quiet?2.4:1))
       z.growl-=dt
-      if(siege||hear&&dist<39||dist<7.6)z.alert=15
+      if(siege||hear&&dist<39||dist<(quiet?2.2:7.6+night*4))z.alert=15
       let moveX=delX/dist,moveZ=delZ/dist
       const check=time>=z.nextCheck
       if(check) {
         z.nextCheck=time+random(.13,.23)
         // Sight and movement share the same local obstacle test.
         const open=paths.direct(p,moveX,moveZ,dist)
-        if(open&&dist<18+difficulty*5)z.alert=11
+        if(open&&dist<(quiet?6:18+difficulty*5+night*7))z.alert=11
         z.goal=open?null:paths.next(p,player)
       }
       const hunting=z.alert>0
       if(z.growl<=0&&dist<24) {
         const voice=hunting&&(dist<5||Math.random()<.44)?'growl':'groan'
         ctx.audio.play(voice,clamp(1.15-dist*.045,.14,1)*(z.goal?.62:1),ctx.pan(p))
-        z.growl=random(3.4,8.3)
+        z.growl=random(3.4,8.3)-night*.85
       }
       let speed=0
       if(hunting) {
@@ -193,7 +218,7 @@ export function makeHorde(ctx) {
             moveZ=ez/norm
           } else z.nextCheck=0
         }
-        speed=z.speed*(1+difficulty*.41+(siege?.34:0))
+        speed=z.speed*(1+difficulty*.41+(siege?.34:0)+night*(siege?.115:.28))
         speed*=1+Math.sin(z.age*4+z.wander)*.095
         if(z.attack===0&&z.cooldown<=0&&!z.stagger&&(dist<1.32||check&&z.goal)) {
           const wall=probe(p,moveX,moveZ,Math.min(1.04,dist))
@@ -206,13 +231,15 @@ export function makeHorde(ctx) {
         }
         if(z.attack>0) {
           const before=z.attack
-          z.attack+=dt/(z.speed>2?.76:.89)
+          z.attack+=dt*(1+night*.13)/(z.speed>2?.76:.89)
           if(z.attack>=.47&&before<.47) {
             // Recheck at contact so a dodge or a closing obstacle can save the player.
             if(z.wall) {
               const target=probe(p,z.swingX,z.swingZ,1.2)
               if(target&&target.box===z.wall) {
-                ctx.break(z.wall,z.speed>2?33:25,origin.clone().addScaledVector(direction,target.dist))
+                const braced=z.wall.kind==='barricade'
+                const damage=braced?(z.speed>2?16:12):(z.speed>2?33:25)
+                ctx.break(z.wall,damage,origin.clone().addScaledVector(direction,target.dist),direction)
                 if(z.wall.gone)paths.reset()
               }
             } else if(dist<1.54&&!probe(p,delX/dist,delZ/dist,dist)) {
@@ -221,7 +248,7 @@ export function makeHorde(ctx) {
           }
           if(z.attack>=1) {
             z.attack=0
-            z.cooldown=random(.48,.84)
+            z.cooldown=random(.48,.84)-night*.16
           }
         }
         if(z.attack||dist<.86||z.stagger)speed=0
@@ -253,13 +280,13 @@ export function makeHorde(ctx) {
       const wasX=p.x,wasZ=p.z
       ctx.move(p,vx*dt,vz*dt,bodyRadius)
       const actual=Math.hypot(p.x-wasX,p.z-wasZ)/(dt||1)
-      if(speed>0&&actual<.12)z.nextCheck=0
+      if(speed>0&&actual<.12)z.nextCheck=Math.min(z.nextCheck,time+.076)
       z.animate(time,actual,z.attack,z.pain/.27,0)
     }
     spawnTime-=dt
     if(active<cap&&spawnTime<=0&&list.length<17){
-      if(replenish(player,difficulty,siege))
-        spawnTime=siege?(active<7?.47:1.41):active<3?.81:random(2.64,4.21)-1.04*difficulty
+      if(replenish(player,difficulty,siege,pressure))
+        spawnTime=siege?(active<7?.47:1.41):active<3?.81:(random(2.64,4.21)-1.04*difficulty)*(1-.38*pressure)
       else spawnTime=.4
     }
     groundShadows()

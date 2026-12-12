@@ -217,6 +217,19 @@ function palette(ac, rnd) {
     mode(.003,1430,.092,.57,.004,-.4)
     mode(.019,2640,.087,.28,.005,-.45)
   })
+  // Broadband initial crack gives way to several low frequency fronts
+  // reflected off the hills. Separate tails overlap and pan in playback.
+  begin('thunder',4.45,.57,({rasp,mode})=>{
+    rasp(0,2100,.23,.24,.82,.002)
+    rasp(.005,380,.59,.69,.62,.008)
+    rasp(.022,103,.97,.85,.72,.026)
+    mode(.019,62,1.22,.18,.016,.92)
+    for(const [at,level] of [[.14,.81],[.35,.53],[.63,.42],[1.12,.51],[1.92,.28],[2.28,.19]]){
+      rasp(at,range(48,83),2.16,level,.91,.116)
+      rasp(at+.027,range(92,170),1.96,.57*level,.6,.075)
+      rasp(at+.06,range(218,426),1.62,.23*level,.55,.19)
+    }
+  })
   return clips
 }
 
@@ -281,8 +294,18 @@ export function makeAmbience(ac,bus,echoInput) {
     p.connect(ambient?scenery:bus);p.connect(reflections)
     source.start(ac.currentTime+delay)
   }
-  const last={}
+  const last={thunder:-10}
   function play(name,param=0,pan=0){
+    if(name==='thunder'){
+      // Multiple pulses can share a single audible thunderclap.
+      if(ac.currentTime-last.thunder>3.75){
+        last.thunder=ac.currentTime
+        const pitch=range(.78,1.09),delay=range(.28,1.14)
+        clip('thunder',.92,pan,pitch,delay,true)
+        clip('thunder',.36,-pan,pitch*.74,delay+.29,true)
+      }
+      return true
+    }
     if(!['glass','wood','stone','metal'].includes(name))return false
     const big=param>0
     const clock=name+Number(big)
@@ -290,7 +313,11 @@ export function makeAmbience(ac,bus,echoInput) {
     if(ac.currentTime-(last[clock]??-1)<(big?.035:.027))return true
     last[clock]=ac.currentTime
     const key=name+Number(big)+'-'+(rnd()<.5?0:1)
-    clip(key,.98,pan,range(.87,1.16))
+    clip(key,big&&name==='glass'?1.17:.98,pan,range(.87,1.16))
+    if(big&&name==='glass'){
+      clip('glass0-1',.51,pan+.46,1.18,.31)
+      clip('glass0-0',.32,pan-.5,1.33,.46)
+    }
     if(big)clip(name+'0-'+(rnd()<.5?0:1),.34,pan+range(-.4,.4),range(.62,.8),range(.12,.23))
     return true
   }
@@ -319,10 +346,10 @@ export function makeAmbience(ac,bus,echoInput) {
     event('siren',24,49,.61*(1-w))
     event('rattle',5.1,11.2,.77*(1-w))
     event('rook',10,26,.5-.21*w,2,.6)
-    event('thrush',5.5,13,w*.56)
+    event('thrush',5.5,13,w*.56*(1-r))
     event('cricket',2.4,5.1,w*.63,2,.9)
     event('branch',2.1,6.5,w*.71)
-    event('drip',.29,1.4,r*.62)
+    event('drip',.19,1.18,r*(indoors?.52:.82))
   }
   return {update,play}
 }

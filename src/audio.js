@@ -597,7 +597,7 @@ export function makeAudio(context) {
         emit(variant('step1',4),.53,pan,random(1.18,1.44))
         emit(variant('gear'),.32,pan,.81,.018,false)
         break
-      case 'glass': case 'wood': case 'stone': case 'metal':
+      case 'thunder': case 'glass': case 'wood': case 'stone': case 'metal':
         ambience.play(name,i,pan)
         break
       case 'hit': case 'kill':

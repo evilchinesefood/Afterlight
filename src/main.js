@@ -28,7 +28,7 @@ for(let i=0;i<74;i++){
  b.style.cssText='left:'+rnd()*96+'%;top:'+(42+rnd()*87)+'%;width:'+s+'px;height:'+s*.65+'px;animation-duration:'+(6+rnd()*13)+'s;animation-delay:-'+rnd()*20+'s'
  $('sparks').append(b)
 }
-$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1 2 3 / Wheel'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
+$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1 2 3 / Wheel'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Barricade / remove','B'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
 let saved={}
 try{saved=JSON.parse(localStorage.afterlight||"{}")}catch{}
 const opts=Object.assign({volume:65,sens:80,quality:'auto',showfps:false,muted:false},saved)

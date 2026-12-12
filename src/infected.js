@@ -78,7 +78,7 @@ function weathered() {
     // Each vertex belongs to one joint. The skeleton stays in model space,
     // so one matrix fetch replaces the standard four-way skinning blend.
     shader.vertexShader='attribute float stain; varying float stainLevel; varying float glint;\n'+shader.vertexShader
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nglint=step(uv.y,.02); stainLevel=stain;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nglint=step(abs(uv.y-.012),.0001); stainLevel=stain;')
       .replace('#include <skinbase_vertex>', 'mat4 jointMatrix = getBoneMatrix(skinIndex.x);')
       .replace('#include <skinnormal_vertex>', 'objectNormal = mat3(jointMatrix) * objectNormal;')
       .replace('#include <skinning_vertex>', 'transformed = (jointMatrix * vec4(transformed,1.)).xyz;');
@@ -90,7 +90,7 @@ function weathered() {
         vec3 dried = vec3(.103,.009,.006)*(.32+smear);
         diffuseColor.rgb = mix(diffuseColor.rgb, dried, wet*.92);
       #endif`).replace(
-      '#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glint*vec3(2.,1.15,.39);');
+      '#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glint*vec3(1.36,.68,.21);');
   };
   return shared;
 }
@@ -485,6 +485,31 @@ export function createInfected(seed=1) {
     }
   }
 
+  // Close-up details only. Broken capillaries, eyelid folds, sclera rings,
+  // chipped teeth and creases follow the curvature of the original skull.
+  const ash=tint(skin,.59), scar=tint(skin,.73);
+  for(const s of side){
+    const x=s*.035*breadth;
+    if(!oneEye||s!==woundSide){
+      limb(head,ash,[x-s*.017,.102,.117],[x,.109,.123],.0028,.0033,5);
+      limb(head,ash,[x,.109,.123],[x+s*.017,.104,.113],.0033,.002,5);
+      limb(head,bruise,[x-s*.014,.097,.118],[x,.089,.119],.0014,.0025,5);
+      limb(head,bruise,[x,.089,.119],[x+s*.017,.096,.115],.0025,.0014,5);
+      oval(head,0x533e28,x,.099,.125,.0036,.004,.0015,6);
+      oval(head,eye,x+.001,.101,.126,.0016,.0016,.001,5);
+    }
+    limb(head,scar,[s*.009,.136,.122],[s*.037,.145,.111],.002,.0011,5);
+    limb(head,ash,[s*.008,.147,.122],[s*.02,.155,.118],.0011,.0006,4);
+    limb(head,bruise,[s*.067,.118,.088],[s*.055,.098,.112],.0017,.0011,4);
+    limb(head,bruise,[s*.055,.098,.112],[s*.065,.078,.093],.0011,.0005,4);
+    limb(head,hollow,[s*.017,.061,.123],[s*.036,.046,.113],.0029,.0015,5);
+    limb(head,bruise,[s*.003,.054,.122],[s*.028,.048,.12],.004,.0024,5);
+    limb(jaw,clot,[s*.006,-.045,.108],[s*.033,-.046,.103],.005,.002,5);
+    if(s===woundSide){
+      limb(head,boneWhite,[x,.045,.114],[s*.05,.051,.106],.003,.001,5);
+      limb(head,raw,[s*.056,.063,.099],[s*.061,.058,.096],.0033,.0014,4);
+    }
+  }
   const geom=new T.BufferGeometry();
   geom.setAttribute('stain',new T.Float32BufferAttribute(stains,1));
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -522,7 +547,9 @@ export function createInfected(seed=1) {
   function animate(time,speed=0,attack=0,flinch=0,death=0) {
     const dt=Math.min(.12,Math.max(0,time-last));
     last=time;
-    cycle+=dt*(3.6+speed*2.63)*clamp(speed*1.4);
+    // Distance-driven stride with an uneven cadence on the injured side.
+    cycle+=dt*(3.1+speed*2.85)*clamp(speed*1.36)*(1-.105*injured*cos(cycle));
+    speed=poseSpeed+(speed-poseSpeed)*(1-Math.exp(-20*dt));
     poseSpeed=speed;poseAttack=attack;poseFlinch=flinch;poseDeath=death;
     pending=true;
   }
@@ -540,27 +567,32 @@ export function createInfected(seed=1) {
   function pose(time,speed,attack,flinch,death) {
     const blend=clamp(speed*1.4), run=clamp((speed-1.2)*.55);
     const sway=sin(cycle), breath=sin(time*3+gait), shake=sin(time*14+gait);
-    const strike=Math.pow(Math.max(0,sin(attack*Math.PI)),1.35);
+    // Withdraw first, snap forward near the contact frame, drag back.
+    const brace=sin(Math.PI*clamp(attack/.32));
+    const strike=clamp((attack-.19)/.28)*clamp((1-attack)/.53);
+    const planted=cos(cycle), limp=clamp(planted*injured)*blend;
+    const twitch=clamp((sin(time*1.77+gait)-.89)*10)*sin(18*time+gait);
     const reach=clamp((attack-.11)*2.65)*clamp((1-attack)*3.8);
     const recoil=flinch*.69;
     const fall=clamp(death*1.32);
     const dead=fall*fall*(3-2*fall);
     const active=1-dead;
-    const heightShift=.019+.041*blend*(1-sway*sway)+run*.036+strike*.105;
+    const heightShift=.012+.042*blend*sway*sway+.023*limp+run*.022+strike*.077;
     hips.position.y=(.945-heightShift+.005*breath)*active+.112*dead;
-    hips.position.z=-.17*dead+.13*strike;
-    hips.position.x=sway*.038*blend*active;
+    hips.position.z=-.17*dead+.13*strike-.044*brace;
+    hips.position.x=planted*.033*blend*active;
     hips.rotation.set(-dead*1.60,-sway*.133*blend*active,cos(cycle)*.043*blend*active);
-    spine.rotation.set((lurch+.075*run+.027*breath+.05*blend*cos(2*cycle)+strike*.39-recoil*.67)*active-.05*dead,
-      (sway*.31*blend+injured*(strike*.51+recoil*.42))*active,(tilt*.34+.057*sway+recoil*.17)*active);
-    head.rotation.set((-.78*lurch-.031+sin(time*2+gait)*.048+shake*.013-strike*.14-recoil*.42)*active+.15*dead,
-      (-sway*.18*blend+.081*breath+recoil*.35)*active+.59*dead*injured,
+    spine.rotation.set((lurch+.075*run+.027*breath+.05*blend*cos(2*cycle)+strike*.39-brace*.17-recoil*.67)*active-.05*dead,
+      (sway*.31*blend+injured*(strike*.51-brace*.28+recoil*.42))*active,(tilt*.34-.057*planted*blend-.066*limp*injured+recoil*.17)*active);
+    head.rotation.set((-.78*lurch-.031-.065*run-.045*limp+sin(time*2+gait)*.048+shake*.013-strike*.14-recoil*.42)*active+.15*dead,
+      (-sway*.18*blend+.081*breath+.13*twitch-.34*strike*injured+recoil*.35)*active+.59*dead*injured,
       (tilt+sin(time*3.8+gait)*.066+shake*.022+recoil*.29*injured)*active);
-    jaw.rotation.x=.028+hanging+.036*sin(time*5+gait)+.105*strike;
+    jaw.rotation.x=.036+hanging+(.043*sin(time*5+gait)+.056*twitch+.225*strike+.046*run)*active;
+    jaw.rotation.z=.044*injured+.027*breath*active;
     for(const {thigh,shin,foot,s} of legs) {
-      const phase=s*sway, raised=clamp(s*cos(cycle));
-      const swing=phase*(.36+.14*run)*blend;
-      const knee=.335+raised**2*blend*(.58+.31*run)+.24*strike;
+      const phase=s*sway, raised=clamp(-s*planted);
+      const swing=phase*(.36+.22*run)*blend*(s===injured?.87:1);
+      const knee=.286+raised**2*blend*(s===injured?.43:.64)+raised*.52*run+.24*strike+(s===injured?.14*limp:0);
       thigh.rotation.set((swing-knee*.56+.031*s)*active-(s===injured?.59:.19)*dead,
         .14*s,s*(.074+dead*.17));
       shin.rotation.x=knee*active+(s===injured?1.18:.39)*dead;
@@ -568,14 +600,14 @@ export function createInfected(seed=1) {
     }
     for(const {upper,lower,hand,s} of arms) {
       const lead=s===injured;
-      const swing=s*sway*(.41+run*.23)*blend;
+      const swing=-s*sin(cycle-.24)*(.41+run*.23)*blend;
       const rest=lead?.22:.77;
-      upper.rotation.set((-lurch-rest+swing+.11*breath+.08*shake*run-reach*(lead?1.25:.79)+recoil*.19)*active+.28*dead,
+      upper.rotation.set((-lurch-rest+swing+.11*breath+.08*shake*run+brace*(lead?.33:.12)-reach*(lead?1.25:.79)+recoil*.19)*active+.28*dead,
         -s*.12+strike*.49*injured,
         s*((.23+.083*breath+.08*blend+strike*.28)*active+(lead?.88:1.51)*dead));
       lower.rotation.set((-rest*.55-.28-.16*sin(cycle+s)-run*.18+reach*.16)*active-.17*dead,
         s*(.2+strike*.15),-s*(.14+strike*.16));
-      hand.rotation.set(.21+.16*sin(time*5+s)-reach*.61,s*.46,s*(.19+strike*.22));
+      hand.rotation.set(.21+.16*sin(time*5+s)-reach*.61+.21*twitch,s*.46,s*(.19+strike*.22));
     }
   }
   animate(0);

@@ -1,48 +1,14 @@
 import {makeTracers} from './tracers'
 import * as T from 'three'
 import {makeView} from './view'
-import {texture} from './world'
+import {sky} from './sky'
 const vec=(...a)=>new T.Vector3(...a)
-// Cool haze looking away from the light, amber scattering on the sunward horizon.
-function sky(scene){
- const noise=texture(512,(g,n)=>{
-   const pixels=g.createImageData(n,n)
-   for(let i=0;i<n*n;i++){
-    const x=Math.random()*255
-    pixels.data.set([x,x,x,255],4*i)
-   }
-   g.putImageData(pixels,0,0)
- })
- noise.wrapS=noise.wrapT=T.RepeatWrapping;noise.colorSpace=T.NoColorSpace
- const dome=new T.Mesh(new T.SphereGeometry(201,32,24),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{noiseMap:{value:noise}},
-  vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 dir;
-  uniform sampler2D noiseMap;
-  float noise(vec2 p){
-   vec2 d=fract(p);p=floor(p)+d*d*(3.-2.*d);
-   return texture2D(noiseMap,(p+.5)/512.).r;
-  }
-  void main(){
-    vec3 v=normalize(dir);
-    float h=max(v.y,0.);
-    float s=distance(v,normalize(vec3(-.127,.25,-1.)));
-    vec2 p=v.xz/(h+.08)*1.55;
-    float n=0.,a=.51;
-    for(int i=0;i<6;i++){n+=noise(p)*a;p=p*2.16+vec2(34.,76.);a*=.51;}
-    vec3 c=mix(vec3(1.12,.46,.18),vec3(.071,.17,.26),smoothstep(.03,.68,h));
-    c=mix(c,vec3(.13,.119,.105),smoothstep(.42,.76,n)*smoothstep(0.,.28,h));
-    c+=vec3(1.,.48,.135)*(.25/(s+.063)+11.*(1.-smoothstep(.044,.047,s)))*(1.3-n);
-    gl_FragColor=vec4(mix(vec3(.62,.37,.2),c,smoothstep(-.03,.14,h)),1.);
-  }`
- }))
- dome.layers.set(1);dome.frustumCulled=false;dome.renderOrder=1000;scene.add(dome)
- return dome
-}
 function post(renderer){
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
  const target=(depthBuffer=false)=>new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer})
  const frame=target(true),bloom=target(),blur=target()
+ const haze=target()
+ frame.depthTexture=new T.DepthTexture(1,1)
  const quad=new T.Mesh(new T.PlaneGeometry(2,2)),cam=new T.Camera()
  quad.frustumCulled=false
  const effect=(uniforms,frag)=>new T.ShaderMaterial({
@@ -53,7 +19,46 @@ function post(renderer){
  })
  // Use paired filter taps at quarter resolution. Pass two also gathers
  // bright sky through gaps between roofs and branches along the sun ray.
- const sunPos=vec(-.127,.25,-1).normalize(),lightAxis=vec()
+ const lightAxis=vec()
+ // Single scattering at quarter resolution. Stop each ray at the actual
+ // visible surface and compare samples against the cached sunlight depth.
+ const mist=effect({src:frame.depthTexture,solarDepth:null,shadowView:new T.Matrix4(),
+    cameraWorld:new T.Matrix4(),clipToEye:new T.Matrix4(),source:vec(),density:0,cloud:0,
+    tint:new T.Color(),clock:0,torch:0},`
+    #include <packing>
+    uniform sampler2D solarDepth;
+    uniform mat4 shadowView,cameraWorld,clipToEye;
+    uniform vec3 source,tint;
+    uniform float density,clock,cloud,torch;
+    void main(){
+      float depth=texture2D(src,v).x;
+      vec4 view=clipToEye*vec4(v*2.-1.,depth*2.-1.,1.);
+      vec3 travel=mat3(cameraWorld)*(view.xyz/view.w);
+      float span=min(length(travel),37.);
+      vec3 dir=normalize(travel);
+      vec3 from=cameraWorld[3].xyz;
+      vec3 stepRay=dir*(span/7.);
+      float start=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      vec3 samplePos=from+stepRay*start;
+      float light=0.,haze=0.;
+      for(int i=0;i<7;i++){
+        vec3 q=(shadowView*vec4(samplePos,1.)).xyz;
+        float vis=step(q.z,unpackRGBAToDepth(texture2D(solarDepth,q.xy)));
+        float band=sin(.38*samplePos.x+.19*samplePos.z+clock*.26);
+        float ground=1.-smoothstep(.1,5.1,samplePos.y+.6*band);
+        float scatter=(.16+ground*(.4+cloud*.48))*(.92+.08*band);
+        light+=scatter*vis;
+        haze+=scatter;
+        samplePos+=stepRay;
+      }
+      float forward=max(dot(dir,source),0.);
+      vec3 shafts=tint*(.19+.81*pow(forward,9.))*light;
+      float beam=1.-smoothstep(.01,.20,length((v-vec2(.5))*vec2(1.6,1.)));
+      vec3 fill=vec3(.16,.22,.27)*haze;
+      gl_FragColor=vec4((shafts+fill)*density*span*.143+
+        vec3(.016,.021,.024)*beam*torch*min(span*.14,1.),1.);
+    }
+ `)
  const glow=effect({src:frame.texture,axis:new T.Vector2(),first:1,sunUV:lightAxis},`
   uniform vec2 axis; uniform float first;
   uniform vec3 sunUV;
@@ -79,8 +84,8 @@ function post(renderer){
     }
     gl_FragColor=vec4(c,1.);
   }`)
- const grade=effect({src:frame.texture,light:bloom.texture,t:0,damage:0,strength:0,px:new T.Vector2()},`
- uniform sampler2D light;
+ const grade=effect({src:frame.texture,air:haze.texture,weaponZ:frame.depthTexture,light:bloom.texture,t:0,damage:0,strength:0,px:new T.Vector2()},`
+ uniform sampler2D light,air,weaponZ;
  uniform float t,damage,strength;
  uniform vec2 px;
  float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
@@ -99,7 +104,10 @@ function post(renderer){
  }
  void main(){
    vec3 c=texture2D(src,v).rgb;
-   if(strength>.0)c=antialias(c)+texture2D(light,v).rgb*strength;
+   if(strength>.0){
+     c=antialias(c)+texture2D(light,v).rgb*strength;
+     if(texture2D(weaponZ,v).x>.99995)c+=texture2D(air,v).rgb;
+   }
    vec2 uv=v-.5;
    float r=dot(uv,uv);
    c*=1.035-.88*r;
@@ -165,7 +173,7 @@ function post(renderer){
  }
  const pass=(mat,out)=>{quad.material=mat;renderer.setRenderTarget(out);renderer.render(quad,cam)}
  return {
-  resize(w,h){frame.setSize(w,h);for(let r of [blur,bloom])r.setSize(Math.ceil(w/4),Math.ceil(h/4))},
+  resize(w,h){frame.setSize(w,h);for(let r of [blur,bloom,haze])r.setSize(Math.ceil(w/4),Math.ceil(h/4))},
   begin(){renderer.setRenderTarget(frame);renderer.clear()},
   bake(scene,camera){
     // Even guard bands put the unrotated samples on exact pixel centers.
@@ -185,7 +193,21 @@ function post(renderer){
   },
   fits,
   restore(flash){restore.uniforms.flash.value=flash;pass(restore,frame)},
-  end(t,damage,low,camera){
+  atmosphere(camera,sun,axis,climate,time,torch){
+    if(!sun.shadow.map)return
+    const u=mist.uniforms
+    u.solarDepth.value=sun.shadow.map.texture
+    u.shadowView.value.copy(sun.shadow.matrix)
+    u.cameraWorld.value.copy(camera.matrixWorld)
+    u.clipToEye.value.copy(camera.projectionMatrixInverse)
+    u.source.value.copy(axis)
+    u.density.value=.0036+climate.fog*.003
+    u.tint.value.copy(sun.color).multiplyScalar(sun.intensity*.24)
+    u.clock.value=time;u.torch.value=+torch;u.cloud.value=climate.fog
+    pass(mist,haze)
+    renderer.setRenderTarget(frame)
+  },
+  end(t,damage,low,camera,sunPos,climate){
     let u=glow.uniforms
     if(!low){
      lightAxis.copy(sunPos).transformDirection(camera.matrixWorldInverse)
@@ -194,6 +216,7 @@ function post(renderer){
        const u=.5+.5*lightAxis.x*e[0]/depth,v=.5+.5*lightAxis.y*e[5]/depth
        lightAxis.set(u,v,1-T.MathUtils.smoothstep(Math.max(Math.abs(u-.5),Math.abs(v-.5)),.42,.55))
      }else lightAxis.z=0
+     lightAxis.z*=1-climate.night*.96
      u.src.value=frame.texture;u.axis.value.set(1/blur.width,0);u.first.value=1;pass(glow,blur)
      u.src.value=blur.texture;u.axis.value.set(0,1/blur.height);u.first.value=0;pass(glow,bloom)
     }
@@ -212,13 +235,13 @@ export function display(canvas,opts){
  const scene=new T.Scene(),hands=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.046,230),fp=new T.PerspectiveCamera(64,1,.01,5)
  scene.fog=new T.FogExp2(0xe1ab7f,.0188)
  const sun=new T.DirectionalLight(0xffb66c,3.38)
- scene.add(sun,sun.target,new T.HemisphereLight(0xcedeef,0x9c9079,1.54))
+ const skyLight=new T.HemisphereLight(0xcedeef,0x9c9079,1.54)
+ scene.add(sun,sun.target,skyLight)
  sun.castShadow=true
  Object.assign(sun.shadow.camera,{near:.5,far:145,left:-37,right:37,top:37,bottom:-37})
  sun.shadow.mapSize.setScalar(startFast?1024:2048);sun.shadow.bias=-.00032;sun.shadow.normalBias=.035
- const dome=sky(scene)
- const haze=new T.Color(0x8ca6ae),gold=new T.Color(0xe2a773),fwd=vec()
- const lamp=new T.SpotLight(0xfff1d7,0,32,.48,.72,1.3)
+ const dome=sky(scene,sun,skyLight),fwd=vec()
+ const lamp=new T.SpotLight(0xfff1d7,0,35,.5,.76,1.36)
  scene.add(lamp,lamp.target)
  for(const o of scene.children)if(o.isLight)o.layers.enable(1)
  camera.layers.enable(1)
@@ -229,7 +252,7 @@ export function display(canvas,opts){
  let scale=software?.55:1,low=startFast,elapsed=0,count=0,lastX=1e3,lastZ=1e3
  let cached=false,steady=0,previousW=0,previousH=0
  const origin=vec(),rotation=new T.Quaternion()
- let lastTorch,previousQuality,cachedFov,spare=0
+ let lastTorch,previousQuality,cachedFov,spare=0,bakedAt=-10,bakedWeather=-1
  function render(state){
    const {dt,rawDt=dt,time,damage,flash,aim,torch}=state
    const adaptive=opts.quality==='auto'
@@ -276,9 +299,7 @@ export function display(canvas,opts){
          if(tex.image)tex.needsUpdate=true
        }
      })
-     scene.fog.density=low?.029:.0188
      camera.far=low?56:230
-     dome.scale.setScalar(low?.275:1)
    }
    const ratio=opts.quality==='high'?Math.min(1.5,devicePixelRatio):
      opts.quality==='low'?Math.min(.55,900/innerWidth):Math.min(scale,(low?900:1680)/innerWidth)
@@ -288,16 +309,19 @@ export function display(canvas,opts){
    camera.aspect=fp.aspect=innerWidth/innerHeight
    camera.fov=72-17*aim;camera.updateProjectionMatrix();fp.updateProjectionMatrix()
    const p=camera.position
-   if(Math.hypot(p.x-lastX,p.z-lastZ)>10||renderer.shadowMap.needsUpdate){
+   camera.getWorldDirection(fwd)
+   const shifted=dome.update(state,camera,fwd,low)
+   const climate=scene.userData.climate
+   if(shifted||Math.hypot(p.x-lastX,p.z-lastZ)>10||renderer.shadowMap.needsUpdate){
     lastX=p.x;lastZ=p.z
-    sun.target.position.set(p.x,0,p.z);sun.position.copy(sun.target.position).add(vec(-20,32,-58))
+    sun.target.position.set(p.x,0,p.z);sun.position.copy(sun.target.position).addScaledVector(dome.axis,68)
     renderer.shadowMap.needsUpdate=true
    }
-   lamp.position.copy(p);lamp.intensity=flash*52+(torch?39:0)
-   lamp.target.position.copy(p).add(camera.getWorldDirection(vec()))
-   camera.getWorldDirection(fwd)
-   scene.fog.color.copy(haze).lerp(gold,Math.pow(Math.max(0,-.13*fwd.x-.98*fwd.z),2))
-   dome.position.copy(p)
+   const beam=torch?40+climate.night*29:0
+   lamp.position.copy(p);lamp.intensity=flash*52+beam
+   lamp.target.position.copy(p).add(fwd)
+   const weather=climate.night*1.3+climate.dusk*.3+climate.outage*.3+climate.fog*.45+climate.rain*.75+(climate.lightning||0)*2
+   if(cached&&(Math.abs(time-bakedAt)>1.15||Math.abs(bakedWeather-weather)>.075))cached=false
    const muzzle=view.update(state)
    tracers.advance(dt,muzzle,w,h)
    const stationary=low&&!renderer.shadowMap.needsUpdate&&lastTorch===torch&&
@@ -316,9 +340,10 @@ export function display(canvas,opts){
      origin.copy(p);rotation.copy(camera.quaternion)
      lastTorch=torch;previousW=w;previousH=h
      if(steady>=2){
-       lamp.intensity=torch?39:0
+       lamp.intensity=beam
        fx.bake(scene,camera)
-       lamp.intensity=flash*52+(torch?39:0)
+       lamp.intensity=flash*52+beam
+       bakedAt=time;bakedWeather=weather
        cached=true;cachedFov=camera.fov
      }
    }
@@ -329,8 +354,9 @@ export function display(canvas,opts){
    }
    renderer.render(scene,camera)
    camera.layers.enable(1)
+   if(!low)fx.atmosphere(camera,sun,dome.axis,climate,time,torch)
    renderer.clearDepth();renderer.render(hands,fp)
-   fx.end(time,damage,low,camera)
+   fx.end(time,damage,low,camera,dome.axis,climate)
  }
  return {renderer,camera,scene,render,tracers}
 }

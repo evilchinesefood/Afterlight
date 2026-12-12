@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {reclaim} from './reclaim'
 
 // The atlas holds two hand-grown branch cutouts, two tufts and a distant fir.
 // Each branch is a pair of crossed cards extending along its actual growth axis.
@@ -127,7 +128,7 @@ function distantMesh(){
 
 // Keep a local list for each stand. When the view changes, narrow only this
 // small list to the view frustum. Keep offscreen casters for shadow updates.
-function batch(scene,geometry,material,entries,radius,shadow) {
+function batch(scene,geometry,material,entries,radius,shadow,minRadius=0) {
   const mesh=new T.InstancedMesh(geometry,material,entries.length)
   mesh.layers.set(1)
   mesh.castShadow=shadow
@@ -136,25 +137,45 @@ function batch(scene,geometry,material,entries,radius,shadow) {
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(mesh)
   geometry.computeBoundingSphere()
-  const nearby=[],sphere=new T.Sphere()
+  // The city and forest share thousands of tufts. Query only occupied
+  // local cells for dense layers and store the culling spheres once.
+  const nearby=[],sphere=new T.Sphere(),cells=entries.length>400?new Map():null
+  const cellKey=(x,z)=>x+z*2048
+  for(const entry of entries){
+    if(!entry.bounds)entry.bounds=geometry.boundingSphere.clone().applyMatrix4(entry.matrix)
+    if(!cells)continue
+    const key=cellKey(Math.floor(entry.x/16),Math.floor(entry.z/16))
+    if(!cells.has(key))cells.set(key,[])
+    cells.get(key).push(entry)
+  }
   function gather(x,z) {
     nearby.length=0
-    for(const entry of entries) {
-      const dx=entry.x-x,dz=entry.z-z
-      if(dx*dx+dz*dz>radius*radius*(scene.userData.fast?.37:1)) continue
-      // The outer stands are occluded by downtown high-rises in the interior.
-      if(Math.abs(x)<48 && Math.abs(z)<48 && radius>60) {
-        if(Math.abs(entry.x)>72 && Math.abs(dz)>17) continue
-        if(Math.abs(entry.z)>72 && Math.abs(dx)>17) continue
+    const k=scene.userData.fast?.64:1,reach=radius*k
+    const r2=reach*reach,min2=(minRadius*k)**2
+    const downtown=Math.abs(x)<48 && Math.abs(z)<48 && radius>60
+    function pick(list){
+      for(const entry of list){
+        const dx=entry.x-x,dz=entry.z-z,dd=dx*dx+dz*dz
+        if(dd>r2||min2>0&&dd<=min2)continue
+        if(downtown){
+          if(Math.abs(entry.x)>72 && Math.abs(dz)>17)continue
+          if(Math.abs(entry.z)>72 && Math.abs(dx)>17)continue
+        }
+        nearby.push(entry)
       }
-      nearby.push(entry)
+    }
+    if(!cells){pick(entries);return}
+    for(let i=Math.floor((x-reach)/16);i<=Math.floor((x+reach)/16);i++)
+    for(let j=Math.floor((z-reach)/16);j<=Math.floor((z+reach)/16);j++){
+      const list=cells.get(cellKey(i,j))
+      if(list)pick(list)
     }
   }
   function show(frustum,eye) {
     let count=0
     for(const entry of nearby){
       if(frustum){
-        sphere.copy(geometry.boundingSphere).applyMatrix4(entry.matrix)
+        sphere.copy(entry.bounds)
         // Cover small camera changes, lateral steps, and moving foliage.
         sphere.radius+=1.15+.10*eye.distanceTo(sphere.center)
         if(!frustum.intersectsSphere(sphere))continue
@@ -337,10 +358,27 @@ export function forest(ctx) {
     const s=r(1.82,3.19),z=choice([-1,1])*r(68,127)
     put(litter,choice([-1,1])*r(2.14,5.65),z,s,1,new T.Color(0xc7bdb5),r(0,tau),s*r(.63,1.23),.003)
   }
+  sets.push(...reclaim(ctx,batch,put,tufts,shrubs))
   sets.push(batch(ctx.scene,new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),leafMat,litter,23,false))
   for(const [needles,trunks,crowns] of [[false,oakWood,oak],[true,firWood,fir]]) {
     const [trunk,leaves]=treeMesh(r,needles)
-    sets.push(batch(ctx.scene,trunk,bark,trunks,90,true),batch(ctx.scene,leaves,foliage,crowns,90,true))
+    // The second tier retains the canopy silhouette and original UVs but
+    // drops the roots, small branches and one of each pair of crossed cards.
+    const stem=builder()
+    const points=[],trunkPos=trunk.attributes.position
+    for(const i of [0,2,4,6]){
+      points.push(v(0,0,0).fromBufferAttribute(trunkPos,i*9).lerp(v(0,0,0).fromBufferAttribute(trunkPos,i*9+4),.5))
+    }
+    stem.limb(points,[.32,.2,.12,.024],5)
+    const canopy=new T.BufferGeometry(),tri=[]
+    canopy.attributes={...leaves.attributes}
+    for(let i=0;i<leaves.index.count;i+=12){
+      const start=i+(i%36===0?6:0)
+      for(let j=start;j<start+6;j++)tri.push(leaves.index.getX(j))
+    }
+    canopy.setIndex(tri)
+    sets.push(batch(ctx.scene,trunk,bark,trunks,46,true),batch(ctx.scene,leaves,foliage,crowns,46,true))
+    sets.push(batch(ctx.scene,stem.finish(),bark,trunks,90,true,46),batch(ctx.scene,canopy,foliage,crowns,90,true,46))
   }
   sets.push(batch(ctx.scene,distantMesh(),foliage,distant,100,false))
   sets.push(batch(ctx.scene,plantMesh(r,false),foliage,tufts,30,true))

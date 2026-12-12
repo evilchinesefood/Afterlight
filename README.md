@@ -2,6 +2,12 @@
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 16 enterable ground-floor shops surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
+## 1.3 · Nightfall
+
+Greyhaven now starts at 15:30. A full day lasts eight minutes. Lightning precedes thunder, the power grid fails by district, dusk screams herald a larger horde, and stormy nights give way to dawn. Check the clock and weather at the upper right. The flashlight has about 128 seconds of charge. Supply caches recharge it. Face an entrance within 2.55 metres and press B to place or recover boards. Shelter reduces exposure, but noise still draws a crowd. Doors can be breached.
+
+High graphics add shadow-aware volumetric scattering. Wet asphalt uses procedural reflected silhouettes and light streaks. New vegetation, facial detail, animated poses and camera motion are original. Street culling, cached static depth, offscreen animation and foliage filtering reduce redundant rendering. The collision grid now also handles ray queries.
+
 ## Version 1.2
 
 Performance mode now keeps the static scene in a slightly wider view while the player stands still. Small turns use the correct pixel and depth from that view. Translation, large rotations, lighting changes and damage to scenery trigger fresh views. Actors, hands, glass and particles are drawn live. The distant infected use simpler meshes chosen by projected size. The original nearby models are retained. Scenery is culled in tighter groups, and fewer details, joints and plants are processed outside the visible area.
@@ -48,7 +54,7 @@ Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. 
 
 Run `npm run capture` with the same server to capture the menu and staged gameplay views in shots. The development-only test interface is stripped from production. Captures use High quality at 1600 × 900.
 
-## Performance and capture
+## Version 1.2 performance and capture
 
 Enable the FPS counter in Settings. The following real-time runs used Chromium on Mesa llvmpipe with sound at 80%, a 1280 × 720 viewport and the Performance preset at 704 × 396. The figures are single runs on the same software renderer. The 60 FPS target was missed. Hardware-accelerated performance remains unverified.
 

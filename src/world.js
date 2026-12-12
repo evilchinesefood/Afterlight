@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {building} from './buildings'
 import {forest} from './forest'
+import {wetRoad} from './wet'
 import {street} from './street'
 const V=T.Vector3, PI=Math.PI
 export function texture(size,draw){
@@ -125,15 +126,28 @@ function collision(add){
   if(clear(x,p.z,r,lift))p.x=x
   if(clear(p.x,z,r,lift))p.z=z
  }
+ // Traverse the same six-metre cells used for walking, stopping at the
+ // nearest surface. This keeps a doorway check local even as the city grows.
+ let serial=0
  function cast(o,v,limit){
   ray.set(o,v)
-  let box=null,dist=limit
-  for(const b of boxes){
-   if(b.gone||o.x+dist<b.min.x||o.x-dist>b.max.x||o.z+dist<b.min.z||o.z-dist>b.max.z)continue
-   if(ray.intersectBox(b,hit)){
-     const d=hit.distanceTo(o)
-     if(d<dist){dist=d;box=b}
-   }
+  const id=++serial,sx=Math.sign(v.x),sz=Math.sign(v.z)
+  let x=Math.floor(o.x/6),z=Math.floor(o.z/6),box=null,dist=limit
+  const tx=sx?6/Math.abs(v.x):Infinity,tz=sz?6/Math.abs(v.z):Infinity
+  let ax=sx?(6*(x+(sx>0))-o.x)/v.x:Infinity
+  let az=sz?(6*(z+(sz>0))-o.z)/v.z:Infinity
+  for(;;){
+    for(const b of cells.get(x+1000*z)||empty){
+     if(b.gone||b.visit===id)continue
+     b.visit=id
+     if(ray.intersectBox(b,hit)){
+       const d=hit.distanceTo(o)
+       if(d<dist){dist=d;box=b}
+     }
+    }
+    if(Math.min(ax,az)>=dist)break
+    if(ax<az){ax+=tx;x+=sx}
+    else{az+=tz;z+=sz}
   }
   return box?{box,dist}:null
  }
@@ -177,6 +191,7 @@ function ground(ctx){
   return material
  }
  const asphalt=surface('asphalt_02',6,0xbcc2c7,.65),woodland=surface('forest_ground_04',5,0xb9aa94,.99),pavement=surface('concrete_pavement_02',3.6,0xd2d4d3,.88)
+ wetRoad(ctx,asphalt,pavement)
  asphalt.userData.ground=1;pavement.userData.ground=2;woodland.userData.ground=3
  const paint=texture(512,(g,s)=>{
    g.fillStyle='#fff';g.fillRect(0,0,s,s)

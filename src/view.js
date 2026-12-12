@@ -123,12 +123,13 @@ function relief(map,gain) {
 // In Performance mode one shared program handles all four finishes. The
 // directional key, fill, rim and impulse are interpolated across each face.
 // Keep the original color maps and scuffing, skipping the normal-map pass.
-function fastFinish(map,rim,flash){
+function fastFinish(map,rim,flash,ambient){
   return new T.ShaderMaterial({
-    uniforms:{finishMap:{value:map},rim:{value:rim},pulse:flash},
+    uniforms:{finishMap:{value:map},rim:{value:rim},pulse:flash,ambientTint:ambient},
     vertexColors:true,
     vertexShader:`
     uniform float rim, pulse;
+    uniform vec3 ambientTint;
     attribute float patina;
     varying vec2 atlas;
     varying vec3 base, glint;
@@ -143,8 +144,8 @@ function fastFinish(map,rim,flash){
       float shine=max(0.,dot(n,vec3(-.633,.583,.509)));
       shine*=shine; shine*=shine; shine*=shine;
       float warm=pulse*(.15+max(0.,-n.z));
-      base=color*(light+vec3(1.,.41,.06)*warm*1.8);
-      glint=rim*(vec3(.61,.75,1.)*(edge*edge*edge+.18*patina)
+      base=color*(light*ambientTint+vec3(1.,.41,.06)*warm*1.8);
+      glint=rim*(vec3(.61,.75,1.)*(edge*edge*edge+.18*patina)*ambientTint
         +vec3(.94,.68,.43)*(shine*shine+warm));
       atlas=uv;
       gl_Position=projectionMatrix*p;
@@ -161,6 +162,7 @@ function fastFinish(map,rim,flash){
 }
 function surfaces() {
   const smallMaterials=new Map(), smallBatches=new WeakMap(), pulse={value:0}
+  const ambient={value:vec(1,1,1)}
   const brushed=finish(false), twill=finish(true), wood=woodGrain()
   const normals=new Map([[brushed,relief(brushed,.0016)],[wood,relief(wood,.0022)],[twill,relief(twill,.006)]])
   function mat(map,shine,gloss,rim) {
@@ -169,7 +171,8 @@ function surfaces() {
     // Cool reflected sky line along the bevels, independent of world lights.
     m.onBeforeCompile=shader=>{
       shader.vertexShader='attribute float patina; varying float wear;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n wear=patina;')
-      shader.fragmentShader='varying float wear;\n'+shader.fragmentShader.replace('#include <lights_phong_fragment>',`
+      shader.uniforms.ambientTint=ambient
+      shader.fragmentShader='uniform vec3 ambientTint; varying float wear;\n'+shader.fragmentShader.replace('#include <lights_phong_fragment>',`
         #include <lights_phong_fragment>
         float grain = sampledDiffuseColor.r;
         material.specularShininess *= .46 + grain * 1.48;
@@ -184,16 +187,17 @@ function surfaces() {
         outgoingLight += ${rim}*(.31+.78*edgeLight)*skyTint*(grain+.14);
         outgoingLight += ${rim}*glint*vec3(.94,.69,.41)*(.22+.79*grain);
         outgoingLight += ${rim}*chip*vec3(.79,.74,.67);
+        outgoingLight *= ambientTint;
         outgoingLight += vec3(.003,.003,.004)*max(0., 1.+normal.y);
         #include <opaque_fragment>
       `)
     }
     m.customProgramCacheKey=()=>''+rim
-    smallMaterials.set(m,fastFinish(map,rim,pulse))
+    smallMaterials.set(m,fastFinish(map,rim,pulse,ambient))
     return m
   }
   return {
-    smallMaterials,smallBatches,pulse,
+    smallMaterials,smallBatches,pulse,ambient,
     steel:mat(brushed,0x96a2ad,54,.224),
     polymer:mat(brushed,0x535259,24,.047),
     wood:mat(wood,0x847063,30,.09),
@@ -1030,8 +1034,11 @@ export function makeView(camera) {
   })
   let fast=false
   let mx=0,my=0,phase=0,prevKick=0,prevId,age=2,previous=-1,lastTime=-1,side=0
+  let lateral=0,forward=0,followX=0,followZ=0,air=0,breath=0,exertion=0,sprint=0
+  const damp=T.MathUtils.damp
   const muzzle=vec(),ndc=vec()
-  function update({low=false,index=0,time=0,dt=.016,move=0,run=0,aim=0,kick=0,reload=0,swap=0,holster=0,flash=0,fireId,lookX=0,lookY=0,shove=0,heal=0}) {
+  function update({low=false,index=0,time=0,dt=.016,move=0,run=0,aim=0,kick=0,reload=0,swap=0,holster=0,flash=0,fireId,lookX=0,lookY=0,shove=0,heal=0,
+    airborne=false,landing=0,stamina=100,stride,strafe=0,advancing=0,climate,torch=false}) {
     if(fast!==low){
       fast=low
       for(const b of batches){
@@ -1039,18 +1046,44 @@ export function makeView(camera) {
         b.obj.material=fast?b.cheap:b.finish
       }
     }
-    for(let i=0;i<3;i++)models[i].body.visible=i===index
     const [x,y,z,yaw,pitch,sight,barrelY,barrelZ]=pose[index]
-    if(time<lastTime){fx.clear();prevId=undefined;age=2;mx=my=phase=0}
-    if(index!==previous)age=2
+    if(time<lastTime){
+      fx.clear();prevId=undefined;age=2;mx=my=phase=0
+      lateral=forward=followX=followZ=air=breath=exertion=sprint=0
+    }
+    if(index!==previous){
+      if(previous>=0)models[previous].body.visible=false
+      models[index].body.visible=true
+      age=2
+    }
     const event=fireId==null?kick>prevKick&&kick>.1:fireId!==prevId&&(prevId!=null||flash>0)
     if(event){age=0;side=rnd()-.48}
     else age+=dt
     lastTime=time;previous=index;prevId=fireId;prevKick=kick
-    mx=T.MathUtils.damp(mx,T.MathUtils.clamp(lookX,-45,45),15,dt)
-    my=T.MathUtils.damp(my,T.MathUtils.clamp(lookY,-45,45),15,dt)
-    phase+=dt*(8.9+run*4)*(.4+.6*move)
-    const free=1-aim, bob=move*free
+    // Mouse deltas accumulate per frame, so filter angular speed instead.
+    // Two response times let the hands trail and recover on a direction
+    // change without adding any delay to the camera or movement controls.
+    const rate=1/(60*Math.max(.003,dt))
+    mx=damp(mx,T.MathUtils.clamp(lookX*rate,-42,42),19,dt)
+    my=damp(my,T.MathUtils.clamp(lookY*rate,-42,42),19,dt)
+    lateral=damp(lateral,strafe*move,17,dt)
+    forward=damp(forward,advancing*move,17,dt)
+    followX=damp(followX,lateral,7,dt)
+    followZ=damp(followZ,forward,7,dt)
+    air=damp(air,+airborne,airborne?9:19,dt)
+    exertion=damp(exertion,Math.max(run,clamp((67-stamina)/67)),run?2.1:.67,dt)
+    breath+=dt*(1.48+exertion*1.94)
+    phase=stride??phase+dt*(8.49+run*4.1)*move
+    const free=1-aim
+    const breathe=(Math.sin(breath)-.13*Math.sin(2*breath))*(.21+.24*exertion)*(1-.46*move)
+    const plant=Math.cos(2*phase-.68)
+    const stepY=move*(.036-plant*.38-.17*Math.max(plant,0)**3)*(1+run*.61)
+    const stepX=Math.sin(phase-.45)*move*(.63+.39*run)
+    const lagX=lateral-followX,lagZ=forward-followZ
+    const land=clamp(landing)
+    const dip=(land*land-.34*land)*1.42
+    sprint=damp(sprint,run*move,run>sprint?16:24,dt)
+    run=sprint*free*free
     const stow=ease(holster,0,1), draw=ease(swap,.16,1)
     const drawSettle=beat(1-swap,.43,.78,1)
     const lower=stow+draw
@@ -1067,23 +1100,23 @@ export function makeView(camera) {
     const kickArc=.38+.62*ease(t,0,.091)
     const recoil=kickArc*(1-ease(t,.09,.73))-.117*beat(t,.51,.718,1.13)
     const slide=beat(t+.031,0,.087,.41)
-    const sway=(Math.sin(time*1.8)*.29+Math.sin(time*.64)*.16)*free
+    const sway=(Math.sin(breath-.84)*.18+Math.sin(time*.64)*.11)*free
     const pump=index===1?beat(age,.216,.34,.57):0
     const spread=Math.min(1,.97*camera.aspect)
     root.position.set(
-      (-8*impact+6*aid+free*((x+sway+Math.sin(phase)*move*(.71+.49*run)+mx*.034)*spread-2.71*run)
+      (-8*impact+6*aid+free*((x+sway+stepX+mx*.026-.37*lateral-1.19*lagX)*spread-2.71*run)
         +[-5.22,-5.3,-7.8][index]*load+reloadRock*1.44+side*recoil*1.1-7.7*draw+stow*7)*.01,
-      (5*impact-16*aid+free*y-aim*sight+Math.cos(time*2.3)*.216*free+Math.sin(phase*2)*bob*(.43+run*.34)-my*.032*free
+      (5*impact-16*aid+free*(y+breathe+stepY-my*.025+.57*air-dip-.47*lagZ)-aim*sight
         +recoil*.49-33*lower+[8.5,7.52,7.3][index]*load+cycle*1.5-run*4.77-1.35*pump+1.32*drawSettle)*.01,
-      (z-22*impact+recoil*[3.3,4.2,1.66][index]-aim*2.4-run*1.5-load*[4.3,8,10][index]+lower*2+3*pump)*.01
+      (z+free*(1.27*lagZ+.28*dip+.51*stepY)-22*impact+recoil*[3.3,4.2,1.66][index]-aim*2.4-run*1.5-load*[4.3,8,10][index]+lower*2+3*pump)*.01
     )
     root.rotation.set(
       -.1*recover-.32*aid+pitch*free+recoil*[.17,.143,.067][index]+[.202,.11,.15][index]*load
-        +.058*reloadRock-.032*cycle-.49*lower+.034*drawSettle-.21*run+my*.00036*free-.035*pump,
-      yaw*free*spread+[.42,.256,.29][index]*load+impact*.54+.35*run+mx*.00032*free
+        +.058*reloadRock-.032*cycle-.49*lower+.034*drawSettle-.21*run+free*(my*.00036+.007*breathe+.009*stepY-.024*dip+.029*air)-.035*pump,
+      yaw*free*spread+[.42,.256,.29][index]*load+impact*.54+.35*run+free*(mx*.00032+.018*lagX-.005*stepX)
         +.108*draw-.15*stow+side*recoil*.064+reloadRock*.043,
       -.043*free+(side*.09+.053)*recoil-[.85,1.12,.74][index]*load+.62*recover-.045*cycle
-        -.655*draw+.46*stow+.064*drawSettle+.22*run+Math.sin(phase)*bob*.026-.041*pump+.009*sway,
+        -.655*draw+.46*stow+.064*drawSettle+.22*run+free*(stepX*.025-.025*lateral-.034*lagX+.017*air)-.041*pump+.009*sway,
       'YXZ'
     )
     fingers(models[index],index,reload,age,slide)
@@ -1095,6 +1128,17 @@ export function makeView(camera) {
     light.position.set(-5,barrelY+3,barrelZ*.79)
     light.intensity=2.08*(1-ease(age,.022,.098))
     mats.pulse.value=light.intensity*.48
+    // Match the world exposure in both render paths. Keep the rim readable
+    // under moonlight and let nearby light impulses restore its warmer tint.
+    const night=(climate?.night||0)*(torch?.83:1)
+    const rain=climate?.rain||0
+    const sky=(climate?.lightning||0)*.84
+    const shade=1-mats.pulse.value
+    mats.ambient.value.set(
+      1-(night*.80+rain*.094)*shade+sky,
+      1-(night*.70+rain*.063)*shade+sky,
+      1-(night*.51+rain*.022)*shade+sky*1.12
+    )
     return ndc.copy(muzzle).applyMatrix4(camera.projectionMatrix)
   }
   return {update}
