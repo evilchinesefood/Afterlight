@@ -51,16 +51,33 @@ function post(renderer){
    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:'varying vec2 v;uniform sampler2D src;'+frag
  })
- const glow=effect({src:frame.texture,axis:new T.Vector2(),first:1},`
+ // Use paired filter taps at quarter resolution. Pass two also gathers
+ // bright sky through gaps between roofs and branches along the sun ray.
+ const sunPos=vec(-.127,.25,-1).normalize(),lightAxis=vec()
+ const glow=effect({src:frame.texture,axis:new T.Vector2(),first:1,sunUV:lightAxis},`
   uniform vec2 axis; uniform float first;
+  uniform vec3 sunUV;
+  vec3 tap(float i){
+    vec3 a=texture2D(src,v+axis*i).rgb;
+    return first>.5?max(a-.68,vec3(0.)):a;
+  }
   void main(){
-   vec3 c=vec3(0.);
-   for(int i=-5;i<=5;i++){
-    vec3 a=texture2D(src,v+axis*float(i)).rgb;
-    if(first>.5)a=max(a-.65,vec3(0.));
-    c+=a*(6.-abs(float(i)))/36.;
-   }
-   gl_FragColor=vec4(c,1.);
+    vec3 c=(6.*tap(0.)+9.*(tap(1.4444)+tap(-1.4444))+
+       5.*(tap(3.4)+tap(-3.4))+tap(5.)+tap(-5.))/36.;
+    if(first<.5&&sunUV.z>0.){
+      vec2 delta=sunUV.xy-v;
+      float dist=length(delta*vec2(1.5,1.));
+      if(dist<.72){
+        float scattered=0.;
+        for(int i=0;i<10;i++){
+          float t=(float(i)+.5)*.088;
+          vec3 s=texture2D(src,v+delta*t).rgb;
+          scattered+=min(1.6,s.r)*(.25+.75*t);
+        }
+        c+=vec3(1.,.6,.26)*scattered*.033*sunUV.z*(1.-smoothstep(.05,.72,dist));
+      }
+    }
+    gl_FragColor=vec4(c,1.);
   }`)
  const grade=effect({src:frame.texture,light:bloom.texture,t:0,damage:0,strength:0,px:new T.Vector2()},`
  uniform sampler2D light;
@@ -85,42 +102,98 @@ function post(renderer){
    if(strength>.0)c=antialias(c)+texture2D(light,v).rgb*strength;
    vec2 uv=v-.5;
    float r=dot(uv,uv);
-   c*=1.01-1.03*r;
+   c*=1.035-.88*r;
    c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
    c=pow(c,vec3(.47));
-   c=mix(vec3(lum(c)),c,1.12);
-   c+=vec3(-.022,.017,.026)*(1.-c);
-   c=1.04*c-.018;
+   c=mix(vec3(lum(c)),c,1.095);
+   c+=vec3(-.011,.018,.029)*(1.-c);
+   c=1.04*c-.013;
    c=mix(c,vec3(.78,.025,.01),min(.85,damage*(r*2.8+.04)));
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy+mod(t,120.),vec2(.06711056,.00583715))));
-   gl_FragColor=vec4(c+(grain-.5)*.027,1.);
+   gl_FragColor=vec4(c+(grain-.5)*.014,1.);
  }`)
- // Reuse static color and depth when the player holds a view. This pass still
- // renders live enemies, every impact and every first-person pose at frame rate.
+ // A slightly wider stationary view covers small head turns, aim and recoil.
+ // Project each new ray into the saved image. Correct its depth for the new
+ // camera's forward axis before drawing actors, debris and transparent panes.
  const still=target(true)
  still.depthTexture=new T.DepthTexture(1,1)
- const restore=effect({src:still.texture,z:still.depthTexture},`
+ const warp=new T.Matrix3(),basis=new T.Matrix3(),rot=new T.Matrix4()
+ const border=1.15
+ const restore=effect({src:still.texture,z:still.depthTexture,warp,flash:0,zfar:0},`
     uniform sampler2D z;
+    uniform float flash,zfar;
+    varying vec3 ray;
     void main(){
-      gl_FragColor=texture2D(src,v);
-      gl_FragDepth=texture2D(z,v).x;
+      vec2 p=ray.xy/ray.z*.5+.5;
+      vec3 color=texture2D(src,p).rgb;
+      float depth=texture2D(z,p).x;
+      float d=zfar+(depth-zfar)*ray.z;
+      if(flash>0.){
+        vec2 center=v-vec2(.56,.38);
+        float cone=max(0.,1.-dot(center,center)*3.);
+        float nearLight=smoothstep(.002,.019,zfar-d);
+        color+=vec3(.59,.25,.075)*(nearLight*cone*flash);
+      }
+      gl_FragColor=vec4(color,1.);
+      gl_FragDepth=clamp(d,0.,1.);
     }
  `)
+ restore.vertexShader=`
+    uniform mat3 warp;
+    varying vec3 ray;
+    varying vec2 v;
+    void main(){
+      v=uv;
+      ray=warp*vec3(position.xy,1.);
+      gl_Position=vec4(position.xy,0.,1.);
+    }`
  restore.depthTest=restore.depthWrite=true;restore.depthFunc=T.AlwaysDepth
+ const corner=vec()
+ function fits(camera){
+   // All four corners must be within the source rectangle. Projective maps
+   // preserve lines and here the whole view is in front of the saved camera.
+   const proj=camera.projectionMatrix.elements
+   warp.setFromMatrix4(rot.makeRotationFromQuaternion(camera.quaternion))
+   const m=warp.elements
+   for(let i=0;i<3;i++){m[i]/=proj[0];m[i+3]/=proj[5];m[i+6]*=-1}
+   warp.premultiply(basis)
+   for(let i=0;i<4;i++){
+     corner.set(i&1?1:-1,i&2?1:-1,1).applyMatrix3(warp)
+     if(Math.max(Math.abs(corner.x),Math.abs(corner.y))>corner.z*.995)return false
+   }
+   return true
+ }
  const pass=(mat,out)=>{quad.material=mat;renderer.setRenderTarget(out);renderer.render(quad,cam)}
  return {
   resize(w,h){frame.setSize(w,h);for(let r of [blur,bloom])r.setSize(Math.ceil(w/4),Math.ceil(h/4))},
   begin(){renderer.setRenderTarget(frame);renderer.clear()},
   bake(scene,camera){
-    still.setSize(frame.width,frame.height)
+    // Even guard bands put the unrotated samples on exact pixel centers.
+    const w=frame.width,h=frame.height
+    still.setSize(w+2*Math.ceil((border-1)*w/2),h+2*Math.ceil((border-1)*h/2))
     camera.layers.set(1)
+    const proj=camera.projectionMatrix.elements
+    proj[0]*=w/still.width;proj[5]*=h/still.height
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    basis.set(proj[0],0,0,0,proj[5],0,0,0,-1)
+    basis.multiply(warp.setFromMatrix4(rot.makeRotationFromQuaternion(camera.quaternion)).transpose())
+    restore.uniforms.zfar.value=camera.far/(camera.far-camera.near)
     renderer.setRenderTarget(still);renderer.clear()
     renderer.render(scene,camera)
+    camera.updateProjectionMatrix()
+    fits(camera)
   },
-  restore(){pass(restore,frame)},
-  end(t,damage,low){
+  fits,
+  restore(flash){restore.uniforms.flash.value=flash;pass(restore,frame)},
+  end(t,damage,low,camera){
     let u=glow.uniforms
     if(!low){
+     lightAxis.copy(sunPos).transformDirection(camera.matrixWorldInverse)
+     const e=camera.projectionMatrix.elements,depth=-lightAxis.z
+     if(depth>.22){
+       const u=.5+.5*lightAxis.x*e[0]/depth,v=.5+.5*lightAxis.y*e[5]/depth
+       lightAxis.set(u,v,1-T.MathUtils.smoothstep(Math.max(Math.abs(u-.5),Math.abs(v-.5)),.42,.55))
+     }else lightAxis.z=0
      u.src.value=frame.texture;u.axis.value.set(1/blur.width,0);u.first.value=1;pass(glow,blur)
      u.src.value=blur.texture;u.axis.value.set(0,1/blur.height);u.first.value=0;pass(glow,bloom)
     }
@@ -130,7 +203,11 @@ function post(renderer){
 }
 export function display(canvas,opts){
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false})
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=opts.quality==='low'?T.BasicShadowMap:T.PCFSoftShadowMap
+ // Avoid an expensive full-resolution first scene on CPU-based WebGL.
+ const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
+ const software=!!info&&/swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+ const startFast=opts.quality==='low'||(opts.quality==='auto'&&software)
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=startFast?T.BasicShadowMap:T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false;renderer.autoClear=false;renderer.info.autoReset=false
  const scene=new T.Scene(),hands=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.046,230),fp=new T.PerspectiveCamera(64,1,.01,5)
  scene.fog=new T.FogExp2(0xe1ab7f,.0188)
@@ -138,9 +215,9 @@ export function display(canvas,opts){
  scene.add(sun,sun.target,new T.HemisphereLight(0xcedeef,0x9c9079,1.54))
  sun.castShadow=true
  Object.assign(sun.shadow.camera,{near:.5,far:145,left:-37,right:37,top:37,bottom:-37})
- sun.shadow.mapSize.setScalar(opts.quality==='low'?1024:2048);sun.shadow.bias=-.00032;sun.shadow.normalBias=.035
+ sun.shadow.mapSize.setScalar(startFast?1024:2048);sun.shadow.bias=-.00032;sun.shadow.normalBias=.035
  const dome=sky(scene)
- const haze=new T.Color(0x91acb5),gold=new T.Color(0xe5aa72),fwd=vec()
+ const haze=new T.Color(0x8ca6ae),gold=new T.Color(0xe2a773),fwd=vec()
  const lamp=new T.SpotLight(0xfff1d7,0,32,.48,.72,1.3)
  scene.add(lamp,lamp.target)
  for(const o of scene.children)if(o.isLight)o.layers.enable(1)
@@ -149,30 +226,47 @@ export function display(canvas,opts){
  key.position.set(-.8,.7,-.4);fill.position.set(.7,.6,1)
  hands.add(fp,key,fill,new T.HemisphereLight(0xdeedff,0x806456,1.7))
  const view=makeView(fp),fx=post(renderer),tracers=makeTracers(scene,camera)
- let scale=1,low=false,avg=0,count=0,lastX=1e3,lastZ=1e3
+ let scale=software?.55:1,low=startFast,elapsed=0,count=0,lastX=1e3,lastZ=1e3
  let cached=false,steady=0,previousW=0,previousH=0
  const origin=vec(),rotation=new T.Quaternion()
- let fov=0,lastTorch
+ let lastTorch,previousQuality,cachedFov,spare=0
  function render(state){
-   const {dt,time,damage,flash,aim,torch}=state
-   if(opts.quality==='auto'&&dt>0){
-    avg+=dt;count++
-    if(count>36||count>5&&count/avg<24){
-     if(count/avg<54)scale=Math.max(.53,scale-(count/avg<24?.28:.1))
-     if(count/avg>59.8)scale=Math.min(1,scale+.03)
-     count=avg=0
-    }
+   const {dt,rawDt=dt,time,damage,flash,aim,torch}=state
+   const adaptive=opts.quality==='auto'
+   if(opts.quality!==previousQuality){
+     previousQuality=opts.quality
+     elapsed=count=spare=0
    }
-   low=opts.quality==='low'||(opts.quality==='auto'&&scale<.64)
+   // Short, fast drops under sustained load. Wait for several good windows
+   // before spending the gained headroom. Do not time loading or tab stalls.
+   if(adaptive&&rawDt>0&&rawDt<.25){
+     elapsed+=rawDt;count++
+     if((count>=9&&elapsed>.38)||count>=45){
+       const rate=count/elapsed
+       spare=rate>59.2&&!cached?spare+1:0
+       if(rate<52)scale=Math.max(.55,scale-(rate<30?.22:rate<43?.12:.06))
+       if(spare>=4){scale=Math.min(1,scale+.05);spare=0}
+       count=elapsed=0
+     }
+   }
+   low=opts.quality==='low'||(adaptive&&scale<(low?.75:.64))
+   state.low=low
    if(low!==scene.userData.fast){
      scene.userData.fast=low
+     cached=false;steady=0
+     renderer.shadowMap.needsUpdate=true
+     const size=low?1024:2048
+     if(sun.shadow.mapSize.x!==size){
+       sun.shadow.map?.dispose();sun.shadow.map=null
+       sun.shadow.mapSize.setScalar(size)
+       renderer.shadowMap.type=low?T.BasicShadowMap:T.PCFSoftShadowMap
+     }
      scene.traverse(obj=>{
        const mat=obj.material
        if(!mat||mat.userData.fast===low)return
        mat.userData.fast=low
-       if(mat.normalMap||mat.userData.normal){
-         mat.userData.normal ||= mat.normalMap
-         mat.normalMap=low?null:mat.userData.normal
+       if(mat.isMeshLambertMaterial||mat.isMeshStandardMaterial||mat.isMeshPhongMaterial){
+         if(mat.normalMap||mat.userData.normal){mat.userData.normal ||= mat.normalMap;mat.normalMap=low?null:mat.userData.normal}
          mat.needsUpdate=true
        }
        for(const tex of [mat.map,mat.roughnessMap]){
@@ -182,11 +276,12 @@ export function display(canvas,opts){
          if(tex.image)tex.needsUpdate=true
        }
      })
-     scene.fog.density=low?.036:.0188
-     camera.far=low?52:230
-     dome.scale.setScalar(low?.23:1)
+     scene.fog.density=low?.029:.0188
+     camera.far=low?56:230
+     dome.scale.setScalar(low?.275:1)
    }
-   let ratio=opts.quality==='high'?Math.min(1.5,devicePixelRatio):opts.quality==='low'?Math.min(.55,900/innerWidth):Math.min(scale,1680/innerWidth)
+   const ratio=opts.quality==='high'?Math.min(1.5,devicePixelRatio):
+     opts.quality==='low'?Math.min(.55,900/innerWidth):Math.min(scale,(low?900:1680)/innerWidth)
    const w=Math.max(1,Math.round(innerWidth*ratio)),h=Math.max(1,Math.round(innerHeight*ratio))
    if(w!==canvas.width||h!==canvas.height){renderer.setSize(w,h,false);fx.resize(w,h)}
    renderer.info.reset()
@@ -205,25 +300,37 @@ export function display(canvas,opts){
    dome.position.copy(p)
    const muzzle=view.update(state)
    tracers.advance(dt,muzzle,w,h)
-   const unchanged=low&&!renderer.shadowMap.needsUpdate&&flash===0&&lastTorch===torch&&
-     p.distanceToSquared(origin)<1e-7&&Math.abs(rotation.dot(camera.quaternion))>.999999985&&
-     Math.abs(camera.fov-fov)<.005&&previousW===w&&previousH===h
-   steady=unchanged?steady+1:0
-   if(!unchanged)cached=false
+   const stationary=low&&!renderer.shadowMap.needsUpdate&&lastTorch===torch&&
+     previousW===w&&previousH===h&&p.distanceToSquared(origin)<1e-6
+   // A flashlight follows the camera, so invalidate it on any visible turn.
+   const turn=Math.abs(rotation.dot(camera.quaternion))
+   if(!stationary||(torch&&turn<.999999985)){
+     cached=false;steady=0
+   }else if(cached&&aim>.96&&camera.fov<cachedFov-5){
+     // Once the zoom settles, sample details at the new pixel density.
+     cached=false;steady=2
+   }else if(cached&&!fx.fits(camera)){
+     cached=false;steady=0
+   }else if(!cached)steady=turn>.99985?steady+1:0
    if(!cached){
      origin.copy(p);rotation.copy(camera.quaternion)
-     fov=camera.fov;lastTorch=torch;previousW=w;previousH=h
+     lastTorch=torch;previousW=w;previousH=h
+     if(steady>=2){
+       lamp.intensity=torch?39:0
+       fx.bake(scene,camera)
+       lamp.intensity=flash*52+(torch?39:0)
+       cached=true;cachedFov=camera.fov
+     }
    }
-   if(steady>=2){
-     if(!cached){fx.bake(scene,camera);cached=true}
-     fx.restore();camera.layers.set(0)
+   if(cached){
+     fx.restore(flash);camera.layers.set(0)
    }else{
      fx.begin();camera.layers.enable(1)
    }
    renderer.render(scene,camera)
    camera.layers.enable(1)
    renderer.clearDepth();renderer.render(hands,fp)
-   fx.end(time,damage,low)
+   fx.end(time,damage,low,camera)
  }
  return {renderer,camera,scene,render,tracers}
 }

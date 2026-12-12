@@ -10,18 +10,42 @@ export function texture(size,draw){
 // Bake static surfaces in spatial batches. Each breakable owns ranges of indices
 // within the batch, so taking it out doesn't need new meshes or draw calls.
 function batcher(scene){
- const parts=new Map()
+ let forestView
+ const parts=new Map(),batches=[]
+ // Bound long, flat batches with boxes. Their enclosing spheres reach well
+ // beyond the building, submitting entire rooms that are out of view.
+ const frustum=new T.Frustum(),clip=new T.Matrix4()
+ scene.onBeforeRender=(renderer,scene,camera)=>{
+   const shadow=renderer.shadowMap.needsUpdate
+   clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+   frustum.setFromProjectionMatrix(clip)
+   if(camera.layers.isEnabled(1))forestView(camera,frustum,shadow)
+   const threshold=renderer.domElement.height*camera.projectionMatrix.elements[5]*.028
+   for(const batch of batches){
+     const {mesh,box,detail}=batch
+     if(!mesh.layers.test(camera.layers))continue
+     mesh.visible=shadow||frustum.intersectsBox(box)
+     if(detail&&mesh.visible){
+       const geo=mesh.geometry
+       geo.drawRange.count=geo.index.count-(!shadow&&box.distanceToPoint(camera.position)>threshold?detail:0)
+     }
+   }
+ }
  function add(object,box){
    object.updateMatrixWorld(true)
    object.traverse(o=>{
      if(!o.isMesh)return
      const p=new V().setFromMatrixPosition(o.matrixWorld)
-     const k=[o.material.id,Math.floor(p.x/36),Math.floor(p.z/36)].join()
+     // Keep pane trim out of the architecture batch. It must disappear the
+     // instant a window breaks, without redrawing the entire building.
+     const size=o.material.userData.cellSize||36
+     const k=[o.material.id,box?.kind==='glass',Math.floor(p.x/size),Math.floor(p.z/size)].join()
      if(!parts.has(k))parts.set(k,[])
      parts.get(k).push({o,box})
    })
  }
- function bake(){
+ function bake(foliage){
+  forestView=foliage
   for(const partsHere of parts.values()){
     const mat=partsHere[0].o.material
     let nv=0,ni=0
@@ -33,6 +57,9 @@ function batcher(scene){
     if(mat.map)attrs.uv=2
     if(mat.vertexColors)attrs.color=3
     for(const [name,n] of Object.entries(attrs))geo.setAttribute(name,new T.BufferAttribute(new Float32Array(nv*n),n))
+    // Keep small fixed details at the end of each index buffer. Breakable
+    // mesh ranges always stay contiguous and render at either distance.
+    let end=ni
     nv=ni=0
     for(let {o,box} of partsHere){
       const g=o.geometry,n=g.attributes.position.count,l=g.index?.count||n
@@ -46,15 +73,26 @@ function batcher(scene){
           else sub.applyNormalMatrix(new T.Matrix3().getNormalMatrix(o.matrixWorld))
         }
       }
-      for(let j=0;j<l;j++)idx[ni+j]=nv+(g.index?g.index.array[j]:j)
+      const detail=box?0:g.userData.detail||0
+      end-=detail
+      for(let j=0;j<l-detail;j++)idx[ni+j]=nv+(g.index?g.index.array[j]:j)
+      for(let j=0;j<detail;j++)idx[end+j]=nv+g.index.array[l-detail+j]
       if(box)box.ranges.push({ib,start:ni,original:idx.slice(ni,ni+l)})
-      ni+=l;nv+=n
+      ni+=l-detail;nv+=n
     }
     const mesh=new T.Mesh(geo,mat)
     mesh.castShadow=mesh.receiveShadow=!mat.transparent&&!mat.isMeshBasicMaterial
+    // Draw the uppermost road first. Skip shading the forest and pavement
+    // beneath it using the GPU's early depth test.
+    if(mat.userData.ground){
+      mesh.renderOrder=mat.userData.ground
+      mesh.castShadow=false
+    }
     // The performance path caches opaque scenery and ground decals separately.
     // Keep glazing live to composite correctly over moving actors inside.
     if(!partsHere.some(({box})=>box?.kind==='glass'))mesh.layers.set(1)
+    geo.computeBoundingBox()
+    batches.push({mesh,box:geo.boundingBox,detail:idx.length-end})
     mesh.matrixAutoUpdate=false;scene.add(mesh)
   }
   parts.clear()
@@ -119,9 +157,27 @@ function ground(ctx){
    t.anisotropy=4;if(s==='diff')t.colorSpace=T.SRGBColorSpace
    return t
   }
-  return new T.MeshStandardMaterial({map:map('diff'),normalMap:map('nor_gl'),roughnessMap:map('rough'),color:tint,roughness})
+  const material=new T.MeshStandardMaterial({map:map('diff'),normalMap:map('nor_gl'),roughnessMap:map('rough'),color:tint,roughness})
+  // The ground fills the lower half of the screen. Interpolate four depth
+  // comparisons here to keep long tree and car shadows soft in Basic mode.
+  material.onBeforeCompile=shader=>{
+   const source=T.ShaderChunk.shadowmap_pars_fragment.replace(
+     'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );',`
+       vec2 q=shadowCoord.xy*shadowMapSize-.5;
+       vec2 f=fract(q),du=1./shadowMapSize;
+       vec2 p=(floor(q)+.5)*du;
+       shadow=mix(
+         mix(texture2DCompare(shadowMap,p,shadowCoord.z),
+             texture2DCompare(shadowMap,p+vec2(du.x,0.),shadowCoord.z),f.x),
+         mix(texture2DCompare(shadowMap,p+vec2(0.,du.y),shadowCoord.z),
+             texture2DCompare(shadowMap,p+du,shadowCoord.z),f.x),f.y);
+     `)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',source)
+  }
+  return material
  }
  const asphalt=surface('asphalt_02',6,0xbcc2c7,.65),woodland=surface('forest_ground_04',5,0xb9aa94,.99),pavement=surface('concrete_pavement_02',3.6,0xd2d4d3,.88)
+ asphalt.userData.ground=1;pavement.userData.ground=2;woodland.userData.ground=3
  const paint=texture(512,(g,s)=>{
    g.fillStyle='#fff';g.fillRect(0,0,s,s)
    g.globalCompositeOperation='destination-out'
@@ -206,7 +262,6 @@ export function createWorld(scene){
    shadow(x,z,34,35);i++
  }
  street(ctx);relay(ctx)
- ctx.tickForest=forest(ctx)
- bake()
+ bake(forest(ctx))
  return ctx
 }

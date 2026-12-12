@@ -120,7 +120,47 @@ function relief(map,gain) {
   n.minFilter=T.LinearMipmapLinearFilter;n.magFilter=T.LinearFilter
   n.needsUpdate=true;return n
 }
+// In Performance mode one shared program handles all four finishes. The
+// directional key, fill, rim and impulse are interpolated across each face.
+// Keep the original color maps and scuffing, skipping the normal-map pass.
+function fastFinish(map,rim,flash){
+  return new T.ShaderMaterial({
+    uniforms:{finishMap:{value:map},rim:{value:rim},pulse:flash},
+    vertexColors:true,
+    vertexShader:`
+    uniform float rim, pulse;
+    attribute float patina;
+    varying vec2 atlas;
+    varying vec3 base, glint;
+    void main() {
+      vec4 p=modelViewMatrix*vec4(position,1.);
+      vec3 n=normalize(normalMatrix*normal);
+      float key=max(0.,dot(n,vec3(-.705,.617,-.353)));
+      float fill=max(0.,dot(n,vec3(.515,.441,.735)));
+      vec3 light=vec3(.48,.41,.36)+vec3(.06,.16,.27)*n.y
+        +vec3(.76,.56,.40)*key+vec3(.16,.19,.25)*fill;
+      float edge=1.-max(0., dot(n,normalize(-p.xyz)));
+      float shine=max(0.,dot(n,vec3(-.633,.583,.509)));
+      shine*=shine; shine*=shine; shine*=shine;
+      float warm=pulse*(.15+max(0.,-n.z));
+      base=color*(light+vec3(1.,.41,.06)*warm*1.8);
+      glint=rim*(vec3(.61,.75,1.)*(edge*edge*edge+.18*patina)
+        +vec3(.94,.68,.43)*(shine*shine+warm));
+      atlas=uv;
+      gl_Position=projectionMatrix*p;
+    }`,
+    fragmentShader:`
+    uniform sampler2D finishMap;
+    varying vec2 atlas;
+    varying vec3 base, glint;
+    void main(){
+      vec3 grain=texture2D(finishMap,atlas).rgb;
+      gl_FragColor=vec4(base*grain+glint*(.25+.95*grain.r)+.003,1.);
+    }`
+  })
+}
 function surfaces() {
+  const smallMaterials=new Map(), smallBatches=new WeakMap(), pulse={value:0}
   const brushed=finish(false), twill=finish(true), wood=woodGrain()
   const normals=new Map([[brushed,relief(brushed,.0016)],[wood,relief(wood,.0022)],[twill,relief(twill,.006)]])
   function mat(map,shine,gloss,rim) {
@@ -149,9 +189,11 @@ function surfaces() {
       `)
     }
     m.customProgramCacheKey=()=>''+rim
+    smallMaterials.set(m,fastFinish(map,rim,pulse))
     return m
   }
   return {
+    smallMaterials,smallBatches,pulse,
     steel:mat(brushed,0x96a2ad,54,.224),
     polymer:mat(brushed,0x535259,24,.047),
     wood:mat(wood,0x847063,30,.09),
@@ -176,6 +218,51 @@ function compact(geo) {
     for(let i=0;i<grid.count;i++) b.copyAt(grid.getX(i),a,i)
     geo.setAttribute(name,b)
   }
+}
+// Reuse each batch's full vertex buffer. At reduced resolution join the 24
+// innermost grid vertices of a rounded box with 12 bevels and 8 corners,
+// and skip every second ring sample on tubes and the knuckles.
+const bevel=[
+  37,86,21,57,25,90,58,89,10,73,26,53,41,22,69,38,6,85,54,9,74,42,70,5,
+  86,25,21,25,86,90,57,89,58,89,57,90,86,89,90,89,86,85,6,89,85,89,6,10,
+  73,74,69,74,70,69,57,26,25,26,57,53,25,26,21,26,22,21,26,73,69,22,26,69,
+  22,41,21,41,37,21,6,9,10,9,6,5,74,9,70,70,9,5,86,38,85,37,38,86,
+  54,57,58,57,54,53,54,74,73,54,73,53,9,54,10,54,58,10,70,42,69,42,41,69,
+  41,42,37,42,38,37,6,42,5,38,42,6
+]
+function simpleIndices(geometry) {
+  if(geometry.type==='RoundedBoxGeometry')return bevel
+  const out=[]
+  if(geometry.type==='SphereGeometry'){
+    const {widthSegments:w,heightSegments:h}=geometry.parameters
+    for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
+      const a=y*(w+1)+x,b=a+Math.min(w-x,2),c=a+2*(w+1),d=b+2*(w+1)
+      if(y)out.push(b,a,d)
+      if(y+2<h)out.push(a,c,d)
+    }
+    return out
+  }
+  if(geometry.type==='CylinderGeometry'&&geometry.parameters.radialSegments>=10){
+    const n=geometry.parameters.radialSegments,s=n+1
+    const top=2*s+n,bottom=top+2*n+1
+    for(let i=0;i<n;i+=2){
+      const j=Math.min(i+2,n)
+      out.push(i,i+s,j,i+s,j+s,j, top+i,top+j,top-n, bottom+j,bottom+i,bottom-n)
+    }
+    return out
+  }
+  return geometry.index.array
+}
+function lightweight(parts,g){
+  const indices=[]
+  let offset=0
+  for(const part of parts){
+    for(const index of simpleIndices(part))indices.push(index+offset)
+    offset+=part.attributes.position.count
+  }
+  const small=new T.BufferGeometry()
+  for(const [key,attribute] of Object.entries(g.attributes))small.setAttribute(key,attribute)
+  return small.setIndex(indices)
 }
 function batch(parent,mats) {
   const sets={}
@@ -224,6 +311,8 @@ function batch(parent,mats) {
   function bake(){
     for(const [name,parts] of Object.entries(sets)) {
       const mesh=new T.Mesh(mergeGeometries(parts),mats[name])
+      mats.smallBatches.set(mesh.geometry,lightweight(parts,mesh.geometry))
+      mesh.matrixAutoUpdate=false
       mesh.frustumCulled=false
       parent.add(mesh)
     }
@@ -331,7 +420,7 @@ function pistol(body,anim,mats){
   for(let j=0;j<5;j++)b.box(steel,ash,-3.64,-1.01,-3.46-j*.41,.16,.83,.14,0,.23)
   posts(s,-21.65,5.37,6.68,1.63)
   decal(anim,'V09 // VALE','▶  AFTERLIGHT   3309',10.31,2.07,-3.39,2.82,-11.25)
-  b.bake();s.bake()
+  s.bake();return b
 }
 
 function shotgun(body,pump,mats) {
@@ -410,7 +499,7 @@ function shotgun(body,pump,mats) {
   for(let i=0;i<12;i++)p.box(wood,0x894420,0,-1.19,-23.31-i*1.6,8.62,9.25,.96,.44)
   p.box(steel,black,0,-.87,-42.82,8.47,9.67,1.03,.45)
   posts(b,-65.12,1.15,8.05,1.74)
-  b.bake(); p.bake()
+  p.bake();return b
 }
 function carbine(body,mag,mats) {
   const b=batch(body,mats),m=batch(mag,mats)
@@ -538,7 +627,7 @@ function carbine(body,mag,mats) {
   b.box(steel,ink,-5.44,16.63,-9.31,.19,1.69,5.41,.1)
   decal(body,'P 14','| ||| | ||',4.06,1.49,-5.74,16.69,-9.31)
   for(let i=0;i<3;i++)b.box(polymer,orange,-2.36+i*.43,10.61,-1.87,.24,1.06,.13,0,0,0,-.29)
-  b.bake();m.bake()
+  m.bake();return b
 }
 
 // Continuous sleeve profile along the wrist-to-elbow axis. Each ring has
@@ -598,8 +687,8 @@ function sleeve(b,from,to,left){
   }
 }
 
-function hand(parent,mats,left,index) {
-  const b=batch(parent,mats), tight=index===0
+function hand(parent,mats,left,index,b=batch(parent,mats)) {
+  const tight=index===0
   const tan=0x806844, dark=0x302e29, suede=0x594e3e
   function seam(points,width=.065,thread=0x6c5a40){
     let c=new T.CatmullRomCurve3(points.map(v=>vec(...v)))
@@ -924,8 +1013,8 @@ export function makeView(camera) {
   root.scale.setScalar(.01)
   const models=[pistol,shotgun,carbine].map((create,i)=>{
     const body=group(root),anim=group(body),support=group(body)
-    create(body,anim,mats)
-    hand(body,mats,false,i)
+    const fixed=create(body,anim,mats)
+    hand(body,mats,false,i,fixed)
     hand(support,mats,true,i)
     body.visible=false
     const prop=reloadProps(body,mats,i)
@@ -934,9 +1023,22 @@ export function makeView(camera) {
   const fx=effects(camera,mats), flare=fireball(root)
   const light=new T.PointLight(0xffab4d,0,1.28,1.8)
   root.add(light)
+  const batches=[]
+  camera.traverse(o=>{
+    const small=mats.smallBatches.get(o.geometry)
+    if(small)batches.push({obj:o,detail:o.geometry,small,finish:o.material,cheap:mats.smallMaterials.get(o.material)||o.material})
+  })
+  let fast=false
   let mx=0,my=0,phase=0,prevKick=0,prevId,age=2,previous=-1,lastTime=-1,side=0
   const muzzle=vec(),ndc=vec()
-  function update({index=0,time=0,dt=.016,move=0,run=0,aim=0,kick=0,reload=0,swap=0,holster=0,flash=0,fireId,lookX=0,lookY=0,shove=0,heal=0}) {
+  function update({low=false,index=0,time=0,dt=.016,move=0,run=0,aim=0,kick=0,reload=0,swap=0,holster=0,flash=0,fireId,lookX=0,lookY=0,shove=0,heal=0}) {
+    if(fast!==low){
+      fast=low
+      for(const b of batches){
+        b.obj.geometry=fast?b.small:b.detail
+        b.obj.material=fast?b.cheap:b.finish
+      }
+    }
     for(let i=0;i<3;i++)models[i].body.visible=i===index
     const [x,y,z,yaw,pitch,sight,barrelY,barrelZ]=pose[index]
     if(time<lastTime){fx.clear();prevId=undefined;age=2;mx=my=phase=0}
@@ -992,6 +1094,7 @@ export function makeView(camera) {
     flare(event,age,index,barrelY,barrelZ,aim)
     light.position.set(-5,barrelY+3,barrelZ*.79)
     light.intensity=2.08*(1-ease(age,.022,.098))
+    mats.pulse.value=light.intensity*.48
     return ndc.copy(muzzle).applyMatrix4(camera.projectionMatrix)
   }
   return {update}

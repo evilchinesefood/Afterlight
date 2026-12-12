@@ -15,6 +15,7 @@ The following assets were created specifically for Afterlight. There is no exter
 * src/effects.js, tracers.js, render.js, map.js, main.js and style.css — caches, tracer ribbons, pooled particles and impact marks, debris, blood, rain, procedural sky, lighting, post effects, map, HUD and menu design.
 * src/audio.js — original Web Audio synthesis. Three sound sets for firing, ejection, casings, reloads, draws, holsters and empty clicks. Gear and surface footsteps, breathing, heartbeat, damage, jump, landing, shove, accents and feedback sounds. Generated stereo impulse response, room taps and mixer.
 * src/ambience.js — original Web Audio sound design. Wind, urban and forest beds, sirens, birds, insects, branches, weather, impacts and destruction for glass, masonry, wood and metal.
+* tests/report.mjs, compare.mjs and reports/1.1 and 1.2 — original comparison page and in-engine stills. The page uses the Anton font listed below.
 * tests/reel.mjs and mix.mjs — original in-engine sequence, titles and sound mix using the same assets and sound events as gameplay.
 * public/cover.png — original title artwork generated with OpenAI ImageGen for this project, subject to applicable OpenAI output terms https://openai.com/policies/terms-of-use/ . Only used on the menu.
 

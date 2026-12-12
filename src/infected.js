@@ -75,8 +75,13 @@ function weathered() {
   // Use a vertex attribute for unlit eyes so their intensity doesn't vary
   // when mipmaps blend the atlas down at a distance.
   shared.onBeforeCompile = shader => {
-    shader.vertexShader='attribute float stain; varying float stainLevel; varying float glint;\n'+shader.vertexShader.replace(
-      '#include <uv_vertex>', '#include <uv_vertex>\nglint=step(uv.y,.02); stainLevel=stain;');
+    // Each vertex belongs to one joint. The skeleton stays in model space,
+    // so one matrix fetch replaces the standard four-way skinning blend.
+    shader.vertexShader='attribute float stain; varying float stainLevel; varying float glint;\n'+shader.vertexShader
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nglint=step(uv.y,.02); stainLevel=stain;')
+      .replace('#include <skinbase_vertex>', 'mat4 jointMatrix = getBoneMatrix(skinIndex.x);')
+      .replace('#include <skinnormal_vertex>', 'objectNormal = mat3(jointMatrix) * objectNormal;')
+      .replace('#include <skinning_vertex>', 'transformed = (jointMatrix * vec4(transformed,1.)).xyz;');
     shader.fragmentShader='varying float stainLevel; varying float glint;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>', `#include <map_fragment>
       #ifdef USE_ROUGHNESSMAP
@@ -95,6 +100,7 @@ export function createInfected(seed=1) {
   const choose = arr => arr[(rnd()*arr.length)|0];
   const range = (a,b) => a+rnd()*(b-a);
   const bones=[], pos=[], stains=[], indices=[], joints=[], weights=[], colors=[], uv=[];
+  const mid=[], far=[];
   function bone(parent,x,y,z) {
     const b=new T.Bone();
     b.position.set(x,y,z);
@@ -133,6 +139,23 @@ export function createInfected(seed=1) {
     const baseV=b===spine?.131:b===head?.21:.789;
     uv.push(.34+u*.1+(xyz[0]+xyz[2]*.53)*scale,c===eye?.012:baseV+v*.02+xyz[1]*scale);
   };
+  // The coarser meshes share the original normals, stains, UVs and joints.
+  // Connect fewer rings and spokes, omitting subpixel trim and small wounds.
+  function reduced(out,first,n,rows,count,rings) {
+    let prev=first;
+    for(let k=1;k<rings;k++) {
+      const row=first+n*Math.round(k*(rows-1)/(rings-1));
+      for(let j=0;j<count;j++) {
+        const a=Math.round(j*n/count), b=Math.round((j+1)*n/count)%n;
+        out.push(prev+a,prev+b,row+b,prev+a,row+b,row+a);
+      }
+      prev=row;
+    }
+    for(let j=1;j<count-1;j++) {
+      const a=Math.round(j*n/count), b=Math.round((j+1)*n/count);
+      out.push(first,first+b,first+a,prev,prev+a,prev+b);
+    }
+  }
   // Horizontal contours from bottom to top. Each contour specifies vertical
   // offset, half width, half depth, front offset, side offset, and occlusion.
   function loft(b,c,rows,n=10,warp=null) {
@@ -155,6 +178,16 @@ export function createInfected(seed=1) {
     }
     const top=first+n*(rows.length-1);
     for(let i=1;i<n-1;i++) indices.push(first,first+i+1,first+i,top,top+i,top+i+1);
+    const width=rows.reduce((w,r)=>Math.max(w,r[1]),0);
+    const keep=c===eye || (c===hair && rows.length===2 && width>.012 && (first%3===0));
+    if(width>=.017 || keep) {
+      reduced(mid,first,n,rows.length,Math.max(4,Math.round(n*.65)),
+        rows.length<=4?rows.length:Math.ceil(rows.length*.64));
+    }
+    if(width>=.029 || keep) {
+      reduced(far,first,n,rows.length,Math.max(4,Math.round(n*.42)),
+        rows.length<=3?rows.length:Math.max(3,Math.round(rows.length*.45)));
+    }
   }
   function oval(b,c,x,y,z,w,h,d,n=8) {
     loft(b,c,[[-.94,.34],[-.58,.82],[0,1],[.6,.83],[.94,.34]].map(([t,r])=>
@@ -244,6 +277,11 @@ export function createInfected(seed=1) {
       }
       const m=first+i*2;
       if(i>0) indices.push(m-2,m,m+1,m-2,m+1,m-1);
+      if(i>0 && (i%2===0 || i===steps)) {
+        const prev=m-(i%2?2:4);
+        mid.push(prev,m,m+1,prev,m+1,prev+1);
+        if(steps>=5)far.push(prev,m,m+1,prev,m+1,prev+1);
+      }
     }
   }
   if(outfit==='vest') {
@@ -456,20 +494,51 @@ export function createInfected(seed=1) {
   geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geom.setIndex(indices);
   geom.computeVertexNormals();
+  // Preload all levels in one index buffer so transitions never upload data.
+  const starts=[0,indices.length,indices.length+mid.length];
+  const sizes=[indices.length,mid.length,far.length];
+  geom.setIndex(indices.concat(mid,far));
+  geom.setDrawRange(0,sizes[0]);
   const root=new T.SkinnedMesh(geom,weathered());
-  root.add(hips);
-  root.bind(new T.Skeleton(bones));
+  hips.updateMatrixWorld(true);
+  root.bindMode=T.DetachedBindMode;
+  root.bind(new T.Skeleton(bones),new T.Matrix4());
+  let level=0;
+  root.onBeforeRender=(renderer,scene,camera)=>{
+    const distance=camera.position.distanceTo(root.position);
+    const pixels=renderer.domElement.height*camera.projectionMatrix.elements[5]*height/(2*distance);
+    // Use projected size, including the extra magnification when aiming.
+    // Hysteresis prevents flicker at the two boundaries.
+    level=pixels>(level===0?116:130)?0:pixels>(level===2?65:57)?1:2;
+    geom.setDrawRange(starts[level],sizes[level]);
+  };
   root.receiveShadow=true;
   root.scale.setScalar(height/1.733);
   root.boundingSphere=new T.Sphere(new T.Vector3(0,.82,0),1.49);
   root.userData.appearance={hairstyle,outfit};
   const hanging=range(-.046,.095);
-  let last=0, cycle=gait;
+  let last=0, cycle=gait, pending=false;
+  let poseSpeed=0,poseAttack=0,poseFlinch=0,poseDeath=0;
   function animate(time,speed=0,attack=0,flinch=0,death=0) {
     const dt=Math.min(.12,Math.max(0,time-last));
     last=time;
+    cycle+=dt*(3.6+speed*2.63)*clamp(speed*1.4);
+    poseSpeed=speed;poseAttack=attack;poseFlinch=flinch;poseDeath=death;
+    pending=true;
+  }
+  // Three updates a skeleton only after the mesh passes frustum culling.
+  // Keep the walk cycle advancing during every simulation tick, but evaluate
+  // and upload a single pose for the next frame in which this actor is seen.
+  const upload=root.skeleton.update.bind(root.skeleton);
+  root.skeleton.update=()=>{
+    if(!pending)return;
+    pose(last,poseSpeed,poseAttack,poseFlinch,poseDeath);
+    hips.updateMatrixWorld(true);
+    upload();
+    pending=false;
+  };
+  function pose(time,speed,attack,flinch,death) {
     const blend=clamp(speed*1.4), run=clamp((speed-1.2)*.55);
-    cycle+=dt*(3.6+speed*2.63)*blend;
     const sway=sin(cycle), breath=sin(time*3+gait), shake=sin(time*14+gait);
     const strike=Math.pow(Math.max(0,sin(attack*Math.PI)),1.35);
     const reach=clamp((attack-.11)*2.65)*clamp((1-attack)*3.8);

@@ -2,6 +2,9 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage'],executablePath:process.env.CHROME||'/usr/bin/chromium'})
 let page=await browser.newPage({viewport:{width:480,height:270}})
+const errors=[]
+page.on('pageerror',err=>errors.push(err.message))
+page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))})
 page.on('pageerror',e=>console.error(e));page.on('console',m=>console.log(m.text().slice(0,500)))
 try{
 await page.goto((process.env.GAME_URL||'http://localhost:3000/')+'?test')
@@ -20,6 +23,32 @@ let res=await page.evaluate(()=>{
   ok[desc]=!!pass
   console.log(desc,pass,pos.x,pos.z,JSON.stringify(lab.state).slice(0,215))
  }
+ for(const hz of [30,60,120,144]){
+   reset();pressed.add('Space')
+   let peak=0
+   for(let i=0;i<hz;i++){tick(1/hz);peak=Math.max(peak,pos.y-1.62)}
+   // The brief camera dip lasts another 0.51 seconds after touchdown.
+   console.log('Jump sample',hz,peak,pos.y)
+   for(let i=0;i<hz*.25;i++)tick(1/hz)
+   check('Stable jump and landing at '+hz+' Hz',Math.abs(peak-.6914)<.002&&Math.abs(pos.y-1.62)<.001)
+ }
+ reset();frames(24)
+ lab.trigger(true);lab.trigger(false);frames(1)
+ check('Short click between frames',lab.state.mag[0]===11)
+ reset();frames(24)
+ const render=()=>{draw(1/60);return lab.state.stats.triangles}
+ const full=render()
+ render();render();render()
+ look(.018,.012)
+ const turn=render()
+ check('Small turns reuse static scenery',turn>0&&turn<full*.5)
+ keys.add('KeyW');frames(3);keys.clear()
+ check('Translation refreshes the scene',render()>turn*1.5)
+ lab.opts.quality='high';render()
+ check('Live switch to High',lab.renderer.domElement.width>=innerWidth)
+ lab.opts.quality='low';render()
+ check('Live switch to Performance',lab.renderer.domElement.width<innerWidth)
+ reset()
  frames(60*25)
  check('Death from horde',lab.state.life<=0)
  reset()
@@ -75,4 +104,5 @@ let res=await page.evaluate(()=>{
  return ok
 })
 assert.ok(Object.values(res).every(Boolean),JSON.stringify(res))
+assert.deepEqual(errors,[])
 }finally{await browser.close()}

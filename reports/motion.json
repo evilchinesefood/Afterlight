@@ -1,0 +1,28 @@
+{
+  "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+  "resolution": [
+    704,
+    396
+  ],
+  "volume": 80,
+  "street": {
+    "seconds": 7.015,
+    "frames": 131,
+    "averageFPS": 18.674269422665716,
+    "medianMs": 50,
+    "p95Ms": 66.70000000000073,
+    "calls": 161,
+    "triangles": 117995,
+    "distance": 27.065559091530773
+  },
+  "woods": {
+    "seconds": 7.015099999999999,
+    "frames": 183,
+    "averageFPS": 26.08658465310545,
+    "medianMs": 33.39999999999782,
+    "p95Ms": 50,
+    "calls": 52,
+    "triangles": 32864,
+    "distance": 27.068001922805035
+  }
+}

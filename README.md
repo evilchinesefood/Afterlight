@@ -2,6 +2,14 @@
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 16 enterable ground-floor shops surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
+## Version 1.2
+
+Performance mode now keeps the static scene in a slightly wider view while the player stands still. Small turns use the correct pixel and depth from that view. Translation, large rotations, lighting changes and damage to scenery trigger fresh views. Actors, hands, glass and particles are drawn live. The distant infected use simpler meshes chosen by projected size. The original nearby models are retained. Scenery is culled in tighter groups, and fewer details, joints and plants are processed outside the visible area.
+
+Shadow filtering softens the edges of road shadows in Performance mode. High adds directional scattering around the sun. Both presets have less grain and clearer shadows. Adaptive responds to sustained frame times and starts at lower resolution when it detects software rendering. Settings can change graphics modes during play.
+
+Movement now ties stride and head motion to distance travelled, reduces aiming sway and eases the camera on landing. Jumps follow the same arc at different update rates. The controls retain very short taps and briefly queue jumps and reloads. The map updates at 20 Hz while open. The compass moves in a single strip.
+
 ## Version 1.1
 
 The V09 Vale, Rook 12 and NYX 4 have custom first-person models, textured gloves and sleeves, material wear and individual draw, idle, recoil, reload and switching animations. The Rook 12 uses a fixed three-motion reload gesture regardless of the number of rounds missing. The game tracks ammunition separately. Flashes, smoke, flying casings and tracers accompany shots. Impacts throw off different particles and fragments depending on the surface.
@@ -36,19 +44,25 @@ The asset and license register is in public/ASSETS.txt. All gameplay is rendered
 
 ## Tests and captures
 
-Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. With the development server on port 3000, run `npm test` for the two scripted Chromium tests. The first exercises death and reset, hit detection, ammunition, all four destruction types, scavenging and relay activation. The second uses a pathfinding controller to move from spawn through both weapon upgrades, two fuses and a supply cache, then completes the rescue. These tests advance simulation ticks directly and render only selected frames.
+Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. With the development server on port 3000, run `npm test` for the two scripted Chromium tests. The first checks jump height at four simulation rates, input buffering, camera reuse, quality switches, death and reset, hit detection, ammunition, all four destruction types, scavenging and relay activation. The second uses a pathfinding controller to move from spawn through both weapon upgrades, two fuses and a supply cache, then completes the rescue. These tests advance simulation ticks directly and render only selected frames.
 
 Run `npm run capture` with the same server to capture the menu and staged gameplay views in shots. The development-only test interface is stripped from production. Captures use High quality at 1600 × 900.
 
 ## Performance and capture
 
-Settings include an FPS counter and three graphics modes. Adaptive adjusts render resolution to frame time. Performance reduces draw distance, texture filtering, resolution, shadows and post effects. High prioritizes image quality. Select the preset before starting for its shadow-map resolution.
+Enable the FPS counter in Settings. The following real-time runs used Chromium on Mesa llvmpipe with sound at 80%, a 1280 × 720 viewport and the Performance preset at 704 × 396. The figures are single runs on the same software renderer. The 60 FPS target was missed. Hardware-accelerated performance remains unverified.
 
-The renderer batches nearby surfaces, uses instanced foliage and pools skinned models and particles. It caches terrain shadows and runs bloom at reduced resolution. Performance mode also reuses the scene color and depth when the view is stationary. Moving characters, effects and first-person animation continue to render.
+| Average FPS | 1.1 | 1.2 | 1.1 / 1.2 frame time at 95th percentile |
+|---|---:|---:|---:|
+| Combat | 18.6 | 36.5 | 100 / 50 ms |
+| City movement | 12.8 | 18.7 | 116.6 / 66.7 ms |
+| Forest movement | 22.6 | 26.1 | 66.6 / 50 ms |
 
-The live combat test recorded 214 frames in 11.514 seconds, averaging 18.6 FPS with sound at 80% in Chromium on Mesa llvmpipe. The Performance preset rendered at 704 × 396 in a 1280 × 720 viewport. The machine used software rendering. The 60 FPS target was missed and hardware-accelerated performance remains unverified. See reports/combat.json for the full run, including frame times, renderer, resolution and sound cues.
+The combat test includes brief movement and substantial stationary time. Continuous strafing and turning require full redraws, so the movement tests measure a heavier workload. Timing depends on the host, the current horde and the view. The reports folder contains the original and updated benchmark JSON and the two sets of screenshots.
 
+- Run `npm run report` after the web build to generate dist/compare.html and the standalone interactive comparison in the parent directory. The comparison uses the measured runs saved in reports. Run `npm run compare` against the development server to save fresh screenshots under /tmp/afterlight-review or set SHOTS to another directory.
+- Run `npm run motion` with the development server up for two 7-second strafing and turning tests. The report goes to /tmp/afterlight-motion.json.
 - Run `npm run combat` with the development server up to measure real-time movement, firing, switching and reloading for 11.5 seconds. The report goes to `/tmp/afterlight-combat.json`. The test checks that all three guns fired and reloaded.
-- Run `npm run reel` after the benchmark with FFmpeg installed. This creates `../Afterlight-combat.mp4`. It captures a scripted in-engine sequence on High, stepping the simulation at 60 Hz and saving 30 frames per second. The Web Audio engine replays the logged events in an offline stereo mix for synchronization. The end card shows the independent live combat result. The video playback rate does not measure browser performance.
+- Run `npm run reel` after the benchmark with FFmpeg installed. This creates `../Afterlight-1.2.mp4`. It captures a scripted in-engine sequence on High, stepping the simulation at 60 Hz and saving 30 frames per second. The Web Audio engine replays the logged events in an offline stereo mix for synchronization. The end card shows the independent live combat result. The video playback rate does not measure browser performance.
 - Set `GAME_URL` to override the development server URL, including its trailing slash. On a Linux desktop, `MESA=1` launches the benchmark and scene capture in headed Chromium with OpenGL. Check the renderer name in the report to see which device was used.
 - For a short production smoke test, build both versions, run `npm run static`, then `npm run bench`. This script opens the standalone file over HTTP on port 4173, checks firing, pause and resume, and measures 14 frames after warm-up.

@@ -125,8 +125,8 @@ function distantMesh(){
   return tree.finish()
 }
 
-// Keep just the nearby matrices on the GPU. The active lists refresh only
-// after the player has walked a few metres, never during mouse-look.
+// Keep a local list for each stand. When the view changes, narrow only this
+// small list to the view frustum. Keep offscreen casters for shadow updates.
 function batch(scene,geometry,material,entries,radius,shadow) {
   const mesh=new T.InstancedMesh(geometry,material,entries.length)
   mesh.layers.set(1)
@@ -135,8 +135,10 @@ function batch(scene,geometry,material,entries,radius,shadow) {
   mesh.frustumCulled=false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(mesh)
-  return (x,z)=>{
-    let count=0
+  geometry.computeBoundingSphere()
+  const nearby=[],sphere=new T.Sphere()
+  function gather(x,z) {
+    nearby.length=0
     for(const entry of entries) {
       const dx=entry.x-x,dz=entry.z-z
       if(dx*dx+dz*dz>radius*radius*(scene.userData.fast?.37:1)) continue
@@ -144,6 +146,18 @@ function batch(scene,geometry,material,entries,radius,shadow) {
       if(Math.abs(x)<48 && Math.abs(z)<48 && radius>60) {
         if(Math.abs(entry.x)>72 && Math.abs(dz)>17) continue
         if(Math.abs(entry.z)>72 && Math.abs(dx)>17) continue
+      }
+      nearby.push(entry)
+    }
+  }
+  function show(frustum,eye) {
+    let count=0
+    for(const entry of nearby){
+      if(frustum){
+        sphere.copy(geometry.boundingSphere).applyMatrix4(entry.matrix)
+        // Cover small camera changes, lateral steps, and moving foliage.
+        sphere.radius+=1.15+.10*eye.distanceTo(sphere.center)
+        if(!frustum.intersectsSphere(sphere))continue
       }
       mesh.setMatrixAt(count,entry.matrix)
       mesh.setColorAt(count++,entry.color)
@@ -157,6 +171,7 @@ function batch(scene,geometry,material,entries,radius,shadow) {
       a.needsUpdate=true
     }
   }
+  return {gather,show}
 }
 
 export function forest(ctx) {
@@ -332,14 +347,19 @@ export function forest(ctx) {
   sets.push(batch(ctx.scene,plantMesh(r,true),foliage,shrubs,54,true))
   const rock=new T.IcosahedronGeometry(1,1)
   sets.push(batch(ctx.scene,rock,stone,boulders,54,true))
-  let px=1e4,pz=1e4,fast
-  function refresh(x,z) {
+  let px=1e4,pz=1e4,fast,wide=0,tall=0
+  const eye=v(0,0,0),facing=new T.Quaternion()
+  return function refresh(camera,frustum,shadow) {
+    const {x,z}=camera.position,proj=camera.projectionMatrix.elements
     wind.value=performance.now()*.001
-    if((px-x)**2+(pz-z)**2<8&&fast===ctx.scene.userData.fast)return
-    fast=ctx.scene.userData.fast
-    px=x;pz=z
-    for(const update of sets)update(x,z)
+    if((px-x)**2+(pz-z)**2>=8||fast!==ctx.scene.userData.fast){
+      fast=ctx.scene.userData.fast
+      px=x;pz=z
+      for(const set of sets)set.gather(x,z)
+    }else if(!shadow&&eye.distanceToSquared(camera.position)<.64&&
+      Math.abs(facing.dot(camera.quaternion))>.999&&proj[0]>=wide&&proj[5]>=tall)return
+    eye.copy(camera.position);facing.copy(camera.quaternion)
+    wide=shadow?Infinity:proj[0];tall=proj[5]
+    for(const set of sets)set.show(shadow?null:frustum,eye)
   }
-  refresh(0,14)
-  return refresh
 }

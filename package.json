@@ -1,6 +1,6 @@
 {
   "name": "afterlight",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Afterlight — a first-person survival game in Three.js",
   "scripts": {
     "test": "node tests/sim.mjs && node tests/route.mjs",
@@ -12,6 +12,9 @@
     "bench": "node tests/bench.mjs",
     "static": "vite preview --host 127.0.0.1 --port 4173",
     "combat": "node tests/combat.mjs",
+    "motion": "node tests/move.mjs",
+    "compare": "node tests/compare.mjs",
+    "report": "node tests/report.mjs",
     "reel": "node tests/reel.mjs && node tests/mix.mjs && node tests/encode.mjs"
   },
   "type": "module",

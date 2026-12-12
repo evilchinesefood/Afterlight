@@ -15,28 +15,34 @@ const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'
 function text(id,v){const el=$(id);if(el.textContent!==String(v))el.textContent=v}
 const meters=(x,z,p)=>Math.hypot(x-p.x,z-p.z)
 function compass(){
- const ticks=[]
- for(let i=0;i<48;i++){
+ // The overlapping ends keep the one moving strip continuous across north.
+ const strip=document.createElement('div')
+ strip.style.cssText='position:absolute;inset:0'
+ $('bearing').append(strip)
+ for(let i=-9;i<=57;i++){
   const b=document.createElement('b')
-  b.textContent=i%6?'':['N','NE','E','SE','S','SW','W','NW'][i/6]
-  $('bearing').append(b);ticks.push(b)
+  b.textContent=i%6?'':['N','NE','E','SE','S','SW','W','NW'][(i/6+8)%8]
+  b.style.left=50+i*PI/24*50+'%'
+  strip.append(b)
  }
  const markers=[0,1].map(()=>{let el=document.createElement('span');$('waypoints').append(el);return el})
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
- return function update(yaw,p,items){
-  for(let i=0;i<48;i++){
-    let a=wrap(i*PI/24+yaw)
-    const el=ticks[i];el.hidden=Math.abs(a)>1.1
-    if(!el.hidden)el.style.left=50+a*50+'%'
+ let heading
+ return function update(yaw,p,items,aim){
+  if(heading!==yaw){
+    heading=yaw
+    const offset=((yaw%(2*PI))-2*PI)%(2*PI)
+    strip.style.transform='translateX('+offset*50+'%)'
   }
+  const halfWidth=Math.tan((72-17*aim)*PI/360)*innerWidth/innerHeight
   markers.forEach((el,i)=>{
     const item=items[i]
-    if(!item||item.d<2.45){el.hidden=true;return}
-    el.hidden=false
+    if(!item||item.d<2.45){if(!el.hidden)el.hidden=true;return}
+    if(el.hidden)el.hidden=false
     const a=wrap(Math.atan2(item.x-p.x,p.z-item.z)+yaw)
-    const left=a>PI/2?150:a<-PI/2?-50:50+50*Math.tan(a)/(.725*innerWidth/innerHeight)
+    const left=a>PI/2?150:a<-PI/2?-50:50+50*Math.tan(a)/halfWidth
     el.style.left=clamp(left,4,96)+'%'
-    el.className=left<4||left>96?'side':''
+    el.classList.toggle('side',left<4||left>96)
     el.style.top=(el.className?36+i*9:38-Math.min(8,70/item.d))+'%'
     const label=Math.ceil(item.d)+' m'
     if(el.textContent!==label)el.textContent=label
@@ -51,10 +57,21 @@ export async function createGame(opts,audio,end){
  const p=camera.position,dir=new V(),v=new V(),up=new V(0,1,0)
  let time,life,packs,fuses,kills,siege,noise,stamina,broken,walk,aim,run,sway,recoil,hurt,invuln,hit,lockout
  let holster=0,nextGun=0,fireId=0,foot=1,indoor=false,airborne=false,buffered=0
+ let jumpBuffer=0,reloadBuffer=0,landed=-1
  let index,mag,reserve,owned,loading,cool,swap,kick,flash,heal,shove,torch
  let yaw,pitch,lookX,lookY,step,jump,velocity,interact,note,notice,nearest,win
  let mapping=false,active=false,firing=false,click=false,scope=false,last=0,frames=0,elapsed=0,fps=0,request
  const keys=new Set(),pressed=new Set()
+ function clearInput(){
+   keys.clear();pressed.clear()
+   firing=click=scope=false
+   lookX=lookY=buffered=jumpBuffer=reloadBuffer=0
+ }
+ function trigger(down){
+   // A down/up pair can arrive between consecutive animation frames.
+   if(down&&!firing)click=true
+   firing=down
+ }
  function tell(s,duration=1.8){note=s;notice=duration}
  function damage(amount){
   if(invuln>0)return
@@ -83,10 +100,11 @@ export async function createGame(opts,audio,end){
  Object.assign(ctx,{audio,pan,hurt:damage,break:breakPart})
  const horde=makeHorde(ctx)
  function reset(){
+  clearInput()
   p.set(0,1.62,14);camera.rotation.set(0,0,0,'YXZ')
   life=stamina=100;packs=1;fuses=kills=broken=time=0;siege=-1;noise=90
   mag=[12,6,30];reserve=[48,0,0];owned=[true,false,false]
-  holster=nextGun=buffered=0;foot=1;airborne=indoor=false;swap=1;tracers.reset()
+  holster=nextGun=0;foot=1;landed=-1;airborne=indoor=false;swap=1;tracers.reset()
   index=loading=cool=kick=flash=heal=shove=yaw=pitch=lookX=lookY=step=jump=velocity=0
   walk=aim=run=sway=recoil=hurt=invuln=hit=lockout=0
   mapping=torch=win=false;interact=null;nearest=100
@@ -101,10 +119,11 @@ export async function createGame(opts,audio,end){
   return inside?.name||(Math.abs(p.x)<8?'Main Street':p.z<0?'North district':'South district')
  }
  function change(i){
-  if(i===index||holster||heal)return
+  if(i===index||heal)return
   if(!owned[i]){tell('Search stores for the '+arms[i].name);return}
+  if(holster){nextGun=i;return}
   if(loading)audio.cancelReload?.()
-  nextGun=i;holster=.001;swap=kick=loading=buffered=0;cool=.54;audio.play('switch',index)
+  nextGun=i;holster=.001;swap=kick=loading=buffered=reloadBuffer=0;cool=.54;audio.play('switch',index)
  }
  function reload(){
   if(loading||holster||swap||heal||shove||mag[index]===arms[index].mag)return
@@ -129,16 +148,17 @@ export async function createGame(opts,audio,end){
    item.taken=true;item.o.visible=false
  }
  function actions(){
-   let b=ctx.ray(p,dir,2.55)?.box
    interact=null
    for(const a of loot.items){
     if(a.taken||a.d>2.35)continue
     v.set(a.x,1,a.z).sub(p)
-    const obstruction=ctx.ray(p,v.clone().normalize(),v.length()-.3)
+    const limit=v.length()-.3
+    const obstruction=ctx.ray(p,v.normalize(),limit)
     if(obstruction&&obstruction.box.kind!=='relay')continue
     interact={label:a.title,use:()=>take(a)}
    }
-   if(!interact&&b?.kind==='door')interact={label:'Open door',use:()=>{
+   const b=!interact&&ctx.ray(p,dir,2.55)?.box
+   if(b?.kind==='door')interact={label:'Open door',use:()=>{
      ctx.hide(b);renderer.shadowMap.needsUpdate=true;audio.play('wood',0,pan(b.min))
    }}
    if(pressed.has('KeyE')&&interact){interact.use();interact=null}
@@ -149,8 +169,11 @@ export async function createGame(opts,audio,end){
      else {heal=1;packs--;life=Math.min(life+55,100);audio.play('heal');tell('Wound treated')}
    }
    for(let i=0;i<3;i++)if(pressed.has('Digit'+(i+1)))change(i)
-   if(pressed.has('KeyR'))reload()
-   if(click)buffered=.13
+   if(pressed.has('KeyR')){reloadBuffer=.13;buffered=0}
+   if(click){buffered=.13;reloadBuffer=0}
+   if(reloadBuffer>0&&!holster&&!swap&&!heal&&!shove){
+     reloadBuffer=0;reload()
+   }
    if(pressed.has('KeyF')&&!shove&&!heal&&!holster&&!swap){
     if(loading)audio.cancelReload?.()
     shove=1;loading=0;cool=.48;audio.play('shove')
@@ -210,41 +233,75 @@ export async function createGame(opts,audio,end){
    }
    if(score){hit=.22;text('kills',kills);$('hit').style.color=score===2?'#ff6829':'white'}
  }
+ const held=k=>+(keys.has(k)||pressed.has(k))
  function move(dt){
-  const held=k=>+keys.has(k)
   yaw+=dt*2*(held('ArrowLeft')-held('ArrowRight'));pitch=clamp(pitch+dt*1.5*(held('ArrowUp')-held('ArrowDown')),-1.45,1.45)
   const x=held('KeyD')-held('KeyA'),z=held('KeyS')-held('KeyW')
   const moving=!!(x||z)
   let fast=moving&&(held('ShiftLeft')||held('ShiftRight'))&&!scope&&!firing&&!lockout&&stamina>0
   if(fast){stamina=Math.max(0,stamina-13*dt);if(stamina===0)lockout=1}
   else{stamina=Math.min(100,stamina+10*dt);if(stamina>21)lockout=0}
-  walk=damp(walk,+moving,12,dt);run=damp(run,+fast,10,dt)
+  run=damp(run,+fast,10,dt)
   aim=damp(aim,scope&&!loading&&!holster&&!swap&&!shove&&!heal?1:0,17,dt)
   v.set(x,0,z).normalize().applyAxisAngle(up,yaw).multiplyScalar(dt*(3.85+run*2.82-1.74*aim))
+  const oldX=p.x,oldZ=p.z
   ctx.move(p,v.x,v.z,.32,jump)
+  const distance=Math.hypot(p.x-oldX,p.z-oldZ)
   const terrain=surface(p)
   indoor=terrain===2
-  if(pressed.has('Space')&&jump===0&&stamina>9){velocity=4.4;stamina-=9;airborne=true;audio.play('jump',terrain)}
-  velocity-=dt*14;jump=Math.max(0,jump+velocity*dt);if(velocity<0&&!ctx.clear(p.x,p.z,.32,jump)){
-   for(const b of ctx.boxes)if(!b.gone&&b.max.y<.75&&p.x+.32>b.min.x&&p.x-.32<b.max.x&&p.z+.32>b.min.z&&p.z-.32<b.max.z)jump=Math.max(jump,b.max.y)
-   velocity=0
+  if(pressed.has('Space'))jumpBuffer=.12
+  if(jumpBuffer>0&&!airborne&&stamina>9){
+   jumpBuffer=0;velocity=4.4;stamina-=9;airborne=true;audio.play('jump',terrain)
   }
-  if(!jump)velocity=0
-  if(airborne&&!velocity){airborne=false;step=.18;audio.play('land',terrain)}
-  sway+=dt*(9+run*4.6)*walk
-  if(moving&&jump===0&&(step-=dt)<=0){foot*=-1;audio.play('step',terrain,.14*foot);step=.37-run*.12}
-  p.y=1.62+jump+Math.cos(sway*2)*.027*walk
-  camera.rotation.set(pitch+recoil, yaw+recoil*.11,Math.sin(sway)*walk*.009+hurt*.04,'YXZ')
+  jumpBuffer=Math.max(0,jumpBuffer-dt)
+  // Semi-open ledges support the feet until the player walks off the edge.
+  if(!airborne&&jump>0&&ctx.clear(p.x,p.z,.32,jump-.0001))airborne=true
+  if(airborne&&dt){
+   // Integrate constant gravity analytically for the same arc at any frame rate.
+   const previous=jump
+   jump=Math.max(0,jump+dt*(velocity-7*dt))
+   velocity-=14*dt
+   const overlap=!ctx.clear(p.x,p.z,.32,jump)
+   if(overlap&&jump>previous){
+    jump=previous;velocity=0
+   }else if(overlap||jump===0){
+    if(overlap){
+     // Find the landing height against the local collision grid.
+     let low=jump,high=previous
+     for(let i=0;i<12;i++){
+      const mid=(low+high)*.5
+      if(ctx.clear(p.x,p.z,.32,mid))high=mid
+      else low=mid
+     }
+     jump=high
+    }
+    airborne=false;velocity=0;landed=time;step=.5;audio.play('land',terrain)
+   }
+  }
+  // Tie strides to actual displacement so the camera and feet stay still
+  // when blocked. Camera roll and vertical motion settle while aiming.
+  walk=damp(walk,+(!airborne&&distance>0),12,dt)
+  if(!airborne&&distance>0){
+   const stride=distance/(1.425+run*.24)
+   sway+=stride*PI
+   step-=stride
+   if(step<=0){foot*=-1;audio.play('step',terrain,.14*foot);step+=1}
+  }
+  const bob=walk*(1-.72*aim),u=(time-landed)/.057
+  const settle=u<9?.036*u*Math.exp(1-u):0
+  p.y=1.62+jump-Math.cos(sway*2)*.022*bob-settle
+  camera.rotation.set(pitch+recoil, yaw+recoil*.11,Math.sin(sway)*bob*.006+hurt*.04,'YXZ')
   camera.getWorldDirection(dir)
  }
  function tick(dt){
    time+=dt;noise+=dt;notice-=dt;cool-=dt;hit-=dt;invuln-=dt
    kick=Math.max(0,kick-dt*4);flash=Math.max(0,flash-dt*14);swap=Math.max(0,swap-dt/.36)
-   buffered-=dt
+   buffered=Math.max(0,buffered-dt);reloadBuffer=Math.max(0,reloadBuffer-dt)
    if(holster){
     holster+=dt/.18
     if(holster>=1){
-      index=nextGun;swap=1;holster=0
+      // Preserve the leftover part of a long frame during the transition.
+      index=nextGun;swap=1-(holster-1)*.18/.36;holster=0
       audio.play('draw',index)
     }
    }
@@ -264,7 +321,7 @@ export async function createGame(opts,audio,end){
     if(z.hp<=0)continue
     const pos=z.root.position,d=meters(pos.x,pos.z,p)
     nearest=Math.min(nearest,d)
-    if(d<.7&&d>.001)ctx.move(p,(p.x-pos.x)*(.7-d)/d,(p.z-pos.z)*(.7-d)/d,.32)
+    if(d<.7&&d>.001)ctx.move(p,(p.x-pos.x)*(.7-d)/d,(p.z-pos.z)*(.7-d)/d,.32,jump)
    }
    if(siege>=0&&meters(14,-105,p)<=18){
      siege=Math.max(0,siege-dt);if(siege===0)win=true
@@ -273,39 +330,48 @@ export async function createGame(opts,audio,end){
    const woods=T.MathUtils.smoothstep(Math.max(Math.abs(p.x),Math.abs(p.z)),65,84)
    audio.update(Math.max(siege>=0?.7:0,1-nearest/15),woods,life/100,indoor,T.MathUtils.smoothstep(Math.sin(time*.06-1.45),-.3,.72))
  }
+ let mapVisible=false,mapStamp=-1,ammoPct=-1
  function hud(){
-  map(p,yaw,fuses,siege,mapping||keys.has('Tab'))
+  const visible=mapping||keys.has('Tab')
+  // The map redraws a million pixels. Refresh only while open, at 20 Hz.
+  if(visible!==mapVisible||(visible&&time-mapStamp>=.05)){
+   map(p,yaw,fuses,siege,visible)
+   mapVisible=visible;mapStamp=time
+  }
   const n=mag[index],amt=100*n/arms[index].mag
   text('mag',String(n).padStart(2,'0'));text('reserve',String(reserve[index]).padStart(2,'0'))
   text('weapon',loading?'Reloading':arms[index].name)
-  $('bullets').style.background='linear-gradient(90deg,#ffac30 '+amt+'%,#fff5 '+amt+'%)'
-  text('hp',life);$('life').style.width=life+'%';$('energy').style.width=stamina+'%';text('packs',packs)
+  if(amt!==ammoPct){
+   ammoPct=amt
+   $('bullets').style.background='linear-gradient(90deg,#ffac30 '+amt+'%,#fff5 '+amt+'%)'
+  }
+  text('hp',life);$('life').style.width=life+'%';$('energy').style.width=stamina.toFixed(1)+'%';text('packs',packs)
   text('kills',kills);text('elapsed',clock(time));text('zone',zone())
   text('mission',siege>=0?(meters(14,-105,p)>18?'Return to relay':'Hold the relay  ·  '+clock(Math.ceil(siege))):fuses>=2?'Activate the forest relay':'Find radio fuses  ·  '+fuses+' / 2')
   text('note',notice>0?note:!n&&!loading?(reserve[index]?'R   Reload':'No ammo  ·  F   Shove'):'')
-  $('use').hidden=!interact
+  if($('use').hidden!==!interact)$('use').hidden=!interact
   if(interact&&$('use').textContent!=='E'+interact.label)$('use').innerHTML='<kbd>E</kbd>'+interact.label
-  $('hit').style.opacity=Math.max(hit*7,0);$('crosshair').style.opacity=1-aim*.86
-  $('crosshair').style.setProperty('--gap',5+walk*2+kick*12+(index===1?9:0)+'px')
+  $('hit').style.opacity=clamp(hit*7,0,1);$('crosshair').style.opacity=(1-aim*.86).toFixed(3)
+  $('crosshair').style.setProperty('--gap',(5+walk*2+kick*12+(index===1?9:0)).toFixed(2)+'px')
   text('fps',opts.showfps?fps+' FPS':'')
   let targets=loot.items.filter(a=>fuses>=2?a.type==='relay'&&(siege<0||a.d>18):a.type==='fuse'&&!a.taken)
-  bear(yaw,p,targets.sort((a,b)=>a.d-b.d).slice(0,2-fuses||1))
+  bear(yaw,p,targets.sort((a,b)=>a.d-b.d).slice(0,2-fuses||1),aim)
  }
- function draw(dt){
-  ctx.tickForest(p.x,p.z);hud()
-  render({dt,time,index,holster,fireId,move:walk,run,aim,kick,flash,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
+ function draw(dt,rawDt=dt){
+  hud()
+  render({dt,rawDt,time,index,holster,fireId,move:walk,run,aim,kick,flash,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
   lookX=lookY=0
  }
  function loop(now){
    if(!active)return
-   const raw=Math.max(.001,(now-last)*.001),dt=Math.min(raw,.067)
+   const raw=Math.max(.001,(now-last)*.001),dt=Math.min(raw,.1)
    last=now;elapsed+=raw;frames++
    if(elapsed>.65){fps=Math.round(frames/elapsed);elapsed=frames=0}
-   if(dt>.042){
-     const steps=Math.ceil(dt/.035)
-     for(let i=0;i<steps;i++)tick(dt/steps)
-   }else tick(dt)
-   draw(dt)
+   // Keep gameplay near wall time through short stalls without allowing
+   // a single large movement or an unbounded backlog of updates.
+   const steps=Math.ceil(dt/.034)
+   for(let i=0;i<steps&&life>0&&!win;i++)tick(dt/steps)
+   draw(dt,raw)
    if(life<=0||win)end(win&&life>0)
    else request=requestAnimationFrame(loop)
  }
@@ -327,10 +393,10 @@ export async function createGame(opts,audio,end){
  $('world').onmousedown=e=>{
    if(!active)return
    if(!document.pointerLockElement)$('world').requestPointerLock?.()?.catch(()=>{})
-   if(e.button===0)click=firing=true
+   if(e.button===0)trigger(true)
    if(e.button===2)scope=true
  }
- window.addEventListener('mouseup',e=>{if(e.button===0)firing=false;if(e.button===2)scope=false})
+ window.addEventListener('mouseup',e=>{if(e.button===0)trigger(false);if(e.button===2)scope=false})
  $('world').oncontextmenu=e=>e.preventDefault()
  $('world').onwheel=e=>{
    if(!active)return
@@ -338,15 +404,15 @@ export async function createGame(opts,audio,end){
  }
  const game={
   reset,zone,stats:()=>clock(time)+' survived  ·  '+kills+' kills  ·  '+fuses+' fuses',
-  start(){if(!time)audio.play('draw',index);active=true;last=performance.now();request=requestAnimationFrame(loop)},
-  pause(){active=false;mapping=false;cancelAnimationFrame(request);keys.clear();pressed.clear();firing=click=scope=false}
+  start(){if(!time)audio.play('draw',index);active=true;frames=elapsed=0;last=performance.now();request=requestAnimationFrame(loop)},
+  pause(){active=false;mapping=false;cancelAnimationFrame(request);clearInput()}
  }
  reset();await Promise.all([ready,audio.ready])
  $('loadtext').textContent='Preparing the district…'
  draw(0)
  if(import.meta.env.DEV&&location.search.includes('test')){
    window.lab={game,opts,ctx,audio,renderer,damage,
-    trigger(down){click=down&&!firing;firing=down},unlock(){owned.fill(true);reserve.fill(99)},setAim(on){scope=on},camera,horde,loot,tick,draw,keys,pressed,reset,shoot,change,
+    trigger,unlock(){owned.fill(true);reserve.fill(99)},setAim(on){scope=on},camera,horde,loot,tick,draw,keys,pressed,reset,shoot,change,
     look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,loading,swap,holster,fireId,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
  }
  return game

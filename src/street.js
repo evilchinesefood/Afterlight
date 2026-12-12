@@ -179,7 +179,10 @@ export function street(ctx) {
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
   const {PI}=Math
   const white=0xffffff
-  const paint=new T.MeshLambertMaterial({map:streetAtlas(rand),vertexColors:true,side:T.DoubleSide})
+  const paint=new T.MeshLambertMaterial({map:streetAtlas(rand),vertexColors:true})
+  // Vehicles have detailed wheels, trim and mirrors. Smaller street cells
+  // let the frustum reject whole vehicles behind the camera.
+  paint.userData.cellSize=12
   state=4772236
   const lit=new T.MeshBasicMaterial({color:new T.Color(3,3,3),vertexColors:true,side:T.DoubleSide})
   const boxG=new T.BoxGeometry()
@@ -187,7 +190,7 @@ export function street(ctx) {
   const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3(), normal=new T.Vector3()
   const yAxis=new T.Vector3(0,1,0), rot=new T.Quaternion(), axis=new T.Vector3()
   const mat=new T.Matrix4(), color=new T.Color(), point=new T.Vector3()
-  const buffers=()=>({position:[],normal:[],color:[],uv:[],index:[]})
+  const buffers=()=>({position:[],normal:[],color:[],uv:[],index:[],detail:[]})
   let data, lights, group
   function begin(x,z,angle=0){
     group=new T.Group()
@@ -200,8 +203,9 @@ export function street(ctx) {
     for(const ds of [data,lights]){
       if(!ds.position.length)continue
       const geo=new T.BufferGeometry()
-      geo.setIndex(ds.index)
-      for(const key in ds) if(key!=='index') geo.setAttribute(key,new T.Float32BufferAttribute(ds[key],key==='uv'?2:3))
+      geo.setIndex(ds.index.concat(ds.detail))
+      geo.userData.detail=ds.detail.length
+      for(const key of ['position','normal','color','uv']) geo.setAttribute(key,new T.Float32BufferAttribute(ds[key],key==='uv'?2:3))
       const mesh=new T.Mesh(geo,ds===data?paint:lit)
       mesh.castShadow=mesh.receiveShadow=ds===data
       group.add(mesh)
@@ -224,13 +228,22 @@ export function street(ctx) {
     ds.index.push(k,k+1,k+2,k,k+2,k+3)
     vertex(ds,...p,0,0,t);vertex(ds,...q,1,0,t)
     vertex(ds,...r,1,1,t);vertex(ds,...s,0,1,t)
+    // Only the open sheets require a reverse face. Let WebGL cull the
+    // hidden sides of solid bodies, wheels, poles and street furniture.
+    if(ds===data){
+      normal.negate()
+      ds.index.push(k+4,k+6,k+5,k+4,k+7,k+6)
+      vertex(ds,...p,0,0,t);vertex(ds,...q,1,0,t)
+      vertex(ds,...r,1,1,t);vertex(ds,...s,0,1,t)
+    }
   }
-  function geom(geo,col,t){
+  function geom(geo,col,t,detail){
     const ds=t<0?lights:data
     color.set(col)
     const {position,normal:n,uv}=geo.attributes
     const k=ds.position.length/3
-    for(let i=0;i<geo.index.count;i++)ds.index.push(k+geo.index.getX(i))
+    const out=detail&&ds===data?ds.detail:ds.index
+    for(let i=0;i<geo.index.count;i++)out.push(k+geo.index.getX(i))
     for(let j=0;j<position.count;j++){
       point.fromBufferAttribute(position,j).applyMatrix4(mat)
       normal.fromBufferAttribute(n,j).transformDirection(mat)
@@ -240,7 +253,7 @@ export function street(ctx) {
   function box(x,y,z,w,h,d,col,t=0,rz=0,ry=0,rx=0){
     rot.setFromEuler(new T.Euler(rx,ry,rz))
     mat.compose(a.set(x,y,z),rot,b.set(w,h,d))
-    geom(boxG,col,t)
+    geom(boxG,col,t,Math.max(w,h,d)<.26||w*h+h*d+d*w<.054)
   }
   function rod(p,q,r,col,n=7,t=0,cap=true){
     let k=n+(cap?100:0)
@@ -249,7 +262,7 @@ export function street(ctx) {
     const len=axis.length()
     rot.setFromUnitVectors(yAxis,axis.normalize())
     mat.compose(a.add(b).multiplyScalar(.5),rot,b.set(r,len,r))
-    geom(rods.get(k),col,t)
+    geom(rods.get(k),col,t,len<.3&&r<.21||r<.036&&len<1.25)
   }
   function board(x,y,z,w,h,d,t){
     box(x,y,z,w,h,d,0x777772)
