@@ -7,6 +7,7 @@
 <title>Arsenal 1.8 · Afterlight</title>
 <meta name="description" content="Watch Afterlight 1.8 in action. Compare all six guns in the armory and check real-time performance with 17 infected.">
 <link rel="stylesheet" href="./src/watch.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fda337' d='m1 30 11-28h6L7 30zm10 0L22 2h6L17 30z'/%3E%3C/svg%3E">
 </head>
 <body>
 <header>
@@ -16,7 +17,8 @@
 <main>
  <section class="screen" aria-labelledby="film-title">
    <div class="player">
-     <video controls playsinline preload="metadata" aria-label="Arsenal 1.8 gameplay with game audio" aria-describedby="caption" poster="./reports/arsenal/poster.jpg" src="./media/Afterlight-1.8-Arsenal.mp4"></video>
+     <video playsinline preload="none" aria-label="Arsenal 1.8 gameplay with game audio" aria-describedby="caption" poster="./reports/arsenal/poster.jpg"></video>
+     <div id="video-status" role="status" hidden></div>
      <button id="start" hidden aria-label="Play with sound"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 5l19 11L9 27z"/></svg></button>
    </div>
    <div class="intro">

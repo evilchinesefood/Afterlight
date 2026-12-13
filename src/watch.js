@@ -1,3 +1,4 @@
+import showcase from '../media/Afterlight-1.8-Arsenal.mp4?url'
 import arsenalGuide from '../reports/arsenal/Afterlight-1.8-Arsenal.pdf?url'
 import guide from '../reports/blackout/Afterlight-1.7-Blackout.pdf?url'
 import blackout from '../media/Afterlight-1.7-Blackout.mp4?url'
@@ -7,16 +8,58 @@ import {summary,after} from '../reports/arsenal/metrics.json'
 
 const $=selector=>document.querySelector(selector)
 const film=$('video'),start=$('#start')
-$('#download').href=film.src
+$('#download').href=showcase
 $('#arsenal-guide').href=arsenalGuide
 $('#guide').href=guide
 $('#offline').href=offline
 $('#previous').href=previous
 $('#blackout').href=blackout
+// This static host can return the whole MP4 for a Range request. A local
+// blob gives the video element a seekable file, including on mobile. Wait
+// for Play so people comparing loadouts never have to fetch the clip.
+const notice=$('#video-status')
+function status(message=''){
+ notice.textContent=message
+ notice.hidden=!message
+}
+function play(){
+ start.disabled=false
+ film.controls=true
+ film.play().catch(()=>{
+   start.hidden=false
+   status(film.error?'Video unavailable. Try Download MP4.':'Press play to continue.')
+ })
+}
+function prepare(){
+ if(film.src&&!film.error)return play()
+ start.disabled=true
+ status('Loading video…')
+ const req=new XMLHttpRequest()
+ req.open('GET',showcase)
+ req.responseType='blob'
+ req.onprogress=e=>{
+   if(e.lengthComputable&&e.total)status('Loading video  '+Math.round(100*e.loaded/e.total)+'%')
+ }
+ req.onerror=req.onabort=()=>{
+   start.disabled=false
+   status('Couldn’t load the video. Press play to retry.')
+ }
+ req.onload=()=>{
+   if(req.status!==200||!req.response?.size)return req.onerror()
+   if(film.src.startsWith('blob:'))URL.revokeObjectURL(film.src)
+   film.src=URL.createObjectURL(req.response)
+   play()
+ }
+ req.send()
+}
 start.hidden=false
-start.onclick=()=>film.play().catch(()=>{start.hidden=true})
-film.onplay=()=>{start.hidden=true}
+start.onclick=prepare
+film.onplay=()=>{status();start.hidden=true}
 film.onended=()=>{start.hidden=false}
+film.onerror=()=>{
+ start.disabled=false;start.hidden=false
+ status('Video unavailable. Try Download MP4.')
+}
 
 const count=summary.after[0].runs
 $('#method').textContent=count+' runs per scene in Chromium with audio on. Software WebGL rendered '+after.resolution.join(' × ')+'. '+(summary.after.every(s=>s.fps<60)?'All three scenes fell short of 60 FPS on this machine.':'The target is 60 FPS in every scene.')

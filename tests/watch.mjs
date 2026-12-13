@@ -9,13 +9,16 @@ try{
  const page=await browser.newPage()
  page.on('pageerror',e=>errors.push(e.message))
  page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])})
+ let clips=0
+ page.on('request',r=>{if(/^https?:.*\.mp4$/.test(r.url()))clips++})
  const frames=process.env.CHECK_IMAGES
  for(const [width,height] of [[1420,950],[921,690],[768,920],[390,844],[320,640]]){
+   const initial=clips
    await page.setViewportSize({width,height})
    await page.goto(new URL('watch.html',root).href)
    await page.waitForSelector('#start')
    await page.evaluate(()=>document.fonts.ready)
-   await page.waitForFunction(()=>document.querySelector('video').readyState>=1)
+   assert.equal(await page.locator('video').getAttribute('src'),null)
    const size=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.clientWidth])
    assert.equal(size[0],size[1],'page should fit '+width)
    assert.equal(await page.locator('tbody tr').count(),3)
@@ -34,6 +37,7 @@ try{
    await page.focus('input[type=range]')
    await page.keyboard.press('End')
    assert.equal(await page.locator('.show').evaluate(el=>el.style.getPropertyValue('--split')),'100%')
+   assert.equal(clips,initial,'The gallery should not fetch the movie until Play')
    await page.click('#start')
    await page.waitForFunction(()=>document.querySelector('video').currentTime>.35)
    const data=await page.evaluate(()=>{
@@ -45,7 +49,16 @@ try{
    assert.deepEqual(data.slice(0,2),[1280,720])
    assert.ok(Math.abs(data[2]-32.8)<.04&&!data[3])
    await page.waitForFunction(()=>!document.querySelector('video').seeking)
-   console.log(width+' px playback and comparison controls passed')
+   const position=()=>page.evaluate(()=>document.querySelector('video').currentTime)
+   assert.ok(Math.abs(await position()-19.6)<.04)
+   await page.evaluate(()=>{document.querySelector('video').currentTime=2.3})
+   await page.waitForFunction(()=>!document.querySelector('video').seeking)
+   assert.ok(Math.abs(await position()-2.3)<.04)
+   await page.evaluate(()=>document.querySelector('video').play())
+   await page.waitForFunction(()=>document.querySelector('video').currentTime>2.5)
+   await page.evaluate(()=>document.querySelector('video').pause())
+   assert.equal(clips,initial+1)
+   console.log(width+' px playback, forward and backward seeks and comparison controls passed')
  }
  const [download]=await Promise.all([page.waitForEvent('download'),page.click('#download')])
  const downloaded=await readFile(await download.path())
@@ -60,6 +73,18 @@ try{
    assert.ok((await readFile(await item.path())).equals(original),'Download differs from '+file)
    console.log(item.suggestedFilename(),original.length,'bytes downloaded')
  }
+ // An interrupted transfer should allow another try without leaving the page.
+ await page.goto(new URL('watch.html',root).href)
+ await page.waitForSelector('#start')
+ await page.route('**/Afterlight-1.8-Arsenal.mp4',route=>route.abort('failed'),{times:1})
+ await page.click('#start')
+ await page.waitForSelector('#video-status:not([hidden])')
+ await page.waitForFunction(()=>document.querySelector('#video-status').textContent.includes('retry'))
+ assert.equal(await page.isDisabled('#start'),false)
+ await page.click('#start')
+ await page.waitForFunction(()=>document.querySelector('video').currentTime>.15)
+ assert.equal(await page.isHidden('#video-status'),true)
+ console.log('Failed video request recovered on retry')
  await page.click('header .action')
  await page.waitForSelector('#play')
  assert.deepEqual(errors,[])
