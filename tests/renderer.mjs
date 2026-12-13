@@ -67,3 +67,51 @@ camera.rotation.y=Math.PI
 update(camera,396,true,true)
 assert.deepEqual(visible(),[4,7,6,4,6,5])
 console.log('Resolution, camera visibility, shadow and breakable checks passed')
+
+// A narrow reveal on a building is subpixel when viewed almost edge-on.
+// A lateral step makes it visible. The detailed preset keeps the original.
+camera.rotation.set(0,0,0)
+camera.position.set(0,0,0)
+const reveal=new T.BufferGeometry()
+reveal.setAttribute('position',new T.Float32BufferAttribute([
+ .003,-.16,-20, .003,.16,-20, .003,-.16,-20.5
+],3))
+reveal.setIndex([0,1,2])
+const edge=visibleFaces(new T.Mesh(reveal,new T.MeshLambertMaterial()),0)
+edge(camera,396,true,true)
+assert.equal(reveal.drawRange.count,0)
+edge(camera,396,false,true)
+assert.equal(reveal.drawRange.count,3)
+camera.position.x=-2
+edge(camera,396,true,true)
+assert.equal(reveal.drawRange.count,3)
+
+// Large glass batches include both sides and span multiple blocks. Turning
+// around swaps the visible building. A broken pane stays gone after a turn.
+const panes=new T.BufferGeometry()
+const vertices=[],indices=[]
+for(let side=0;side<2;side++){
+  for(let i=0;i<48;i++){
+    const x=(i%8)-4,y=Math.floor(i/8)-3,z=side?10:-10,base=vertices.length/3
+    vertices.push(x,y,z,x+1,y,z,x+1,y+1,z,x,y+1,z)
+    indices.push(base,base+1,base+2,base,base+2,base+3)
+  }
+}
+panes.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+panes.setIndex(indices)
+const source=panes.index
+const glazing=visibleFaces(new T.Mesh(panes,new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true})),0)
+const half=indices.length/2
+const glass=()=>Array.from(panes.index.array.slice(0,panes.drawRange.count))
+camera.position.set(0,0,0)
+glazing(camera,396,true,true)
+assert.deepEqual(glass(),indices.slice(0,half))
+source.array.fill(0,0,6)
+source.needsUpdate=true
+camera.rotation.y=Math.PI
+glazing(camera,396,true,true)
+assert.deepEqual(glass(),indices.slice(half))
+camera.rotation.y=0
+glazing(camera,396,true,true)
+assert.deepEqual(glass(),Array.from(source.array.slice(0,half)))
+console.log('Subpixel surface and double-sided glass checks passed')

@@ -51,7 +51,7 @@ function batcher(scene){
      // instant a window breaks, without redrawing the entire building.
      // The face filter below still culls individual surfaces. Coalesce
      // nearby blocks to avoid a material switch per storefront and street prop.
-     const size=o.material.userData.cellSize?36:72
+     const size=o.material.userData.cellSize?72:144
      const k=[o.material.id,box?.kind==='glass',Math.floor(p.x/size+.5),Math.floor(p.z/size+.5)].join()
      if(!parts.has(k))parts.set(k,[])
      parts.get(k).push({o,box})
@@ -106,7 +106,7 @@ function batcher(scene){
     if(!partsHere.some(({box})=>box?.kind==='glass'))mesh.layers.set(1)
     geo.computeBoundingBox()
     const detail=idx.length-end
-    const filter=!mat.transparent&&idx.length>=540&&mat.side===T.FrontSide?visibleFaces(mesh,detail):null
+    const filter=idx.length>=72&&mat.side!==T.BackSide?visibleFaces(mesh,detail):null
     batches.push({mesh,box:geo.boundingBox,detail,filter})
     mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;scene.add(mesh)
   }
@@ -178,6 +178,39 @@ function collision(add){
  function resetWorld(){for(let b of boxes){b.hp=b.initial;if(b.gone)hide(b,false)}}
  return {setDynamicBlocks(fn){dynamicBlocks=fn},solid,clear,move,ray:cast,boxes,hide,resetWorld}
 }
+// In the fast presets all three ground planes are flat. Use the sky light's
+// up vector as their view-space normal. Keep the diffuse texture, directional
+// shadow, roughness, grazing highlights and local beam. No material derivatives
+// or generic metallic/indirect light evaluation are needed here.
+const groundLighting=`
+  vec3 N=hemisphereLights[0].direction;
+  vec3 L=directionalLights[0].direction;
+  float nl=max(0.,dot(N,L));
+  vec3 sunlight=directionalLights[0].color*nl;
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    DirectionalLightShadow s=directionalLightShadows[0];
+    sunlight*=getShadow(directionalShadowMap[0],s.shadowMapSize,s.shadowIntensity,
+                         s.shadowBias,s.shadowRadius,vDirectionalShadowCoord[0]);
+  #endif
+  vec3 ambient=hemisphereLights[0].skyColor;
+  if(spotLights[0].color.r>0.){
+    IncidentLight beam;
+    getSpotLightInfo(spotLights[0],-vViewPosition,beam);
+    ambient+=beam.color*max(0.,dot(N,beam.direction));
+  }
+  vec3 V=normalize(vViewPosition);
+  vec3 H=normalize(L+V);
+  float nv=max(.001,dot(N,V)),nh=max(0.,dot(N,H));
+  float a=max(.01,roughnessFactor*roughnessFactor);
+  float b=nh*nh*(a*a-1.)+1.;
+  float spec=a*a/(b*b);
+  // Correlated Smith visibility and Schlick Fresnel for a dielectric.
+  float vis=.5/max(.001,mix(2.*nl*nv,nl+nv,a));
+  float f=1.-max(0.,dot(V,H)),f2=f*f;
+  float fresnel=.04+.96*f2*f2*f;
+  vec3 outgoingLight=RECIPROCAL_PI*((ambient+sunlight)*diffuseColor.rgb+
+                          sunlight*(spec*vis*fresnel));
+`
 function ground(ctx){
  const load=new T.TextureLoader()
  function surface(name,scale,tint,roughness){
@@ -191,6 +224,11 @@ function ground(ctx){
   // The ground fills the lower half of the screen. Interpolate four depth
   // comparisons here to keep long tree and car shadows soft in Basic mode.
   material.onBeforeCompile=shader=>{
+   if(material.userData.fast){
+     const fs=shader.fragmentShader
+     shader.fragmentShader=fs.slice(0,fs.indexOf('#include <metalnessmap_fragment>'))+
+       groundLighting+fs.slice(fs.indexOf('#include <opaque_fragment>'))
+   }
    const source=T.ShaderChunk.shadowmap_pars_fragment.replace(
      'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );',`
        vec2 q=shadowCoord.xy*shadowMapSize-.5;

@@ -60,6 +60,9 @@ function weathered() {
     if(i%3===0)drop(x,y-r*1.75,r*.108,rangeDrop(.8),18);
   }
   function rangeDrop(low){return (low+(1-low)*rand())*255;}
+  // The skin is opaque. Pack the stain mask into the unused alpha channel
+  // so the fast material can read the fabric and blood in one sample.
+  for(let i=0;i<n*n;i++)pixels[4*i+3]=aux[4*i+2];
   const texture = data => {
     const tex = new T.DataTexture(data,n,n);
     tex.wrapS=tex.wrapT=T.RepeatWrapping;
@@ -83,26 +86,21 @@ function weathered() {
       .replace('#include <skinbase_vertex>', 'mat4 jointMatrix = getBoneMatrix(skinIndex.x);')
       .replace('#include <skinnormal_vertex>', 'objectNormal = mat3(jointMatrix) * objectNormal;')
       .replace('#include <skinning_vertex>', 'transformed = (jointMatrix * vec4(transformed,1.)).xyz;');
+    // Preserve dynamic light, shadow, fog and eye highlights in both modes.
+    // At gameplay resolution use diffuse lighting and the color texture's
+    // fabric grain instead of per-fragment microfacet and bump evaluation.
+    if(shared.userData.fast)
+      shader.fragmentShader=T.ShaderLib.lambert.fragmentShader.replace('#include <normal_fragment_maps>', '');
     shader.fragmentShader='varying float stainLevel; varying float glint;\n'+shader.fragmentShader.replace(
-      '#include <map_fragment>', `#include <map_fragment>
-      #ifdef USE_ROUGHNESSMAP
-        vec3 fabric = texture2D(roughnessMap, vRoughnessMapUv).rgb;
-        float smear = fabric.b;
+      '#include <map_fragment>', `
+        vec4 fabric = texture2D(map, vMapUv);
+        diffuseColor.rgb *= fabric.rgb;
+        float smear = fabric.a;
         float wet = smoothstep(.24,.89,smear*stainLevel+max(0.,stainLevel-.95)*.52);
         vec3 dried = vec3(.103,.009,.006)*(.32+smear);
         diffuseColor.rgb = mix(diffuseColor.rgb, dried, wet*.92);
-      #endif`).replace(
+      `).replace(
       '#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glint*vec3(1.36,.68,.21);');
-    // One atlas sample supplies stains, roughness and height. At lower
-    // resolution derive the bump slope within each fragment quad instead
-    // of sampling the same height field three more times.
-    if(shared.userData.fast && shared.roughnessMap && shared.bumpMap)
-      shader.fragmentShader=shader.fragmentShader
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * fabric.g;')
-        .replace('#include <normal_fragment_maps>', `
-          vec2 slope=vec2(dFdx(fabric.r),dFdy(fabric.r))*bumpScale;
-          normal=perturbNormalArb(-vViewPosition,normal,slope,faceDirection);
-        `);
   };
   return shared;
 }
@@ -113,7 +111,7 @@ export function createInfected(seed=1,variant='walker') {
   const choose = arr => arr[(rnd()*arr.length)|0];
   const range = (a,b) => a+rnd()*(b-a);
   const bones=[], pos=[], stains=[], indices=[], joints=[], weights=[], colors=[], uv=[];
-  const mid=[], far=[], distant=[];
+  const near=[], mid=[], far=[], distant=[];
   function bone(parent,x,y,z) {
     const b=new T.Bone();
     b.position.set(x,y,z);
@@ -129,7 +127,7 @@ export function createInfected(seed=1,variant='walker') {
     return cache.get(c);
   }
   const tint = (c,k) => paint(c).clone().multiplyScalar(k).getHex();
-  const eye=0xfff1bc;
+  const eye=0xfff1bc,iris=0x533e28;
   const vertex = (b,xyz,c,tone,u,v) => {
     const {x,y,z}=b.userData.origin;
     pos.push(x+xyz[0],y+xyz[1],z+xyz[2]);
@@ -154,7 +152,7 @@ export function createInfected(seed=1,variant='walker') {
   };
   // The coarser meshes share the original normals, stains, UVs and joints.
   // Connect fewer rings and spokes, omitting subpixel trim and small wounds.
-  function reduced(out,first,n,rows,count,rings) {
+  function reduced(out,first,n,rows,count,rings,cap=true) {
     let prev=first;
     for(let k=1;k<rings;k++) {
       const row=first+n*Math.round(k*(rows-1)/(rings-1));
@@ -164,6 +162,7 @@ export function createInfected(seed=1,variant='walker') {
       }
       prev=row;
     }
+    if(!cap)return;
     for(let j=1;j<count-1;j++) {
       const a=Math.round(j*n/count), b=Math.round((j+1)*n/count);
       out.push(first,first+b,first+a,prev,prev+a,prev+b);
@@ -198,6 +197,18 @@ export function createInfected(seed=1,variant='walker') {
     const palm=arms.some(a=>a.hand===b) && width>=.03;
     const body=width>=.065;
     const highlight=c===eye && width>.003;
+    // Close actors previously jumped straight from a distant mesh to the
+    // entire high-resolution skin. Retain the facial contours, individual
+    // teeth, fingers, hair and equipment, with fewer sides on thin rods.
+    const face=b===head||b===jaw;
+    const hairline=face&&c===hair&&rows.length>2;
+    const gaze=c===eye||c===iris;
+    if(width>=(face?.0045:.009)||gaze){
+      const rod=rows.length===2&&!body;
+      const spokes=hairline?n:rod||gaze?4:Math.max(5,Math.round(n*(face?.67:.6)));
+      const rings=hairline?rows.length:Math.min(rows.length,Math.max(3,Math.round(rows.length*(face?.72:.6))));
+      reduced(near,first,n,rows.length,spokes,rings,!rod||width>=.02);
+    }
     if(width>=.028 || tuft || highlight)
       reduced(mid,first,n,rows.length,Math.max(4,Math.round(n*.54)),
         Math.min(rows.length,Math.max(3,Math.round(rows.length*.51))));
@@ -302,6 +313,7 @@ export function createInfected(seed=1,variant='walker') {
       if(i>0) indices.push(m-2,m,m+1,m-2,m+1,m-1);
       if(i>0 && (i%2===0 || i===steps)) {
         const prev=m-(i%2?2:4);
+        near.push(prev,m,m+1,prev,m+1,prev+1);
         mid.push(prev,m,m+1,prev,m+1,prev+1);
         if(steps>5 && (i%4===0 || i===steps)) {
           const from=m-2*((i-1)%4+1);
@@ -572,7 +584,7 @@ export function createInfected(seed=1,variant='walker') {
       limb(head,ash,[x,.109,.123],[x+s*.017,.104,.113],.0033,.002,5);
       limb(head,bruise,[x-s*.014,.097,.118],[x,.089,.119],.0014,.0025,5);
       limb(head,bruise,[x,.089,.119],[x+s*.017,.096,.115],.0025,.0014,5);
-      oval(head,0x533e28,x,.099,.125,.0036,.004,.0015,6);
+      oval(head,iris,x,.099,.125,.0036,.004,.0015,6);
       oval(head,eye,x+.001,.101,.126,.0016,.0016,.001,5);
     }
     limb(head,scar,[s*.009,.136,.122],[s*.037,.145,.111],.002,.0011,5);
@@ -599,9 +611,10 @@ export function createInfected(seed=1,variant='walker') {
   geom.setIndex(indices);
   geom.computeVertexNormals();
   // Preload all levels in one index buffer so transitions never upload data.
-  const starts=[0,indices.length,indices.length+mid.length,indices.length+mid.length+far.length];
-  const sizes=[indices.length,mid.length,far.length,distant.length];
-  geom.setIndex(indices.concat(mid,far,distant));
+  const sizes=[indices.length,mid.length,far.length,distant.length,near.length];
+  const starts=[0];
+  for(let i=1;i<sizes.length;i++)starts.push(starts[i-1]+sizes[i-1]);
+  geom.setIndex(indices.concat(mid,far,distant,near));
   geom.setDrawRange(0,sizes[0]);
   const root=new T.SkinnedMesh(geom,weathered());
   hips.updateMatrixWorld(true);
@@ -615,7 +628,8 @@ export function createInfected(seed=1,variant='walker') {
     // Hysteresis prevents flicker at the detail boundaries.
     const size=scene.userData.fast?pixels*.84:pixels;
     level=size>(level===0?116:130)?0:size>(level<=1?64:73)?1:size>(level<=2?34:40)?2:3;
-    geom.setDrawRange(starts[level],sizes[level]);
+    const lod=scene.userData.fast&&level===0?4:level;
+    geom.setDrawRange(starts[lod],sizes[lod]);
   };
   root.receiveShadow=true;
   root.scale.setScalar(height/1.733);

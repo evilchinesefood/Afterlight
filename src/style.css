@@ -62,7 +62,7 @@ small{color:var(--gold)}
 #menu.session nav{margin-top:4vh}
 @media(max-aspect-ratio:1/1){#cover{background-position:65% center}#shade{background:linear-gradient(90deg,#000c,transparent),linear-gradient(0deg,#000b,transparent)}h1{font-size:16vw}#location{font-size:10px}footer{bottom:3vh}}
 @media(max-height:540px){nav button{font-size:16px;height:1.8em}nav .primary{font-size:18px;height:2.2em}main{top:46%}#tag{font-size:11px}}
-#hud{pointer-events:none;text-shadow:0 1px 5px #060700,0 0 14px #0009;font-size:clamp(16px,1.46vw,26px);background:linear-gradient(#0006,transparent 17%,transparent 77%,#0007)}
+#hud{pointer-events:none;text-shadow:0 1px 5px #060700,0 0 14px #0009;font-size:clamp(16px,1.46vw,26px)}
 #hud>div{position:absolute}
 .task{top:4.3%;left:3.3%}
 .task small{display:block;margin-bottom:6px;font-size:.72em;font-weight:bold;color:#ffbe55}

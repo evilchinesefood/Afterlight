@@ -1,0 +1,537 @@
+{
+  "baseline": "68ffabfe15c356ca417125a66d638aebced5254f",
+  "description": "Chromium with Mesa llvmpipe software WebGL, 1280 × 720 viewport, volume 80%. Two runs per preset per build. FPS is total frames divided by total seconds. Frame time is the mean of the two per-run 95th percentiles. Draw calls and triangles are weighted by frame count. No discrete GPU was available.",
+  "command": "MESA=1 PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion",
+  "comparison": [
+    {
+      "preset": "Adaptive",
+      "scene": "Main Street",
+      "before": {
+        "averageFPS": 26.88,
+        "p95MsMean": 50,
+        "calls": 109,
+        "triangles": 35286
+      },
+      "after": {
+        "averageFPS": 31.68,
+        "p95MsMean": 50.05,
+        "calls": 62,
+        "triangles": 28655
+      },
+      "percentFPS": 17.9
+    },
+    {
+      "preset": "Adaptive",
+      "scene": "Forest",
+      "before": {
+        "averageFPS": 36.52,
+        "p95MsMean": 41.7,
+        "calls": 41,
+        "triangles": 17596
+      },
+      "after": {
+        "averageFPS": 47.91,
+        "p95MsMean": 33.4,
+        "calls": 35,
+        "triangles": 14691
+      },
+      "percentFPS": 31.2
+    },
+    {
+      "preset": "Adaptive",
+      "scene": "Combat",
+      "before": {
+        "averageFPS": 35.7,
+        "p95MsMean": 50.05
+      },
+      "after": {
+        "averageFPS": 48.18,
+        "p95MsMean": 33.4
+      },
+      "percentFPS": 35.0
+    },
+    {
+      "preset": "Performance",
+      "scene": "Main Street",
+      "before": {
+        "averageFPS": 22.28,
+        "p95MsMean": 66.7,
+        "calls": 109,
+        "triangles": 40179
+      },
+      "after": {
+        "averageFPS": 27.66,
+        "p95MsMean": 50.05,
+        "calls": 62,
+        "triangles": 31156
+      },
+      "percentFPS": 24.1
+    },
+    {
+      "preset": "Performance",
+      "scene": "Forest",
+      "before": {
+        "averageFPS": 35.07,
+        "p95MsMean": 33.4,
+        "calls": 42,
+        "triangles": 17607
+      },
+      "after": {
+        "averageFPS": 39.13,
+        "p95MsMean": 33.4,
+        "calls": 35,
+        "triangles": 14606
+      },
+      "percentFPS": 11.6
+    },
+    {
+      "preset": "Performance",
+      "scene": "Combat",
+      "before": {
+        "averageFPS": 29.22,
+        "p95MsMean": 58.35
+      },
+      "after": {
+        "averageFPS": 41.11,
+        "p95MsMean": 49.95
+      },
+      "percentFPS": 40.7
+    }
+  ],
+  "before": [
+    {
+      "quality": "auto",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "initial": [
+        640,
+        360
+      ],
+      "volume": 80,
+      "street": {
+        "resolution": [
+          512,
+          288
+        ],
+        "seconds": 7.0318,
+        "frames": 181,
+        "averageFPS": 25.740208765892092,
+        "medianMs": 33.39999999999782,
+        "p95Ms": 50,
+        "calls": 109,
+        "triangles": 35271,
+        "distance": 25.974830331610036
+      },
+      "woods": {
+        "resolution": [
+          512,
+          288
+        ],
+        "seconds": 7.031800000000003,
+        "frames": 290,
+        "averageFPS": 41.24121846468896,
+        "medianMs": 16.700000000000728,
+        "p95Ms": 33.400000000001455,
+        "calls": 41,
+        "triangles": 17699,
+        "distance": 27.1337233070869
+      },
+      "combat": {
+        "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+        "viewport": [
+          1280,
+          720
+        ],
+        "internal": [
+          512,
+          288
+        ],
+        "volume": 80,
+        "frames": 406,
+        "duration": 11.530799999999996,
+        "averageFPS": 35.21004613730185,
+        "medianMs": 33.19999999999709,
+        "p95Ms": 50.099999999998545
+      }
+    },
+    {
+      "quality": "low",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "initial": [
+        512,
+        288
+      ],
+      "volume": 80,
+      "street": {
+        "resolution": [
+          704,
+          396
+        ],
+        "seconds": 7.015099999999999,
+        "frames": 164,
+        "averageFPS": 23.378141437755705,
+        "medianMs": 49.900000000001455,
+        "p95Ms": 50.099999999998545,
+        "calls": 109,
+        "triangles": 39889,
+        "distance": 27.06743647178206
+      },
+      "woods": {
+        "resolution": [
+          704,
+          396
+        ],
+        "seconds": 7.015099999999999,
+        "frames": 248,
+        "averageFPS": 35.35231144245984,
+        "medianMs": 33.299999999995634,
+        "p95Ms": 33.400000000001455,
+        "calls": 42,
+        "triangles": 17884,
+        "distance": 27.069309846316308
+      },
+      "combat": {
+        "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+        "viewport": [
+          1280,
+          720
+        ],
+        "internal": [
+          704,
+          396
+        ],
+        "volume": 80,
+        "frames": 377,
+        "duration": 11.514199999999997,
+        "averageFPS": 32.74217922217784,
+        "medianMs": 33.30000000000291,
+        "p95Ms": 50
+      }
+    },
+    {
+      "quality": "auto",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "initial": [
+        704,
+        396
+      ],
+      "volume": 80,
+      "street": {
+        "resolution": [
+          512,
+          288
+        ],
+        "seconds": 7.031800000000003,
+        "frames": 197,
+        "averageFPS": 28.01558633635768,
+        "medianMs": 33.30000000000291,
+        "p95Ms": 50,
+        "calls": 109,
+        "triangles": 35299,
+        "distance": 27.13288257577804
+      },
+      "woods": {
+        "resolution": [
+          512,
+          288
+        ],
+        "seconds": 7.015100000000006,
+        "frames": 223,
+        "averageFPS": 31.7885703696312,
+        "medianMs": 33.30000000000291,
+        "p95Ms": 50,
+        "calls": 41,
+        "triangles": 17462,
+        "distance": 27.068994253951338
+      },
+      "combat": {
+        "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+        "viewport": [
+          1280,
+          720
+        ],
+        "internal": [
+          512,
+          288
+        ],
+        "volume": 80,
+        "frames": 418,
+        "duration": 11.5475,
+        "averageFPS": 36.19831132279714,
+        "medianMs": 16.70000000001164,
+        "p95Ms": 50
+      }
+    },
+    {
+      "quality": "low",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "initial": [
+        512,
+        288
+      ],
+      "volume": 80,
+      "street": {
+        "resolution": [
+          704,
+          396
+        ],
+        "seconds": 7.031800000000003,
+        "frames": 149,
+        "averageFPS": 21.189453624960883,
+        "medianMs": 49.89999999999418,
+        "p95Ms": 83.30000000000291,
+        "calls": 109,
+        "triangles": 40498,
+        "distance": 26.55214089121954
+      },
+      "woods": {
+        "resolution": [
+          704,
+          396
+        ],
+        "seconds": 7.0150999999999915,
+        "frames": 244,
+        "averageFPS": 34.7821128708073,
+        "medianMs": 33.30000000000291,
+        "p95Ms": 33.40000000000873,
+        "calls": 41,
+        "triangles": 17326,
+        "distance": 27.069195056073823
+      },
+      "combat": {
+        "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+        "viewport": [
+          1280,
+          720
+        ],
+        "internal": [
+          704,
+          396
+        ],
+        "volume": 80,
+        "frames": 296,
+        "duration": 11.514199999999997,
+        "averageFPS": 25.70738739990621,
+        "medianMs": 33.39999999999418,
+        "p95Ms": 66.69999999999709
+      }
+    }
+  ],
+  "after": [
+    {
+      "quality": "auto",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "initial": [
+        640,
+        360
+      ],
+      "volume": 80,
+      "street": {
+        "resolution": [
+          512,
+          288
+        ],
+        "seconds": 7.015100000000002,
+        "frames": 203,
+        "averageFPS": 28.937577511368325,
+        "medianMs": 33.29999999999927,
+        "p95Ms": 66.70000000000073,
+        "calls": 62,
+        "triangles": 28727,
+        "distance": 26.488344235800515
+      },
+      "woods": {
+        "resolution": [
+          512,
+          288
+        ],
+        "seconds": 7.015100000000002,
+        "frames": 334,
+        "averageFPS": 47.61158073299025,
+        "medianMs": 16.700000000000728,
+        "p95Ms": 33.400000000001455,
+        "calls": 35,
+        "triangles": 14712,
+        "distance": 27.069822475148825
+      },
+      "combat": {
+        "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+        "viewport": [
+          1280,
+          720
+        ],
+        "internal": [
+          512,
+          288
+        ],
+        "volume": 80,
+        "frames": 565,
+        "duration": 11.564100000000002,
+        "averageFPS": 48.85810395966828,
+        "medianMs": 16.69999999999709,
+        "p95Ms": 33.400000000001455
+      }
+    },
+    {
+      "quality": "low",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "initial": [
+        512,
+        288
+      ],
+      "volume": 80,
+      "street": {
+        "resolution": [
+          704,
+          396
+        ],
+        "seconds": 7.031799999999996,
+        "frames": 191,
+        "averageFPS": 27.162319747433106,
+        "medianMs": 33.30000000000291,
+        "p95Ms": 50.099999999998545,
+        "calls": 62,
+        "triangles": 31137,
+        "distance": 27.13253055357367
+      },
+      "woods": {
+        "resolution": [
+          704,
+          396
+        ],
+        "seconds": 7.031899999999994,
+        "frames": 279,
+        "averageFPS": 39.676332143517435,
+        "medianMs": 16.80000000000291,
+        "p95Ms": 33.400000000001455,
+        "calls": 35,
+        "triangles": 14575,
+        "distance": 27.134104484527526
+      },
+      "combat": {
+        "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+        "viewport": [
+          1280,
+          720
+        ],
+        "internal": [
+          704,
+          396
+        ],
+        "volume": 80,
+        "frames": 481,
+        "duration": 11.530799999999996,
+        "averageFPS": 41.714365005030025,
+        "medianMs": 16.700000000004366,
+        "p95Ms": 50
+      }
+    },
+    {
+      "quality": "auto",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "initial": [
+        704,
+        396
+      ],
+      "volume": 80,
+      "street": {
+        "resolution": [
+          512,
+          288
+        ],
+        "seconds": 7.031800000000003,
+        "frames": 242,
+        "averageFPS": 34.415085753292175,
+        "medianMs": 33.30000000000291,
+        "p95Ms": 33.40000000000873,
+        "calls": 62,
+        "triangles": 28595,
+        "distance": 27.13339647053611
+      },
+      "woods": {
+        "resolution": [
+          512,
+          288
+        ],
+        "seconds": 7.031800000000003,
+        "frames": 339,
+        "averageFPS": 48.20956227423986,
+        "medianMs": 16.69999999999709,
+        "p95Ms": 33.39999999999418,
+        "calls": 35,
+        "triangles": 14671,
+        "distance": 27.13419988313022
+      },
+      "combat": {
+        "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+        "viewport": [
+          1280,
+          720
+        ],
+        "internal": [
+          512,
+          288
+        ],
+        "volume": 80,
+        "frames": 547,
+        "duration": 11.514100000000006,
+        "averageFPS": 47.50696971539241,
+        "medianMs": 16.69999999999709,
+        "p95Ms": 33.39999999999418
+      }
+    },
+    {
+      "quality": "low",
+      "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "initial": [
+        512,
+        288
+      ],
+      "volume": 80,
+      "street": {
+        "resolution": [
+          704,
+          396
+        ],
+        "seconds": 7.031800000000003,
+        "frames": 198,
+        "averageFPS": 28.157797434511778,
+        "medianMs": 33.30000000000291,
+        "p95Ms": 50,
+        "calls": 62,
+        "triangles": 31175,
+        "distance": 27.13288808435423
+      },
+      "woods": {
+        "resolution": [
+          704,
+          396
+        ],
+        "seconds": 7.048400000000009,
+        "frames": 272,
+        "averageFPS": 38.590318370126504,
+        "medianMs": 33.19999999999709,
+        "p95Ms": 33.40000000000873,
+        "calls": 35,
+        "triangles": 14637,
+        "distance": 27.069747077720223
+      },
+      "combat": {
+        "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+        "viewport": [
+          1280,
+          720
+        ],
+        "internal": [
+          704,
+          396
+        ],
+        "volume": 80,
+        "frames": 467,
+        "duration": 11.530699999999998,
+        "averageFPS": 40.50057672127452,
+        "medianMs": 16.69999999999709,
+        "p95Ms": 49.90000000000873
+      }
+    }
+  ]
+}

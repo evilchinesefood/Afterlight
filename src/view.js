@@ -124,8 +124,24 @@ function relief(map,gain) {
 // directional key, fill, rim and impulse are interpolated across each face.
 // Keep the original color maps and scuffing, skipping the normal-map pass.
 function fastFinish(brushed,twill,wood,flash,ambient){
+  // Sample one repeating, mipmapped layer in WebGL 2. The projected props
+  // don't need three separate anisotropic texture lookups at this scale.
+  const size=512, data=new Uint8Array(3*size*size*4)
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=size
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})
+  for(const [i,map] of [brushed,twill,wood].entries()){
+    ctx.drawImage(map.image,0,0,size,size)
+    data.set(ctx.getImageData(0,0,size,size).data,i*size*size*4)
+  }
+  const layers=new T.DataArrayTexture(data,size,size,3)
+  layers.wrapS=layers.wrapT=T.RepeatWrapping
+  layers.magFilter=T.LinearFilter
+  layers.minFilter=T.LinearMipmapLinearFilter
+  layers.colorSpace=T.SRGBColorSpace
+  layers.generateMipmaps=layers.needsUpdate=true
   return new T.ShaderMaterial({
-    uniforms:{brushed:{value:brushed},twill:{value:twill},wood:{value:wood},pulse:flash,ambientTint:ambient},
+    uniforms:{layers:{value:layers},pulse:flash,ambientTint:ambient},
     vertexColors:true,
     vertexShader:`
     uniform float pulse;
@@ -150,22 +166,18 @@ function fastFinish(brushed,twill,wood,flash,ambient){
       base=finishID<0.?color:color*(light*ambientTint+vec3(1.,.41,.06)*warm*1.8);
       glint=rim*(vec3(.61,.75,1.)*(edge*edge*edge+.18*patina)*ambientTint
         +vec3(.94,.68,.43)*(shine*shine+warm));
-      atlas=uv;
+      // Raw array layers have their first row at the bottom in WebGL.
+      atlas=vec2(uv.x,-uv.y);
       gl_Position=projectionMatrix*p;
     }`,
     fragmentShader:`
-    uniform sampler2D brushed,twill,wood;
+    uniform highp sampler2DArray layers;
     flat varying float finishID;
     varying vec2 atlas;
     varying vec3 base, glint;
     void main(){
-      vec2 dx=dFdx(atlas),dy=dFdy(atlas);
-      if(finishID<0.){gl_FragColor=vec4(base,1.);return;}
-      vec3 grain;
-      if(finishID<.5)grain=textureGrad(brushed,atlas,dx,dy).rgb;
-      else if(finishID<1.5)grain=textureGrad(twill,atlas,dx,dy).rgb;
-      else grain=textureGrad(wood,atlas,dx,dy).rgb;
-      gl_FragColor=vec4(base*grain+glint*(.25+.95*grain.r)+.003,1.);
+      vec3 grain=texture(layers,vec3(atlas,max(finishID,0.))).rgb;
+      gl_FragColor=vec4(finishID<0.?base:base*grain+glint*(.25+.95*grain.r)+.003,1.);
     }`
   })
 }
@@ -966,61 +978,74 @@ const pose=[
   [18.3,-18.14,-34.31,.149,.028,14.63,2.41,-60.4]
 ]
 
-// At rest, when aiming and during a sprint, the camera stays in small
-// regions of the prop's local space. Precompute one contiguous index range
-// per region. Keep each triangle if ANY eye in the region can see its front
-// and it could reach above the bottom of the screen. Other poses (including
-// reloads) automatically use the complete mesh when outside these bounds.
-function viewRanges(g,index){
-  const [x,y,z,yaw,pitch,sight]=pose[index]
+// Coverage changes during draws, reloads and other large motions. Build a
+// reusable index stream for the actual eye and clip planes in object space.
+// This also handles the other hand moving independently of the rigid prop.
+function viewRanges(g){
   const positions=g.attributes.position
-  const indices=Array.from(g.index.array),full=indices.length
-  const a=vec(),b=vec(),c=vec(),normal=vec(),offset=vec()
-  const radius=5,turn=.075
-  function range(eye,rx,ry,rz){
-    const rotation=new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')).invert()
-    eye.applyQuaternion(rotation)
-    const up=vec(0,1,-Math.tan(32*PI/180)).normalize().applyQuaternion(rotation)
-    const start=indices.length
-    function above(point){
-      offset.subVectors(point,eye)
-      // A rotation of the clip plane moves its value by at most the
-      // change in its unit normal times the distance to the vertex.
-      return up.dot(offset)+radius+turn*offset.length()>=0
-    }
-    for(let i=0;i<full;i+=3){
-      a.fromBufferAttribute(positions,indices[i])
-      b.fromBufferAttribute(positions,indices[i+1])
-      c.fromBufferAttribute(positions,indices[i+2])
-      normal.subVectors(b,a).cross(offset.subVectors(c,a)).normalize()
-      if(normal.dot(offset.subVectors(eye,a)) < -radius)continue
-      if(above(a)||above(b)||above(c))indices.push(indices[i],indices[i+1],indices[i+2])
-    }
-    return {eye,up,start,count:indices.length-start}
+  const index=g.index,source=index.array.slice()
+  // Draw the ends closest to the camera first, so early depth rejection
+  // skips texture lookups on the trim hidden behind them. Keep neighbors
+  // together in coarse slices to retain vertex reuse during motion.
+  const depth=new Int16Array(source.length/3)
+  for(let j=0,i=0;j<depth.length;j++,i+=3){
+    depth[j]=Math.floor((positions.getZ(source[i])+positions.getZ(source[i+1])+positions.getZ(source[i+2]))*.66)
   }
-  const ranges=[
-    range(vec(-x,-y,-z),pitch,yaw,-.043),
-    range(vec(0,sight,2.4-z),0,0,0),
-    range(vec(2.71-x,4.77-y,1.5-z),pitch-.21,yaw+.35,.22-.043)
-  ]
-  g.setIndex(indices)
-  g.setDrawRange(0,full)
-  const local=new T.Matrix4(),cameraPos=vec(),bottom=vec()
+  const order=Array.from(depth.keys()).sort((i,j)=>depth[j]-depth[i])
+  let dst=0
+  for(const t of order){
+    for(let j=0;j<3;j++)source[dst++]=index.array[3*t+j]
+  }
+  index.setUsage(T.DynamicDrawUsage)
+  const a=vec(),b=vec(),c=vec(),n=vec(),center=vec()
+  // Store a bounding sphere and a face plane per triangle.
+  const faces=new Float32Array(source.length/3*8)
+  for(let i=0,k=0;i<source.length;i+=3,k+=8){
+    a.fromBufferAttribute(positions,source[i])
+    b.fromBufferAttribute(positions,source[i+1])
+    c.fromBufferAttribute(positions,source[i+2])
+    center.copy(a).add(b).add(c).multiplyScalar(1/3)
+    center.toArray(faces,k)
+    faces[k+3]=Math.sqrt(Math.max(center.distanceToSquared(a),center.distanceToSquared(b),center.distanceToSquared(c)))
+    n.crossVectors(b.sub(a),c.sub(a)).normalize()
+    n.toArray(faces,k+4)
+    faces[k+7]=n.dot(a)
+  }
+
+  const local=new T.Matrix4(),eye=vec(),origin=vec(Infinity,0,0)
+  const bottom=vec(),left=vec(),right=vec()
+  const margin=1.45,turn=.028
   return function(renderer,scene,camera,geometry){
     if(geometry!==g)return
     local.copy(this.matrixWorld).invert().multiply(camera.matrixWorld)
-    cameraPos.setFromMatrixPosition(local)
-    bottom.set(0,camera.projectionMatrix.elements[5],-1).transformDirection(local)
-    for(const {eye,up,start,count} of ranges){
-      if(cameraPos.distanceToSquared(eye)<radius*radius&&bottom.distanceToSquared(up)<turn*turn){
-        g.setDrawRange(start,count)
-        return
-      }
+    eye.setFromMatrixPosition(local)
+    const m=camera.projectionMatrix.elements
+    a.set(0,m[5],-1).transformDirection(local)
+    b.set(m[0],0,-1).transformDirection(local)
+    c.set(-m[0],0,-1).transformDirection(local)
+    if(eye.distanceToSquared(origin)<margin*margin && a.distanceToSquared(bottom)<turn*turn &&
+       b.distanceToSquared(left)<turn*turn && c.distanceToSquared(right)<turn*turn)return
+    origin.copy(eye);bottom.copy(a);left.copy(b);right.copy(c)
+    const dest=index.array
+    let count=0
+    for(let i=0,k=0;i<source.length;i+=3,k+=8){
+      if(faces[k+4]*eye.x+faces[k+5]*eye.y+faces[k+6]*eye.z<faces[k+7]-margin-.0001)continue
+      const x=faces[k]-eye.x,y=faces[k+1]-eye.y,z=faces[k+2]-eye.z
+      // Include all subsequent eye/plane changes allowed during reuse.
+      const edge=-faces[k+3]-margin-turn*Math.sqrt(x*x+y*y+z*z)
+      if(x*bottom.x+y*bottom.y+z*bottom.z<edge ||
+         x*left.x+y*left.y+z*left.z<edge ||
+         x*right.x+y*right.y+z*right.z<edge)continue
+      dest[count++]=source[i];dest[count++]=source[i+1];dest[count++]=source[i+2]
     }
-    g.setDrawRange(0,full)
+    g.setDrawRange(0,count)
+    if(count){
+      index.clearUpdateRanges()
+      index.addUpdateRange(0,count)
+      index.needsUpdate=true
+    }
   }
 }
-
 // The helper hand is modeled in its rest pose. Move it around the grip
 // rather than rotating the entire sleeve around the origin of the prop.
 const handPin=vec(),arc=new T.Quaternion(),rel=new T.Quaternion(),axis=vec(),start=vec(),target=vec()
@@ -1104,12 +1129,12 @@ export function makeView(camera) {
     const fixed=create(body,anim,mats)
     hand(body,mats,false,i,fixed)
     hand(support,mats,true,i)
+    const prop=reloadProps(body,mats,i)
     body.traverse(o=>{
       const small=mats.smallBatches.get(o.geometry)
-      if(small)o.onBeforeRender=viewRanges(small,i)
+      if(small)o.onBeforeRender=viewRanges(small)
     })
     body.visible=false
-    const prop=reloadProps(body,mats,i)
     return {body,anim,support,prop}
   })
   const fx=effects(camera,mats), flare=fireball(root)

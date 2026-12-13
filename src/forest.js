@@ -142,9 +142,18 @@ function batch(scene,geometry,material,entries,radius,shadow,
   // The city and forest share thousands of tufts. Query only occupied
   // local cells for dense layers and store the culling spheres once.
   const nearby=[],sphere=new T.Sphere(),cells=entries.length>400?new Map():null
+  // Spheres around tall, thin trees extend well beyond the trunk. Test
+  // their transformed boxes as well, keeping a shared bound across LODs.
+  const tall=geometry.boundingSphere.radius>3.5,box=new T.Box3()
+  if(tall)geometry.computeBoundingBox()
   const cellKey=(x,z)=>x+z*2048
   for(const entry of entries){
     if(!entry.bounds)entry.bounds=geometry.boundingSphere.clone().applyMatrix4(entry.matrix)
+    if(tall){
+      box.copy(geometry.boundingBox).applyMatrix4(entry.matrix)
+      if(entry.box)entry.box.union(box)
+      else entry.box=box.clone()
+    }
     if(!cells)continue
     const key=cellKey(Math.floor(entry.x/16),Math.floor(entry.z/16))
     if(!cells.has(key))cells.set(key,[])
@@ -200,8 +209,10 @@ function batch(scene,geometry,material,entries,radius,shadow,
       if(frustum){
         sphere.copy(entry.bounds)
         // Cover small camera changes, lateral steps, and moving foliage.
-        sphere.radius+=1.15+.10*eye.distanceTo(sphere.center)
+        const pad=.7+.05*eye.distanceTo(sphere.center)
+        sphere.radius+=pad
         if(!frustum.intersectsSphere(sphere))continue
+        if(tall&&!frustum.intersectsBox(box.copy(entry.box).expandByScalar(pad+.05*entry.bounds.radius)))continue
       }
       if(uploaded[count]!==entry){
         first=Math.min(first,count);last=count
@@ -501,8 +512,8 @@ export function forest(ctx) {
       fast=ctx.scene.userData.fast
       px=x;pz=z
       for(const set of sets)set.gather(x,z)
-    }else if(!shadow&&eye.distanceToSquared(camera.position)<.64&&
-      Math.abs(facing.dot(camera.quaternion))>.999&&proj[0]>=wide&&proj[5]>=tall)return
+    }else if(!shadow&&eye.distanceToSquared(camera.position)<.25&&
+      Math.abs(facing.dot(camera.quaternion))>.9997&&proj[0]>=wide&&proj[5]>=tall)return
     eye.copy(camera.position);facing.copy(camera.quaternion)
     wide=shadow?Infinity:proj[0];tall=proj[5]
     for(const set of sets)set.show(shadow?null:frustum,eye)

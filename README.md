@@ -120,9 +120,26 @@ Run `node tests/renderer.mjs` for deterministic checks of resolution changes, ca
 PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
 ```
 
-### Before and after
+### Second performance pass
 
-The [frame measurements](reports/renderer.json) compare the original 1.6 build at fc17832 with this update. Chromium used Mesa llvmpipe on the CPU with a 1280 × 720 window and sound at 80%. Both builds settled at 512 × 288 in Adaptive and 704 × 396 in Performance. These runs did not sustain 60 FPS. Hardware GPU performance is unverified.
+The [second comparison](reports/renderer-2.json) measures this build against the previous optimization at `68ffabf`. Larger scenery batches, tighter checks for trees and tiny surfaces, and a faster path for reusing the background reduce rendering work. Adaptive and Performance use simpler nearby character geometry, fewer texture samples, and cheaper lighting on the ground. High retains full character and material detail.
+
+In Chromium on Mesa llvmpipe, with a 1280 × 720 window and sound at 80%, both builds used 512 × 288 in Adaptive and 704 × 396 in Performance. The two runs per build and preset used identical routes. Average FPS is the total frame count divided by elapsed time. Frame times are the mean of the two runs’ 95th percentiles. The CPU renderer did not sustain 60 FPS. No hardware GPU was available to test.
+
+| Preset and scene | Previous FPS | Updated FPS | Gain | 95th percentile frame time before → after |
+| --- | ---: | ---: | ---: | ---: |
+| Adaptive, Main Street | 26.9 | 31.7 | 18% | 50.0 → 50.1 ms |
+| Adaptive, forest | 36.5 | 47.9 | 31% | 41.7 → 33.4 ms |
+| Adaptive, combat | 35.7 | 48.2 | 35% | 50.1 → 33.4 ms |
+| Performance, Main Street | 22.3 | 27.7 | 24% | 66.7 → 50.1 ms |
+| Performance, forest | 35.1 | 39.1 | 12% | 33.4 → 33.4 ms |
+| Performance, combat | 29.2 | 41.1 | 41% | 58.4 → 50.0 ms |
+
+Main Street averaged 62 draw calls per frame, down from 109. Adaptive combat averaged 48.9 and 47.5 FPS in the two new runs. The city remains the heaviest route and Adaptive’s slower frames there still took about 50 ms. These short tests are sensitive to host load.
+
+### First performance pass
+
+The [first comparison](reports/renderer.json) covers the original 1.6 build at `fc17832` through `68ffabf`. Chromium used Mesa llvmpipe on the CPU with a 1280 × 720 window and sound at 80%. Both builds settled at 512 × 288 in Adaptive and 704 × 396 in Performance. These runs did not sustain 60 FPS. Hardware GPU performance is unverified.
 
 | Preset and scene | Median average FPS before | After | 95th percentile frame time before → after |
 | --- | ---: | ---: | ---: |

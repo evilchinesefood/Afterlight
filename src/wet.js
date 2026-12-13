@@ -59,8 +59,8 @@ export function wetRoad(ctx,asphalt,pavement){
         uniform float moisture,darkness,duskLight,showers,streetTime,runoff;
       `+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
-        vec3 roadNoise=texture2D(ruts,roadPos.xz*.088).rgb;
         float depth=moisture*runoff;
+        vec3 roadNoise=depth>0.?texture2D(ruts,roadPos.xz*.088).rgb:vec3(0.);
         float puddle=smoothstep(.58-depth*.25,.74-depth*.25,roadNoise.r)*depth;
         diffuseColor.rgb*=1.-depth*.3-puddle*.13;
         roughnessFactor=mix(roughnessFactor,.155,puddle*.75);

@@ -121,7 +121,8 @@ function post(renderer){
   return .41*m+.39*avg+.05*(a+b+c+d);
  }
  void main(){
-   vec3 c=texture2D(src,v).rgb;
+   // Same-sized targets. Fetch the pixel without filtering or gradients.
+   vec3 c=texelFetch(src,ivec2(gl_FragCoord.xy),0).rgb;
    if(strength>.0){
      c=antialias(c)+texture2D(light,v).rgb*strength;
      if(texture2D(weaponZ,v).x>.99995)c+=texture2D(air,v).rgb;
@@ -136,7 +137,10 @@ function post(renderer){
    c=1.04*c-.013;
    c=mix(c,vec3(.78,.025,.01),min(.85,damage*(r*2.8+.04)));
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy+mod(t,120.),vec2(.06711056,.00583715))));
-   gl_FragColor=vec4(c+(grain-.5)*.014,1.);
+   // Fold the original HUD edge shading into the final pass. This avoids
+   // compositing another translucent layer at full desktop resolution.
+   float shade=1.-.4*max(0.,(v.y-.83)/.17)-.466667*max(0.,1.-v.y/.23);
+   gl_FragColor=vec4(clamp(c+(grain-.5)*.014,0.,1.)*shade,1.);
  }`)
  // A slightly wider stationary view covers small head turns, aim and recoil.
  // Project each new ray into the saved image. Correct its depth for the new
@@ -210,7 +214,25 @@ function post(renderer){
     fits(camera)
   },
   fits,
-  restore(flash){restore.uniforms.flash.value=flash;pass(restore,frame)},
+  restore(flash,aligned){
+    // A stationary view samples the exact pixel centers of the wider image.
+    // Transfer both buffers in one operation. Keep depth reprojection for
+    // recoil, turns and zoom, and as fallback if the GL handles aren't exposed.
+    if(aligned&&!flash){
+      renderer.setRenderTarget(frame)
+      const src=renderer.properties.get(still).__webglFramebuffer
+      const dst=renderer.properties.get(frame).__webglFramebuffer
+      if(src&&dst){
+        const gl=renderer.getContext(),w=frame.width,h=frame.height
+        const x=(still.width-w)/2,y=(still.height-h)/2
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER,src)
+        gl.blitFramebuffer(x,y,x+w,y+h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER,dst)
+        return
+      }
+    }
+    restore.uniforms.flash.value=flash;pass(restore,frame)
+  },
   atmosphere(camera,sun,axis,climate,time,torch){
     if(!sun.shadow.map)return
     const u=mist.uniforms
@@ -330,7 +352,7 @@ export function display(canvas,opts){
    if(cached&&(Math.abs(time-bakedAt)>1.15||Math.abs(bakedWeather-weather)>.075))cached=false
    const muzzle=view.update(state)
    tracers.advance(dt,muzzle,w,h)
-   const stationary=low&&!postFX&&!renderer.shadowMap.needsUpdate&&lastTorch===torch&&
+   const stationary=low&&!renderer.shadowMap.needsUpdate&&lastTorch===torch&&
      previousW===w&&previousH===h&&p.distanceToSquared(origin)<1e-6
    // A flashlight follows the camera, so invalidate it on any visible turn.
    const turn=Math.abs(rotation.dot(camera.quaternion))
@@ -354,7 +376,7 @@ export function display(canvas,opts){
      }
    }
    if(cached){
-     fx.restore(flash);camera.layers.set(0)
+     fx.restore(flash,turn>1-1e-10&&Math.abs(camera.fov-cachedFov)<.001);camera.layers.set(0)
    }else{
      fx.begin();camera.layers.enable(1)
    }
