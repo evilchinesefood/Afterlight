@@ -29,6 +29,7 @@ const result=await page.evaluate(async()=>{
     if(!states.length||now-states.at(-1).t>.5)states.push({t:now,tris:renderer.info.render.triangles,draws:renderer.info.render.calls})
    }while(prev-start<11500)
    game.pause()
+   audio.play=play
    times.sort((a,b)=>a-b)
    return {device:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),viewport:[innerWidth,innerHeight],internal:[width,height],volume:lab.opts.volume,frames:times.length,duration:(prev-start)/1000,averageFPS:1000*times.length/(prev-start),medianMs:times[Math.floor(.5*times.length)],p95Ms:times[Math.floor(.95*times.length)],hits,states}
  })

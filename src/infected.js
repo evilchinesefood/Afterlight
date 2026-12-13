@@ -72,6 +72,7 @@ function weathered() {
   const map=texture(pixels), detail=texture(aux);
   shared = new T.MeshStandardMaterial({map, vertexColors:true, roughnessMap:detail,
     bumpMap:detail, bumpScale:.0012});
+  shared.customProgramCacheKey=()=>shared.userData.fast?'infected-fast':'infected';
   // Use a vertex attribute for unlit eyes so their intensity doesn't vary
   // when mipmaps blend the atlas down at a distance.
   shared.onBeforeCompile = shader => {
@@ -85,12 +86,23 @@ function weathered() {
     shader.fragmentShader='varying float stainLevel; varying float glint;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>', `#include <map_fragment>
       #ifdef USE_ROUGHNESSMAP
-        float smear = texture2D(roughnessMap, vRoughnessMapUv).b;
+        vec3 fabric = texture2D(roughnessMap, vRoughnessMapUv).rgb;
+        float smear = fabric.b;
         float wet = smoothstep(.24,.89,smear*stainLevel+max(0.,stainLevel-.95)*.52);
         vec3 dried = vec3(.103,.009,.006)*(.32+smear);
         diffuseColor.rgb = mix(diffuseColor.rgb, dried, wet*.92);
       #endif`).replace(
       '#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glint*vec3(1.36,.68,.21);');
+    // One atlas sample supplies stains, roughness and height. At lower
+    // resolution derive the bump slope within each fragment quad instead
+    // of sampling the same height field three more times.
+    if(shared.userData.fast && shared.roughnessMap && shared.bumpMap)
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness * fabric.g;')
+        .replace('#include <normal_fragment_maps>', `
+          vec2 slope=vec2(dFdx(fabric.r),dFdy(fabric.r))*bumpScale;
+          normal=perturbNormalArb(-vViewPosition,normal,slope,faceDirection);
+        `);
   };
   return shared;
 }
@@ -101,7 +113,7 @@ export function createInfected(seed=1,variant='walker') {
   const choose = arr => arr[(rnd()*arr.length)|0];
   const range = (a,b) => a+rnd()*(b-a);
   const bones=[], pos=[], stains=[], indices=[], joints=[], weights=[], colors=[], uv=[];
-  const mid=[], far=[];
+  const mid=[], far=[], distant=[];
   function bone(parent,x,y,z) {
     const b=new T.Bone();
     b.position.set(x,y,z);
@@ -124,7 +136,7 @@ export function createInfected(seed=1,variant='walker') {
     const ink=paint(c);
     colors.push(ink.r*tone,ink.g*tone,ink.b*tone);
     joints.push(b.userData.joint,0,0,0);
-    weights.push(1,0,0,0);
+    weights.push(255,0,0,0);
     let exposure=0;
     if (b === head && xyz[2]>.015) {
       exposure=clamp((.17-xyz[1]) * 8)*1.1;
@@ -180,15 +192,24 @@ export function createInfected(seed=1,variant='walker') {
     const top=first+n*(rows.length-1);
     for(let i=1;i<n-1;i++) indices.push(first,first+i+1,first+i,top,top+i,top+i+1);
     const width=rows.reduce((w,r)=>Math.max(w,r[1]),0);
-    const keep=c===eye || (c===hair && rows.length===2 && width>.012 && (first%3===0));
-    if(width>=.017 || keep) {
-      reduced(mid,first,n,rows.length,Math.max(4,Math.round(n*.65)),
-        rows.length<=4?rows.length:Math.ceil(rows.length*.64));
-    }
-    if(width>=.029 || keep) {
-      reduced(far,first,n,rows.length,Math.max(4,Math.round(n*.42)),
-        rows.length<=3?rows.length:Math.max(3,Math.round(rows.length*.45)));
-    }
+    // Preserve hair tufts and the eye glint in the intermediate mesh,
+    // then spend the remaining triangles on the silhouette and joints.
+    const tuft=c===hair && rows.length===2 && width>.012 && first%3===0;
+    const palm=arms.some(a=>a.hand===b) && width>=.03;
+    const body=width>=.065;
+    const highlight=c===eye && width>.003;
+    if(width>=.028 || tuft || highlight)
+      reduced(mid,first,n,rows.length,Math.max(4,Math.round(n*.54)),
+        Math.min(rows.length,Math.max(3,Math.round(rows.length*.51))));
+    if(width>=.034 || palm || tuft || highlight)
+      reduced(far,first,n,rows.length,body?Math.max(4,Math.round(n*.32)):4,
+        Math.min(rows.length,rows.length>8?4:3));
+    // At ~35 pixels tall, even the torso is only seven pixels across.
+    // Keep the main limbs articulated and use the original shoulder,
+    // waist and knee contours rather than a billboard.
+    const quill=stalker && b===spine && width>=.034;
+    if(width>=.049 || palm || quill || b===head && (width>=.034 || highlight))
+      reduced(distant,first,n,rows.length,width>.13?6:4,Math.min(rows.length,b===spine && width>.13?4:3));
   }
   function oval(b,c,x,y,z,w,h,d,n=8) {
     loft(b,c,[[-.94,.34],[-.58,.82],[0,1],[.6,.83],[.94,.34]].map(([t,r])=>
@@ -282,7 +303,11 @@ export function createInfected(seed=1,variant='walker') {
       if(i>0 && (i%2===0 || i===steps)) {
         const prev=m-(i%2?2:4);
         mid.push(prev,m,m+1,prev,m+1,prev+1);
-        if(steps>=5)far.push(prev,m,m+1,prev,m+1,prev+1);
+        if(steps>5 && (i%4===0 || i===steps)) {
+          const from=m-2*((i-1)%4+1);
+          far.push(from,m,m+1,from,m+1,from+1);
+          if(steps>12)distant.push(from,m,m+1,from,m+1,from+1);
+        }
       }
     }
   }
@@ -566,15 +591,17 @@ export function createInfected(seed=1,variant='walker') {
   geom.setAttribute('stain',new T.Float32BufferAttribute(stains,1));
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  geom.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4));
-  geom.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+  // Sixteen rigid joints fit in bytes. Normalized weights still read as
+  // [1,0,0,0] on the CPU as well as through WebGL.
+  geom.setAttribute('skinIndex',new T.Uint8BufferAttribute(joints,4));
+  geom.setAttribute('skinWeight',new T.Uint8BufferAttribute(weights,4,true));
   geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geom.setIndex(indices);
   geom.computeVertexNormals();
   // Preload all levels in one index buffer so transitions never upload data.
-  const starts=[0,indices.length,indices.length+mid.length];
-  const sizes=[indices.length,mid.length,far.length];
-  geom.setIndex(indices.concat(mid,far));
+  const starts=[0,indices.length,indices.length+mid.length,indices.length+mid.length+far.length];
+  const sizes=[indices.length,mid.length,far.length,distant.length];
+  geom.setIndex(indices.concat(mid,far,distant));
   geom.setDrawRange(0,sizes[0]);
   const root=new T.SkinnedMesh(geom,weathered());
   hips.updateMatrixWorld(true);
@@ -585,8 +612,9 @@ export function createInfected(seed=1,variant='walker') {
     const distance=camera.position.distanceTo(root.position);
     const pixels=renderer.domElement.height*camera.projectionMatrix.elements[5]*height/(2*distance);
     // Use projected size, including the extra magnification when aiming.
-    // Hysteresis prevents flicker at the two boundaries.
-    level=pixels>(level===0?116:130)?0:pixels>(level===2?65:57)?1:2;
+    // Hysteresis prevents flicker at the detail boundaries.
+    const size=scene.userData.fast?pixels*.84:pixels;
+    level=size>(level===0?116:130)?0:size>(level<=1?64:73)?1:size>(level<=2?34:40)?2:3;
     geom.setDrawRange(starts[level],sizes[level]);
   };
   root.receiveShadow=true;

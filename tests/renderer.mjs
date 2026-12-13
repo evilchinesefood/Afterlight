@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {resolution} from '../src/quality.js'
+import {visibleFaces} from '../src/visibility.js'
+
+// A sustained slowdown must lower the actual pixel count even at 4K.
+// Tab suspension, a single missed frame and cheap cached frames must not
+// trigger costly render target reallocations.
+for(const software of [true,false]){
+ const sample=resolution(software)
+ function pixels(n=1,dt=0,cached=false){
+   let ratio
+   for(let i=0;i<n;i++)ratio=sample('auto',3840,2160,2,dt,cached)
+   return Math.round(3840*ratio)
+ }
+ const initial=pixels()
+ assert.equal(pixels(1,.1),initial)
+ assert.equal(pixels(25,1/60),initial)
+ assert.equal(pixels(10,1),initial)
+ const floor=pixels(150,1/30)
+ assert.ok(floor<initial)
+ assert.equal(pixels(300,1/60,true),floor)
+ assert.ok(pixels(300,1/60)>floor)
+ assert.equal(sample('high',1920,1080,2,0,false),1.5)
+ assert.equal(sample('low',1280,720,1,0,false),.55)
+}
+
+// One face toward the camera, one behind the camera, and the reverse face
+// of the first panel. The reverse face still needs to cast a shadow.
+const g=new T.BufferGeometry()
+g.setAttribute('position',new T.Float32BufferAttribute([
+ -1,-1,-4, 1,-1,-4, 1,1,-4, -1,1,-4,
+ -1,-1,4, 1,-1,4, 1,1,4, -1,1,4
+],3))
+g.setIndex([0,1,2,0,2,3,4,7,6,4,6,5,0,3,2,0,2,1])
+const original=g.index
+const mesh=new T.Mesh(g,new T.MeshLambertMaterial())
+mesh.castShadow=true
+const update=visibleFaces(mesh,0)
+const camera=new T.PerspectiveCamera(72,16/9,.046,56)
+const visible=()=>Array.from(g.index.array.slice(0,g.drawRange.count))
+const front=[0,1,2,0,2,3]
+update(camera,396,true,true)
+assert.deepEqual(visible(),front)
+const version=g.index.version
+camera.position.x=.02
+update(camera,396,true,true)
+assert.equal(g.index.version,version)
+const light=new T.OrthographicCamera(-5,5,5,-5,.5,40)
+light.position.z=12
+light.updateMatrixWorld()
+mesh.onBeforeShadow({getRenderTarget:()=>({width:1024})},mesh,camera,light)
+assert.deepEqual(visible(),[4,7,6,4,6,5,0,3,2,0,2,1])
+mesh.onAfterShadow()
+assert.deepEqual(visible(),front)
+original.array.fill(0,0,6)
+original.needsUpdate=true
+update(camera,396,true,true)
+assert.ok(visible().every(i=>i===0))
+original.array.set(front)
+original.needsUpdate=true
+update(camera,396,true,true)
+assert.deepEqual(visible(),front)
+update(camera,396,true,false)
+assert.equal(g.drawRange.count,0)
+camera.rotation.y=Math.PI
+update(camera,396,true,true)
+assert.deepEqual(visible(),[4,7,6,4,6,5])
+console.log('Resolution, camera visibility, shadow and breakable checks passed')

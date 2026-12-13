@@ -6,7 +6,7 @@ A first-person single-player survival game built with Three.js. Greyhaven is a f
 
 ## Quick start
 
-Use a desktop browser with WebGL 2, a keyboard and a mouse. The [standalone 1.6 build](releases/1.6/Afterlight-1.6.html) can be downloaded and opened locally. For development, install Node.js 22.12 or newer and run these commands from the checkout.
+Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. The [original standalone 1.6 build](releases/1.6/Afterlight-1.6.html) can be downloaded and opened locally. For development, install Node.js 22.12 or newer and run these commands from the checkout.
 
 ```sh
 npm ci
@@ -14,6 +14,14 @@ npm run dev
 ```
 
 Open the URL printed by Vite. Use `npm run build` to create the static site under `dist/`. The deployed game needs no backend. Browser saves are specific to the site and device.
+
+## Renderer update
+
+Adaptive adjusts the internal 3D image size to the measured frame rate. The HUD stays at display resolution. At 16∶9 on hardware WebGL the game starts at up to 1280 × 720 and can increase to 1600 × 900 after several stable seconds. On software WebGL it starts at up to 640 × 360. Opening fullscreen preserves the same pixel budget. A single slow frame won't trigger a resize.
+
+Performance uses a fixed scale capped at the pixel count of 900 × 506. It can run slower than Adaptive on software WebGL. High retains the full first-person models, normal maps, softer shadows and atmospheric effects. Change presets from the pause menu without restarting.
+
+The city now uses larger batches with separate visible faces for the camera and the sun. Changing a wall or door invalidates the relevant faces. Terrain outside the view is skipped, foliage uploads only the changed instance range, and infected use simpler geometry as they get smaller on screen. The first-person models use fewer draws in Adaptive and Performance. Full movement, collision and damage simulation remain active.
 
 ## Project history
 
@@ -100,9 +108,32 @@ The asset and license register is in public/ASSETS.txt. All gameplay is rendered
 
 ## Tests and captures
 
-Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. With the development server on port 3000, run `npm test` for the two scripted Chromium tests. The first checks jump height at four simulation rates, input buffering, camera reuse, quality switches, death and reset, hit detection, ammunition, all four destruction types, scavenging and relay activation. The second uses a pathfinding controller to move from spawn through both weapon upgrades, two fuses and a supply cache, then completes the rescue. These tests advance simulation ticks directly and render only selected frames.
+Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. With the development server on port 3000, run `npm test` for the renderer checks and two scripted Chromium tests. The first checks jump height at four simulation rates, input buffering, camera reuse, quality switches, death and reset, hit detection, ammunition, all four destruction types, scavenging and relay activation. The second uses a pathfinding controller to move from spawn through both weapon upgrades, two fuses and a supply cache, then completes the rescue. These tests advance simulation ticks directly and render only selected frames.
 
 Run `npm run capture` with the same server to capture the menu and staged gameplay views in shots. The development-only test interface is stripped from production. Captures use High quality at 1600 × 900.
+
+## Measuring the renderer
+
+Run `node tests/renderer.mjs` for deterministic checks of resolution changes, camera culling, shadow casters and breakable surfaces. With the development server running, use the following for repeated live frame measurements. Set MESA=1 on a Linux desktop to use the Mesa path described below.
+
+```sh
+PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
+```
+
+### Before and after
+
+The [frame measurements](reports/renderer.json) compare the original 1.6 build at fc17832 with this update. Chromium used Mesa llvmpipe on the CPU with a 1280 × 720 window and sound at 80%. Both builds settled at 512 × 288 in Adaptive and 704 × 396 in Performance. These runs did not sustain 60 FPS. Hardware GPU performance is unverified.
+
+| Preset and scene | Median average FPS before | After | 95th percentile frame time before → after |
+| --- | ---: | ---: | ---: |
+| Adaptive, Main Street | 16.7 | 25.3 | 133.3 → 66.7 ms |
+| Adaptive, forest | 32.6 | 37.5 | 50.0 → 33.4 ms |
+| Adaptive, combat | 36.1 | 36.6 | 50.1 → 50.0 ms |
+| Performance, Main Street | 14.9 | 21.8 | 116.7 → 66.7 ms |
+| Performance, forest | 27.6 | 30.5 | 50.0 → 50.0 ms |
+| Performance, combat | 29.4 | 30.2 | 66.7 → 50.1 ms |
+
+Entries are medians of per-run results across three runs per build except Adaptive combat, which had two. Movement tests use seven seconds of continuous strafing and turning. Combat uses an 11.5-second sequence with movement, shooting, reloading and switching. These are short runs and the small combat differences may be noise. Performance forest varied between 23.6 and 31.9 FPS after the update.
 
 ## Release tests and performance
 

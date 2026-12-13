@@ -123,18 +123,21 @@ function relief(map,gain) {
 // In Performance mode one shared program handles all four finishes. The
 // directional key, fill, rim and impulse are interpolated across each face.
 // Keep the original color maps and scuffing, skipping the normal-map pass.
-function fastFinish(map,rim,flash,ambient){
+function fastFinish(brushed,twill,wood,flash,ambient){
   return new T.ShaderMaterial({
-    uniforms:{finishMap:{value:map},rim:{value:rim},pulse:flash,ambientTint:ambient},
+    uniforms:{brushed:{value:brushed},twill:{value:twill},wood:{value:wood},pulse:flash,ambientTint:ambient},
     vertexColors:true,
     vertexShader:`
-    uniform float rim, pulse;
+    uniform float pulse;
     uniform vec3 ambientTint;
-    attribute float patina;
+    attribute vec3 finishData;
+    flat varying float finishID;
     varying vec2 atlas;
     varying vec3 base, glint;
     void main() {
       vec4 p=modelViewMatrix*vec4(position,1.);
+      float patina=finishData.x, rim=finishData.y;
+      finishID=finishData.z;
       vec3 n=normalize(normalMatrix*normal);
       float key=max(0.,dot(n,vec3(-.705,.617,-.353)));
       float fill=max(0.,dot(n,vec3(.515,.441,.735)));
@@ -144,24 +147,30 @@ function fastFinish(map,rim,flash,ambient){
       float shine=max(0.,dot(n,vec3(-.633,.583,.509)));
       shine*=shine; shine*=shine; shine*=shine;
       float warm=pulse*(.15+max(0.,-n.z));
-      base=color*(light*ambientTint+vec3(1.,.41,.06)*warm*1.8);
+      base=finishID<0.?color:color*(light*ambientTint+vec3(1.,.41,.06)*warm*1.8);
       glint=rim*(vec3(.61,.75,1.)*(edge*edge*edge+.18*patina)*ambientTint
         +vec3(.94,.68,.43)*(shine*shine+warm));
       atlas=uv;
       gl_Position=projectionMatrix*p;
     }`,
     fragmentShader:`
-    uniform sampler2D finishMap;
+    uniform sampler2D brushed,twill,wood;
+    flat varying float finishID;
     varying vec2 atlas;
     varying vec3 base, glint;
     void main(){
-      vec3 grain=texture2D(finishMap,atlas).rgb;
+      vec2 dx=dFdx(atlas),dy=dFdy(atlas);
+      if(finishID<0.){gl_FragColor=vec4(base,1.);return;}
+      vec3 grain;
+      if(finishID<.5)grain=textureGrad(brushed,atlas,dx,dy).rgb;
+      else if(finishID<1.5)grain=textureGrad(twill,atlas,dx,dy).rgb;
+      else grain=textureGrad(wood,atlas,dx,dy).rgb;
       gl_FragColor=vec4(base*grain+glint*(.25+.95*grain.r)+.003,1.);
     }`
   })
 }
 function surfaces() {
-  const smallMaterials=new Map(), smallBatches=new WeakMap(), pulse={value:0}
+  const smallBatches=new WeakMap(), pulse={value:0}
   const ambient={value:vec(1,1,1)}
   const brushed=finish(false), twill=finish(true), wood=woodGrain()
   const normals=new Map([[brushed,relief(brushed,.0016)],[wood,relief(wood,.0022)],[twill,relief(twill,.006)]])
@@ -193,11 +202,12 @@ function surfaces() {
       `)
     }
     m.customProgramCacheKey=()=>''+rim
-    smallMaterials.set(m,fastFinish(map,rim,pulse,ambient))
+    m.userData.rim=rim
+    m.userData.finishID=map===brushed?0:map===twill?1:2
     return m
   }
   return {
-    smallMaterials,smallBatches,pulse,ambient,
+    fast:fastFinish(brushed,twill,wood,pulse,ambient),smallBatches,pulse,ambient,
     steel:mat(brushed,0x96a2ad,54,.224),
     polymer:mat(brushed,0x535259,24,.047),
     wood:mat(wood,0x847063,30,.09),
@@ -223,8 +233,8 @@ function compact(geo) {
     geo.setAttribute(name,b)
   }
 }
-// Reuse each batch's full vertex buffer. At reduced resolution join the 24
-// innermost grid vertices of a rounded box with 12 bevels and 8 corners,
+// At reduced resolution join the 24 innermost grid vertices of a rounded
+// box with 12 bevels and 8 corners,
 // and skip every second ring sample on tubes and the knuckles.
 const bevel=[
   37,86,21,57,25,90,58,89,10,73,26,53,41,22,69,38,6,85,54,9,74,42,70,5,
@@ -257,15 +267,32 @@ function simpleIndices(geometry) {
   }
   return geometry.index.array
 }
-function lightweight(parts,g){
-  const indices=[]
-  let offset=0
-  for(const part of parts){
-    for(const index of simpleIndices(part))indices.push(index+offset)
-    offset+=part.attributes.position.count
+// One draw per moving part in Performance. Keep only referenced vertices of
+// the simplified geometry, with finish and rim encoded per vertex. The full
+// meshes are still available for a quality switch without rebuilding.
+function lightweight(sets,mats){
+  const indices=[],attributes={position:[],normal:[],uv:[],color:[]},finish=[]
+  for(const [name,parts] of Object.entries(sets)){
+    const {rim=0,finishID=-1}=mats[name].userData
+    for(const part of parts){
+      const remap=new Int32Array(part.attributes.position.count).fill(-1)
+      for(const i of simpleIndices(part)){
+        if(remap[i]===-1){
+          remap[i]=finish.length/3
+          for(const key in attributes){
+            const a=part.attributes[key],out=attributes[key]
+            out.push(a.getX(i),a.getY(i))
+            if(a.itemSize===3)out.push(a.getZ(i))
+          }
+          finish.push(part.attributes.patina.getX(i),rim,finishID)
+        }
+        indices.push(remap[i])
+      }
+    }
   }
   const small=new T.BufferGeometry()
-  for(const [key,attribute] of Object.entries(g.attributes))small.setAttribute(key,attribute)
+  for(const key in attributes)small.setAttribute(key,new T.Float32BufferAttribute(attributes[key],key==='uv'?2:3))
+  small.setAttribute('finishData',new T.Float32BufferAttribute(finish,3))
   return small.setIndex(indices)
 }
 function batch(parent,mats) {
@@ -313,9 +340,11 @@ function batch(parent,mats) {
     piece(geo,type,c,x,y,z,0,angle,0,.06,.06)
   }
   function bake(){
+    let small=lightweight(sets,mats)
     for(const [name,parts] of Object.entries(sets)) {
       const mesh=new T.Mesh(mergeGeometries(parts),mats[name])
-      mats.smallBatches.set(mesh.geometry,lightweight(parts,mesh.geometry))
+      mats.smallBatches.set(mesh.geometry,small)
+      small=null // The first mesh draws all finishes on this transform.
       mesh.matrixAutoUpdate=false
       mesh.frustumCulled=false
       parent.add(mesh)
@@ -937,6 +966,61 @@ const pose=[
   [18.3,-18.14,-34.31,.149,.028,14.63,2.41,-60.4]
 ]
 
+// At rest, when aiming and during a sprint, the camera stays in small
+// regions of the prop's local space. Precompute one contiguous index range
+// per region. Keep each triangle if ANY eye in the region can see its front
+// and it could reach above the bottom of the screen. Other poses (including
+// reloads) automatically use the complete mesh when outside these bounds.
+function viewRanges(g,index){
+  const [x,y,z,yaw,pitch,sight]=pose[index]
+  const positions=g.attributes.position
+  const indices=Array.from(g.index.array),full=indices.length
+  const a=vec(),b=vec(),c=vec(),normal=vec(),offset=vec()
+  const radius=5,turn=.075
+  function range(eye,rx,ry,rz){
+    const rotation=new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')).invert()
+    eye.applyQuaternion(rotation)
+    const up=vec(0,1,-Math.tan(32*PI/180)).normalize().applyQuaternion(rotation)
+    const start=indices.length
+    function above(point){
+      offset.subVectors(point,eye)
+      // A rotation of the clip plane moves its value by at most the
+      // change in its unit normal times the distance to the vertex.
+      return up.dot(offset)+radius+turn*offset.length()>=0
+    }
+    for(let i=0;i<full;i+=3){
+      a.fromBufferAttribute(positions,indices[i])
+      b.fromBufferAttribute(positions,indices[i+1])
+      c.fromBufferAttribute(positions,indices[i+2])
+      normal.subVectors(b,a).cross(offset.subVectors(c,a)).normalize()
+      if(normal.dot(offset.subVectors(eye,a)) < -radius)continue
+      if(above(a)||above(b)||above(c))indices.push(indices[i],indices[i+1],indices[i+2])
+    }
+    return {eye,up,start,count:indices.length-start}
+  }
+  const ranges=[
+    range(vec(-x,-y,-z),pitch,yaw,-.043),
+    range(vec(0,sight,2.4-z),0,0,0),
+    range(vec(2.71-x,4.77-y,1.5-z),pitch-.21,yaw+.35,.22-.043)
+  ]
+  g.setIndex(indices)
+  g.setDrawRange(0,full)
+  const local=new T.Matrix4(),cameraPos=vec(),bottom=vec()
+  return function(renderer,scene,camera,geometry){
+    if(geometry!==g)return
+    local.copy(this.matrixWorld).invert().multiply(camera.matrixWorld)
+    cameraPos.setFromMatrixPosition(local)
+    bottom.set(0,camera.projectionMatrix.elements[5],-1).transformDirection(local)
+    for(const {eye,up,start,count} of ranges){
+      if(cameraPos.distanceToSquared(eye)<radius*radius&&bottom.distanceToSquared(up)<turn*turn){
+        g.setDrawRange(start,count)
+        return
+      }
+    }
+    g.setDrawRange(0,full)
+  }
+}
+
 // The helper hand is modeled in its rest pose. Move it around the grip
 // rather than rotating the entire sleeve around the origin of the prop.
 const handPin=vec(),arc=new T.Quaternion(),rel=new T.Quaternion(),axis=vec(),start=vec(),target=vec()
@@ -1020,6 +1104,10 @@ export function makeView(camera) {
     const fixed=create(body,anim,mats)
     hand(body,mats,false,i,fixed)
     hand(support,mats,true,i)
+    body.traverse(o=>{
+      const small=mats.smallBatches.get(o.geometry)
+      if(small)o.onBeforeRender=viewRanges(small,i)
+    })
     body.visible=false
     const prop=reloadProps(body,mats,i)
     return {body,anim,support,prop}
@@ -1030,7 +1118,7 @@ export function makeView(camera) {
   const batches=[]
   camera.traverse(o=>{
     const small=mats.smallBatches.get(o.geometry)
-    if(small)batches.push({obj:o,detail:o.geometry,small,finish:o.material,cheap:mats.smallMaterials.get(o.material)||o.material})
+    if(small!==undefined)batches.push({obj:o,detail:o.geometry,small,finish:o.material})
   })
   let fast=false
   let mx=0,my=0,phase=0,prevKick=0,prevId,age=2,previous=-1,lastTime=-1,side=0
@@ -1042,8 +1130,9 @@ export function makeView(camera) {
     if(fast!==low){
       fast=low
       for(const b of batches){
-        b.obj.geometry=fast?b.small:b.detail
-        b.obj.material=fast?b.cheap:b.finish
+        b.obj.visible=!fast||!!b.small
+        b.obj.geometry=fast&&b.small?b.small:b.detail
+        b.obj.material=fast&&b.small?mats.fast:b.finish
       }
     }
     const [x,y,z,yaw,pitch,sight,barrelY,barrelZ]=pose[index]

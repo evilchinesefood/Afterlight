@@ -8,9 +8,15 @@ const {cos, sin} = Math
 const v = (x,y,z) => new T.Vector3(x,y,z)
 const axis = (a,up=0) => v(cos(a),up,sin(a)).normalize()
 const white = new T.Color(0xffffff)
+// Atlas rectangle, then the occupied span at the root and tip, and height.
+// Crop only transparent margins, including a gutter for mip filtering.
+// A tapered quad skips up to a third of the alpha tests in dense crowns.
 const sprites = {
-  oak: [.5,.5,1,1], fir: [0,.5,.5,1], pine: [.5,0,1,.5],
-  weed: [0,.25,.5,.5], seed: [0,0,.5,.25]
+  oak:  [.5,.5,1,1,     0,.77,.04,.64,.96],
+  fir:  [0,.5,.5,1,     0,1,.26,.77,1],
+  pine: [.5,0,1,.5,     .03,1,.34,.75,1],
+  weed: [0,.25,.5,.5,   0,1,0,1,.92],
+  seed: [0,0,.5,.25,    0,1,0,1,.95]
 }
 
 function builder() {
@@ -22,13 +28,15 @@ function builder() {
     uv.push(u,t)
   }
   function card(type,base,tip,side,shade,normal,rootTint=.4) {
-    const [x0,y0,x1,y1] = sprites[type]
+    const [x0,y0,x1,y1,left,right,topLeft,topRight,h] = sprites[type]
     const a=x0+.004,b=y0+.004,c=x1-.004,d=y1-.004
     const i = pos.length/3
-    vert(base.clone().sub(side),normal,a,b,shade*rootTint)
-    vert(base.clone().add(side),normal,c,b,shade*rootTint)
-    vert(tip.clone().add(side),normal,c,d,shade)
-    vert(tip.clone().sub(side),normal,a,d,shade)
+    function corner(x,y){
+      const p=base.clone().lerp(tip,y).addScaledVector(side,2*x-1)
+      vert(p,normal,a+x*(c-a),b+y*(d-b),shade*(rootTint+y*(1-rootTint)))
+    }
+    corner(left,0);corner(right,0)
+    corner(topRight,h);corner(topLeft,h)
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   // Rings of tapered bark wrap over each bend. Darken around roots.
@@ -128,14 +136,8 @@ function distantMesh(){
 
 // Keep a local list for each stand. When the view changes, narrow only this
 // small list to the view frustum. Keep offscreen casters for shadow updates.
-function batch(scene,geometry,material,entries,radius,shadow,minRadius=0) {
-  const mesh=new T.InstancedMesh(geometry,material,entries.length)
-  mesh.layers.set(1)
-  mesh.castShadow=shadow
-  mesh.receiveShadow=shadow
-  mesh.frustumCulled=false
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  scene.add(mesh)
+function batch(scene,geometry,material,entries,radius,shadow,
+    {minRadius=0,fastRadius=radius*.64,fastMin=0,minSize=0}={}) {
   geometry.computeBoundingSphere()
   // The city and forest share thousands of tufts. Query only occupied
   // local cells for dense layers and store the culling spheres once.
@@ -148,31 +150,52 @@ function batch(scene,geometry,material,entries,radius,shadow,minRadius=0) {
     if(!cells.has(key))cells.set(key,[])
     cells.get(key).push(entry)
   }
+  // Allocate only enough instance slots for a local neighborhood. Even at
+  // cell boundaries the interval spans at most ceil(diameter / 16) + 1 cells.
+  let capacity=entries.length
+  if(cells){
+    const n=Math.ceil(radius*2/16)+1
+    const counts=Array.from(cells.values(),list=>list.length).sort((a,b)=>b-a)
+    capacity=counts.slice(0,n*n).reduce((sum,next)=>sum+next,0)
+  }
+  const mesh=new T.InstancedMesh(geometry,material,capacity)
+  mesh.layers.set(1)
+  mesh.castShadow=shadow
+  mesh.receiveShadow=shadow
+  mesh.frustumCulled=false
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage)
+  scene.add(mesh)
   function gather(x,z) {
     nearby.length=0
-    const k=scene.userData.fast?.64:1,reach=radius*k
-    const r2=reach*reach,min2=(minRadius*k)**2
+    const fast=scene.userData.fast,reach=fast?fastRadius:radius
+    const r2=reach*reach,min2=(fast?fastMin:minRadius)**2
     const downtown=Math.abs(x)<48 && Math.abs(z)<48 && radius>60
     function pick(list){
       for(const entry of list){
         const dx=entry.x-x,dz=entry.z-z,dd=dx*dx+dz*dz
         if(dd>r2||min2>0&&dd<=min2)continue
+        if(fast&&minSize&&dd>100&&entry.bounds.radius**2<dd*minSize**2)continue
         if(downtown){
           if(Math.abs(entry.x)>72 && Math.abs(dz)>17)continue
           if(Math.abs(entry.z)>72 && Math.abs(dx)>17)continue
         }
+        entry.distance=dd
         nearby.push(entry)
       }
     }
-    if(!cells){pick(entries);return}
-    for(let i=Math.floor((x-reach)/16);i<=Math.floor((x+reach)/16);i++)
-    for(let j=Math.floor((z-reach)/16);j<=Math.floor((z+reach)/16);j++){
-      const list=cells.get(cellKey(i,j))
-      if(list)pick(list)
-    }
+    if(!cells)pick(entries)
+    else for(let i=Math.floor((x-reach)/16);i<=Math.floor((x+reach)/16);i++)
+      for(let j=Math.floor((z-reach)/16);j<=Math.floor((z+reach)/16);j++){
+        const list=cells.get(cellKey(i,j))
+        if(list)pick(list)
+      }
+    // Let opaque leaves and bark reject the fragments behind them.
+    if(!material.transparent)nearby.sort((a,b)=>a.distance-b.distance)
   }
+  const uploaded=[]
   function show(frustum,eye) {
-    let count=0
+    let count=0,first=capacity,last=-1
     for(const entry of nearby){
       if(frustum){
         sphere.copy(entry.bounds)
@@ -180,15 +203,20 @@ function batch(scene,geometry,material,entries,radius,shadow,minRadius=0) {
         sphere.radius+=1.15+.10*eye.distanceTo(sphere.center)
         if(!frustum.intersectsSphere(sphere))continue
       }
-      mesh.setMatrixAt(count,entry.matrix)
-      mesh.setColorAt(count++,entry.color)
+      if(uploaded[count]!==entry){
+        first=Math.min(first,count);last=count
+        uploaded[count]=entry
+        mesh.setMatrixAt(count,entry.matrix)
+        mesh.setColorAt(count,entry.color)
+      }
+      count++
     }
     mesh.count=count
     mesh.visible=count!==0
-    if(!count) return
-    for(const [a,n] of [[mesh.instanceMatrix,16],[mesh.instanceColor,3]]) {
+    if(last<first)return
+    for(const a of [mesh.instanceMatrix,mesh.instanceColor]) {
       a.clearUpdateRanges()
-      a.addUpdateRange(0,count*n)
+      a.addUpdateRange(first*a.itemSize,(last-first+1)*a.itemSize)
       a.needsUpdate=true
     }
   }
@@ -314,15 +342,20 @@ export function forest(ctx) {
     return Math.max(0,distance)*density*main*highway
   }
   const ground=new T.BufferGeometry()
-  const positions=[],uv=[],faces=[]
+  const positions=[],uv=[],faces=[],patches=[]
+  const point=v(0,0,0)
   for(let edge=0;edge<4;edge++){
     for(let i=0;i<=88;i++){
       const span=(i/88-.5)*2
+      if(i%11===0&&i<88)patches.push(new T.Box3())
       for(let j=0;j<=9;j++){
         const radius=174+j*6
         const x=radius*(edge<2?span:edge===2?1:-1),z=radius*(edge>1?span:edge===0?1:-1)
         const k=positions.length/3
-        positions.push(x,hill(x,z)-.09,z)
+        point.set(x,hill(x,z)-.09,z)
+        positions.push(point.x,point.y,point.z)
+        patches[patches.length-1].expandByPoint(point)
+        if(i>0&&i<88&&i%11===0)patches[patches.length-2].expandByPoint(point)
         uv.push(x*.13,z*.13)
         if(i && j)faces.push(k-11,k-10,k,k-11,k,k-1)
       }
@@ -332,10 +365,32 @@ export function forest(ctx) {
   ground.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   ground.setIndex(faces)
   ground.computeVertexNormals()
+  // Keep the terrain ring in one draw, packing only visible arcs into it.
+  // Each of the four edges has eight patches of 11 × 9 quads.
+  const original=ground.index.array.slice(),stride=11*9*6
+  ground.index.setUsage(T.DynamicDrawUsage)
   const hills=new T.Mesh(ground,new T.MeshLambertMaterial({map:stone.map,color:0x72735e,side:T.DoubleSide}))
   hills.layers.set(1)
   hills.receiveShadow=true
   ctx.scene.add(hills)
+  let previousMask
+  function terrain(frustum){
+    let mask=0
+    for(let i=0;i<patches.length;i++)if(frustum.intersectsBox(patches[i]))mask|=1<<i
+    if(mask===previousMask)return
+    previousMask=mask
+    hills.visible=!!mask
+    if(!mask)return
+    let length=0
+    for(let i=0;i<patches.length;i++)if(mask&(1<<i)){
+      ground.index.array.set(original.subarray(i*stride,(i+1)*stride),length)
+      length+=stride
+    }
+    ground.setDrawRange(0,length)
+    ground.index.clearUpdateRanges()
+    ground.index.addUpdateRange(0,length)
+    ground.index.needsUpdate=true
+  }
   // Seed vegetation in patches, leaving open lanes through the undergrowth.
   for(let i=0;i<3530;i++) {
     const x=r(-132,132),z=r(-132,132)
@@ -427,19 +482,21 @@ export function forest(ctx) {
       for(let j=start;j<start+6;j++)tri.push(leaves.index.getX(j))
     }
     canopy.setIndex(tri)
-    sets.push(batch(ctx.scene,trunk,bark,trunks,46,true),batch(ctx.scene,leaves,foliage,crowns,46,true))
-    sets.push(batch(ctx.scene,stem.finish(),bark,trunks,90,true,46),batch(ctx.scene,canopy,foliage,crowns,90,true,46))
+    const near={fastRadius:18},far={minRadius:46,fastMin:near.fastRadius}
+    sets.push(batch(ctx.scene,trunk,bark,trunks,46,true,near),batch(ctx.scene,leaves,foliage,crowns,46,true,near))
+    sets.push(batch(ctx.scene,stem.finish(),bark,trunks,90,true,far),batch(ctx.scene,canopy,foliage,crowns,90,true,far))
   }
   sets.push(batch(ctx.scene,distantMesh(),foliage,distant,100,false))
-  sets.push(batch(ctx.scene,plantMesh(r,false),foliage,tufts,30,true))
+  sets.push(batch(ctx.scene,plantMesh(r,false),foliage,tufts,30,true,{minSize:.024}))
   sets.push(batch(ctx.scene,plantMesh(r,true),foliage,shrubs,54,true))
   const rock=new T.IcosahedronGeometry(1,1)
-  sets.push(batch(ctx.scene,rock,stone,boulders,54,true))
+  sets.push(batch(ctx.scene,rock,stone,boulders,54,true,{minSize:.012}))
   let px=1e4,pz=1e4,fast,wide=0,tall=0
   const eye=v(0,0,0),facing=new T.Quaternion()
   return function refresh(camera,frustum,shadow) {
     const {x,z}=camera.position,proj=camera.projectionMatrix.elements
     wind.value=performance.now()*.001
+    terrain(frustum)
     if((px-x)**2+(pz-z)**2>=8||fast!==ctx.scene.userData.fast){
       fast=ctx.scene.userData.fast
       px=x;pz=z

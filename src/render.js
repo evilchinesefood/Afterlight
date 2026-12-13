@@ -1,8 +1,26 @@
+import {resolution} from './quality'
 import {makeTracers} from './tracers'
 import * as T from 'three'
 import {makeView} from './view'
 import {sky} from './sky'
 const vec=(...a)=>new T.Vector3(...a)
+// Only a single spotlight is present in the world. Avoid normalizing a ray,
+// evaluating falloff and doing specular work for it when the light is off.
+// The branch is uniform across the draw, so turns and brief flashes don't
+// create a new shader or change the set of lights.
+const lighting=T.ShaderChunk.lights_fragment_begin.replace(
+ 'spotLight = spotLights[ i ];',
+ 'spotLight = spotLights[ i ]; if (spotLight.color.r > 0.0) {'
+).replace(/(getSpotLightInfo[\s\S]*?RE_Direct\(.*?;)/,'$1\n }')
+function optimizeLighting(mat){
+ const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey.bind(mat)
+ const autoKey=mat.customProgramCacheKey===T.Material.prototype.customProgramCacheKey
+ mat.customProgramCacheKey=()=>autoKey?compile.toString():key()
+ mat.onBeforeCompile=function(shader,renderer){
+   compile.call(this,shader,renderer)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lighting)
+ }
+}
 function post(renderer){
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
  const target=(depthBuffer=false)=>new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer})
@@ -229,7 +247,7 @@ export function display(canvas,opts){
  // Avoid an expensive full-resolution first scene on CPU-based WebGL.
  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
  const software=!!info&&/swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
- const startFast=opts.quality==='low'||(opts.quality==='auto'&&software)
+ const startFast=opts.quality!=='high',sample=resolution(software)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=startFast?T.BasicShadowMap:T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false;renderer.autoClear=false;renderer.info.autoReset=false
  const scene=new T.Scene(),hands=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.046,230),fp=new T.PerspectiveCamera(64,1,.01,5)
@@ -249,33 +267,19 @@ export function display(canvas,opts){
  key.position.set(-.8,.7,-.4);fill.position.set(.7,.6,1)
  hands.add(fp,key,fill,new T.HemisphereLight(0xdeedff,0x806456,1.7))
  const view=makeView(fp),fx=post(renderer),tracers=makeTracers(scene,camera)
- let scale=software?.55:1,low=startFast,elapsed=0,count=0,lastX=1e3,lastZ=1e3
+ let lastX=1e3,lastZ=1e3
  let cached=false,steady=0,previousW=0,previousH=0
  const origin=vec(),rotation=new T.Quaternion()
- let lastTorch,previousQuality,cachedFov,spare=0,bakedAt=-10,bakedWeather=-1
+ let lastTorch,cachedFov,bakedAt=-10,bakedWeather=-1
  function render(state){
    const {dt,rawDt=dt,time,damage,flash,aim,torch}=state
-   const adaptive=opts.quality==='auto'
-   if(opts.quality!==previousQuality){
-     previousQuality=opts.quality
-     elapsed=count=spare=0
-   }
-   // Short, fast drops under sustained load. Wait for several good windows
-   // before spending the gained headroom. Do not time loading or tab stalls.
-   if(adaptive&&rawDt>0&&rawDt<.25){
-     elapsed+=rawDt;count++
-     if((count>=9&&elapsed>.38)||count>=45){
-       const rate=count/elapsed
-       spare=rate>59.2&&!cached?spare+1:0
-       // Reserve room to respond to overload in software WebGL. Keep
-       // small canvases legible and leave the explicit presets stable.
-       const floor=software?Math.min(.55,Math.max(.4,500/innerWidth)):.55
-       if(rate<55)scale=Math.max(floor,scale-(rate<30?.22:rate<43?.12:.06))
-       if(spare>=4){scale=Math.min(1,scale+.05);spare=0}
-       count=elapsed=0
-     }
-   }
-   low=opts.quality==='low'||(adaptive&&scale<(low?.75:.64))
+   const ratio=sample(opts.quality,innerWidth,innerHeight,devicePixelRatio,rawDt,cached)
+   const w=Math.max(1,Math.round(innerWidth*ratio)),h=Math.max(1,Math.round(innerHeight*ratio))
+   // Adaptive uses one material set throughout. Changing resolution never
+   // recompiles the city shaders or reuploads the world's texture maps.
+   const low=opts.quality!=='high'
+   const balanced=opts.quality==='auto'&&!software
+   const postFX=!low||balanced&&w*h>=960*540
    state.low=low
    if(low!==scene.userData.fast){
      scene.userData.fast=low
@@ -292,6 +296,7 @@ export function display(canvas,opts){
        if(!mat||mat.userData.fast===low)return
        mat.userData.fast=low
        if(mat.isMeshLambertMaterial||mat.isMeshStandardMaterial||mat.isMeshPhongMaterial){
+         if(!mat.userData.lighting){optimizeLighting(mat);mat.userData.lighting=true}
          if(mat.normalMap||mat.userData.normal){mat.userData.normal ||= mat.normalMap;mat.normalMap=low?null:mat.userData.normal}
          mat.needsUpdate=true
        }
@@ -302,18 +307,16 @@ export function display(canvas,opts){
          if(tex.image)tex.needsUpdate=true
        }
      })
-     camera.far=low?56:230
    }
-   const ratio=opts.quality==='high'?Math.min(1.5,devicePixelRatio):
-     opts.quality==='low'?Math.min(.55,900/innerWidth):Math.min(scale,(low?900:1680)/innerWidth)
-   const w=Math.max(1,Math.round(innerWidth*ratio)),h=Math.max(1,Math.round(innerHeight*ratio))
+   const far=balanced?88:low?56:230
+   if(camera.far!==far){camera.far=far;cached=false;steady=0}
    if(w!==canvas.width||h!==canvas.height){renderer.setSize(w,h,false);fx.resize(w,h)}
    renderer.info.reset()
    camera.aspect=fp.aspect=innerWidth/innerHeight
    camera.fov=72-17*aim;camera.updateProjectionMatrix();fp.updateProjectionMatrix()
    const p=camera.position
    camera.getWorldDirection(fwd)
-   const shifted=dome.update(state,camera,fwd,low)
+   const shifted=dome.update(state,camera,fwd,low,balanced)
    const climate=scene.userData.climate
    if(shifted||Math.hypot(p.x-lastX,p.z-lastZ)>10||renderer.shadowMap.needsUpdate){
     lastX=p.x;lastZ=p.z
@@ -327,7 +330,7 @@ export function display(canvas,opts){
    if(cached&&(Math.abs(time-bakedAt)>1.15||Math.abs(bakedWeather-weather)>.075))cached=false
    const muzzle=view.update(state)
    tracers.advance(dt,muzzle,w,h)
-   const stationary=low&&!renderer.shadowMap.needsUpdate&&lastTorch===torch&&
+   const stationary=low&&!postFX&&!renderer.shadowMap.needsUpdate&&lastTorch===torch&&
      previousW===w&&previousH===h&&p.distanceToSquared(origin)<1e-6
    // A flashlight follows the camera, so invalidate it on any visible turn.
    const turn=Math.abs(rotation.dot(camera.quaternion))
@@ -357,9 +360,9 @@ export function display(canvas,opts){
    }
    renderer.render(scene,camera)
    camera.layers.enable(1)
-   if(!low)fx.atmosphere(camera,sun,dome.axis,climate,time,torch)
+   if(postFX)fx.atmosphere(camera,sun,dome.axis,climate,time,torch)
    if(!state.driving){renderer.clearDepth();renderer.render(hands,fp)}
-   fx.end(time,damage,low,camera,dome.axis,climate)
+   fx.end(time,damage,!postFX,camera,dome.axis,climate)
  }
  return {renderer,camera,scene,render,tracers}
 }

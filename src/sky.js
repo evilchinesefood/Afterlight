@@ -90,7 +90,7 @@ export function sky(scene,sun,skyLight){
    upper:0xd0e4ff,lower:0x9c9079,earth:0x465574,moon:0x83a9df,flare:0x98bfff
  }))colors[k]=new T.Color(n)
  const C=colors,stormFlash=new T.Color()
- function update(state,camera,forward,low){
+ function update(state,camera,forward,low,balanced){
    const climate=state.climate||fallback
    scene.userData.climate=climate
    const {night,dusk,rain,fog,sun:day,phase,lightning=0}=climate
@@ -105,11 +105,11 @@ export function sky(scene,sun,skyLight){
    horizon.copy(C.haze).lerp(C.warm,toward*.83*evening).lerp(C.rose,dusk*(.3+.42*toward))
      .lerp(C.storm,rain*.62).lerp(C.blue,night).add(stormFlash.copy(C.flare).multiplyScalar(lightning*.38))
    zenith.copy(C.high).lerp(C.late,dusk).lerp(C.cloud,rain).lerp(C.midnight,night)
-   scene.fog.density=(low?.025:.0147)+fog*.014+rain*.004+night*.002
+   scene.fog.density=(balanced?.019:low?.025:.0147)+fog*.014+rain*.004+night*.002
    uniforms.clock.value=state.time;uniforms.dusk.value=dusk;uniforms.night.value=night
    uniforms.rain.value=rain;uniforms.bolt.value=lightning
    dome.position.copy(camera.position)
-   dome.scale.setScalar(low?.273:1)
+   dome.scale.setScalar(balanced?.43:low?.273:1)
    sun.color.copy(C.noon).lerp(C.gold,evening).lerp(C.copper,dusk).lerp(C.silver,night)
    sun.intensity=(1-night)*(2.3+day*1.67)*clear+night*(.86-rain*.22)+lightning*3.1
    sun.shadow.intensity=.95-.17*rain-.12*night

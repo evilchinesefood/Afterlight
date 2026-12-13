@@ -448,15 +448,22 @@ function makePaths(ctx) {
   const size=width*width
   const cost=new Int16Array(size), queue=new Int32Array(size)
   const dirs=[1,-1,width,-width,1+width,1-width,width-1,-width-1]
-  let baseX=0,baseZ=0,expires=-1
+  let baseX=0,baseZ=0,expires=-1,dirty=true,front=0,end=0
   function reset(){expires=-1}
   function refresh(time,p) {
     // A sliding field covers only the simulated neighborhood, even at
     // the highway's outer edge. Recenter early after driving or teleporting.
     if(expires>time&&Math.abs(p.x/cell-baseX-pad)<7&&Math.abs(p.z/cell-baseZ-pad)<7)return
+    const x=Math.round(p.x/cell)-pad,z=Math.round(p.z/cell)-pad
+    // Only permanent obstacles and stationary survivors block this grid.
+    // Reuse the field when the player stays in a cell. A reset always
+    // invalidates it, even when loading into the same position.
+    if(expires<0||baseX!==x||baseZ!==z)dirty=true
     expires=time+.46
-    baseX=Math.round(p.x/cell)-pad
-    baseZ=Math.round(p.z/cell)-pad
+    baseX=x;baseZ=z
+  }
+  function begin(){
+    dirty=false
     cost.fill(-1)
     const rad=bodyRadius+.006
     for(const b of ctx.boxes) {
@@ -490,9 +497,18 @@ function makePaths(ctx) {
     const start=pad+pad*width
     cost[start]=0
     queue[0]=start
-    let end=1
-    for(let i=0;i<end;i++) {
-      const here=queue[i],v=cost[here]+1
+    front=0;end=1
+  }
+  // Open paths never need the field. For an obstructed path, expand
+  // through the requested layer so every adjacent cell can be scored.
+  // The queue remains live for any further actors querying this field.
+  function expand(target){
+    if(dirty)begin()
+    while(front<end){
+      const here=queue[front]
+      if(cost[target]>=0 && cost[here]>cost[target])break
+      front++
+      const v=cost[here]+1
       for(let k=0;k<8;k++) {
         const n=here+dirs[k]
         if(cost[n]!==-1)continue
@@ -506,6 +522,7 @@ function makePaths(ctx) {
     const px=Math.round(p.x/cell)-baseX,pz=Math.round(p.z/cell)-baseZ
     if(px<1||px>=width-1||pz<1||pz>=width-1)return null
     const i=pz*width+px
+    expand(i)
     let best=null,score=Infinity
     for(let k=0;k<8;k++) {
       const n=i+dirs[k]

@@ -1,3 +1,4 @@
+import {visibleFaces} from './visibility'
 import {camps} from "./camps"
 import {east} from './east'
 import {furnishEast} from './rooms'
@@ -30,8 +31,12 @@ function batcher(scene){
    for(const batch of batches){
      const {mesh,box,detail}=batch
      if(!mesh.layers.test(camera.layers))continue
-     mesh.visible=shadow||frustum.intersectsBox(box)
-     if(detail&&mesh.visible){
+     const inView=frustum.intersectsBox(box)
+     mesh.visible=shadow||inView
+     if(batch.filter){
+       if(shadow||inView)batch.filter(camera,renderer.domElement.height,scene.userData.fast,inView)
+       if(!shadow&&!mesh.geometry.drawRange.count)mesh.visible=false
+     }else if(detail&&mesh.visible){
        const geo=mesh.geometry
        geo.drawRange.count=geo.index.count-(!shadow&&box.distanceToPoint(camera.position)>threshold?detail:0)
      }
@@ -44,8 +49,10 @@ function batcher(scene){
      const p=new V().setFromMatrixPosition(o.matrixWorld)
      // Keep pane trim out of the architecture batch. It must disappear the
      // instant a window breaks, without redrawing the entire building.
-     const size=o.material.userData.cellSize||36
-     const k=[o.material.id,box?.kind==='glass',Math.floor(p.x/size),Math.floor(p.z/size)].join()
+     // The face filter below still culls individual surfaces. Coalesce
+     // nearby blocks to avoid a material switch per storefront and street prop.
+     const size=o.material.userData.cellSize?36:72
+     const k=[o.material.id,box?.kind==='glass',Math.floor(p.x/size+.5),Math.floor(p.z/size+.5)].join()
      if(!parts.has(k))parts.set(k,[])
      parts.get(k).push({o,box})
    })
@@ -98,7 +105,9 @@ function batcher(scene){
     // Keep glazing live to composite correctly over moving actors inside.
     if(!partsHere.some(({box})=>box?.kind==='glass'))mesh.layers.set(1)
     geo.computeBoundingBox()
-    batches.push({mesh,box:geo.boundingBox,detail:idx.length-end})
+    const detail=idx.length-end
+    const filter=!mat.transparent&&idx.length>=540&&mat.side===T.FrontSide?visibleFaces(mesh,detail):null
+    batches.push({mesh,box:geo.boundingBox,detail,filter})
     mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;scene.add(mesh)
   }
   parts.clear()

@@ -23,7 +23,7 @@ const meters=(x,z,p)=>Math.hypot(x-p.x,z-p.z)
 function compass(){
  // The overlapping ends keep the one moving strip continuous across north.
  const strip=document.createElement('div')
- strip.style.cssText='position:absolute;inset:0'
+ strip.style.cssText='position:absolute;inset:0;will-change:transform'
  $('bearing').append(strip)
  for(let i=-9;i<=57;i++){
   const b=document.createElement('b')
@@ -47,9 +47,9 @@ function compass(){
     if(el.hidden)el.hidden=false
     const a=wrap(Math.atan2(item.x-p.x,p.z-item.z)+yaw)
     const left=a>PI/2?150:a<-PI/2?-50:50+50*Math.tan(a)/halfWidth
-    el.style.left=clamp(left,4,96)+'%'
     el.classList.toggle('side',left<4||left>96)
-    el.style.top=(el.className?36+i*9:38-Math.min(8,70/item.d))+'%'
+    const top=el.className?36+i*9:38-Math.min(8,70/item.d)
+    el.style.transform='translate('+clamp(left,4,96)+'vw,'+top+'vh) translate(-50%,-50%)'
     const label=Math.ceil(item.d)+' m'
     if(el.textContent!==label)el.textContent=label
   })
@@ -531,7 +531,7 @@ export async function createGame(opts,audio,end){
    ammoPct=amt
    $('bullets').style.background='linear-gradient(90deg,#ffac30 '+amt+'%,#fff5 '+amt+'%)'
   }
-  text('hp',life);$('life').style.width=life+'%';$('energy').style.width=stamina.toFixed(1)+'%';text('packs',packs)
+  text('hp',life);$('life').style.width=life+'%';$('energy').style.transform='scaleX('+(stamina*.01).toFixed(3)+')';text('packs',packs)
   text('kills',kills);text('elapsed',clock(time));text('zone',zone())
   text('mission',endless?(drop.target?'Reach the relief drop':'Survive  ·  Best day '+bestDay):isStory&&siege<0?story.objective(fuses).title:siege>=0?(meters(14,-105,p)>18?'Return to relay':'Hold the relay  ·  '+clock(Math.ceil(siege))):fuses>=2?'Activate the forest relay':'Find radio fuses  ·  '+fuses+' / 2')
   text('note',notice>0?note:!n&&!loading?(reserve[index]?'R   Reload':'No ammo  ·  F   Shove'):'')

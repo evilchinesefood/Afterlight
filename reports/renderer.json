@@ -1,0 +1,490 @@
+{
+  "device": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+  "viewport": [
+    1280,
+    720
+  ],
+  "volume": 80,
+  "before": {
+    "auto": [
+      {
+        "street": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 111,
+          "seconds": 7.065100000000002,
+          "averageFPS": 15.71103027557996,
+          "medianMs": 50,
+          "p95Ms": 133.3000000000029,
+          "calls": 190,
+          "triangles": 119210,
+          "distance": 25.071392059003376
+        },
+        "woods": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 229,
+          "seconds": 7.0318,
+          "averageFPS": 32.56634147728889,
+          "medianMs": 33.29999999999927,
+          "p95Ms": 50,
+          "calls": 62,
+          "triangles": 34298,
+          "distance": 27.13297624578002
+        }
+      },
+      {
+        "street": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 118,
+          "seconds": 7.048400000000002,
+          "averageFPS": 16.741388116451958,
+          "medianMs": 50,
+          "p95Ms": 149.90000000000146,
+          "calls": 191,
+          "triangles": 119293,
+          "distance": 25.00745895993303
+        },
+        "woods": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 215,
+          "seconds": 7.031899999999998,
+          "averageFPS": 30.574951293391553,
+          "medianMs": 33.29999999999927,
+          "p95Ms": 50.10000000000582,
+          "calls": 61,
+          "triangles": 34398,
+          "distance": 26.746969984270343
+        },
+        "combat": {
+          "internal": [
+            512,
+            288
+          ],
+          "frames": 415,
+          "duration": 11.514199999999997,
+          "averageFPS": 36.04245192892256,
+          "medianMs": 16.700000000004366,
+          "p95Ms": 50.099999999998545
+        }
+      },
+      {
+        "street": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 124,
+          "seconds": 7.015199999999997,
+          "averageFPS": 17.675903751853124,
+          "medianMs": 50,
+          "p95Ms": 66.70000000001164,
+          "calls": 191,
+          "triangles": 119353,
+          "distance": 26.74363147426606
+        },
+        "woods": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 237,
+          "seconds": 7.015199999999997,
+          "averageFPS": 33.7837837837838,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 33.40000000000873,
+          "calls": 61,
+          "triangles": 34134,
+          "distance": 27.069604777102505
+        },
+        "combat": {
+          "internal": [
+            512,
+            288
+          ],
+          "frames": 418,
+          "duration": 11.547399999999994,
+          "averageFPS": 36.19862479865599,
+          "medianMs": 16.70000000001164,
+          "p95Ms": 50.10000000000582
+        }
+      }
+    ],
+    "low": [
+      {
+        "street": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 112,
+          "seconds": 7.065099999999998,
+          "averageFPS": 15.85257108887348,
+          "medianMs": 66.59999999999854,
+          "p95Ms": 116.70000000000073,
+          "calls": 191,
+          "triangles": 125650,
+          "distance": 26.2928284557406
+        },
+        "woods": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 194,
+          "seconds": 7.031699999999997,
+          "averageFPS": 27.58934539300597,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 50,
+          "calls": 61,
+          "triangles": 34231,
+          "distance": 27.00366263809596
+        },
+        "combat": {
+          "internal": [
+            704,
+            396
+          ],
+          "frames": 350,
+          "duration": 11.5309,
+          "averageFPS": 30.353224813327664,
+          "medianMs": 33.29999999999927,
+          "p95Ms": 66.70000000000073
+        }
+      },
+      {
+        "street": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 105,
+          "seconds": 7.0485,
+          "averageFPS": 14.896786550329859,
+          "medianMs": 66.60000000000582,
+          "p95Ms": 100,
+          "calls": 191,
+          "triangles": 126204,
+          "distance": 26.99926516405527
+        },
+        "woods": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 194,
+          "seconds": 7.015099999999999,
+          "averageFPS": 27.65463072515004,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 50,
+          "calls": 61,
+          "triangles": 34021,
+          "distance": 26.746558106794676
+        },
+        "combat": {
+          "internal": [
+            704,
+            396
+          ],
+          "frames": 343,
+          "duration": 11.647499999999992,
+          "averageFPS": 29.448379480575248,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 66.69999999999709
+        }
+      },
+      {
+        "street": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 89,
+          "seconds": 7.081700000000011,
+          "averageFPS": 12.567603823940559,
+          "medianMs": 66.80000000000291,
+          "p95Ms": 133.3000000000029,
+          "calls": 191,
+          "triangles": 126146,
+          "distance": 25.77638067426985
+        },
+        "woods": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 170,
+          "seconds": 7.015100000000006,
+          "averageFPS": 24.233439295234547,
+          "medianMs": 33.39999999999418,
+          "p95Ms": 66.69999999999709,
+          "calls": 62,
+          "triangles": 34394,
+          "distance": 27.067490853005015
+        },
+        "combat": {
+          "internal": [
+            704,
+            396
+          ],
+          "frames": 324,
+          "duration": 11.564100000000005,
+          "averageFPS": 28.017744571561977,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 66.69999999999709
+        }
+      }
+    ]
+  },
+  "after": {
+    "auto": [
+      {
+        "street": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 178,
+          "seconds": 7.0318,
+          "averageFPS": 25.313575471429793,
+          "medianMs": 33.39999999999782,
+          "p95Ms": 66.70000000000073,
+          "calls": 108,
+          "triangles": 35382,
+          "distance": 26.296864962552185
+        },
+        "woods": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 289,
+          "seconds": 7.015,
+          "averageFPS": 41.197434069850324,
+          "medianMs": 16.700000000000728,
+          "p95Ms": 33.400000000001455,
+          "calls": 41,
+          "triangles": 17288,
+          "distance": 27.06906133926383
+        }
+      },
+      {
+        "street": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 165,
+          "seconds": 7.015200000000001,
+          "averageFPS": 23.520355798836807,
+          "medianMs": 33.39999999999782,
+          "p95Ms": 66.70000000000073,
+          "calls": 109,
+          "triangles": 35378,
+          "distance": 25.7813832149138
+        },
+        "woods": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 265,
+          "seconds": 7.065100000000002,
+          "averageFPS": 37.50831552278098,
+          "medianMs": 33.20000000000073,
+          "p95Ms": 33.400000000001455,
+          "calls": 41,
+          "triangles": 17611,
+          "distance": 27.261523466793005
+        },
+        "combat": {
+          "internal": [
+            512,
+            288
+          ],
+          "frames": 420,
+          "duration": 11.530800000000003,
+          "averageFPS": 36.424185659277754,
+          "medianMs": 33.19999999999709,
+          "p95Ms": 50
+        }
+      },
+      {
+        "street": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 194,
+          "seconds": 7.031800000000003,
+          "averageFPS": 27.588953041895376,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 50.09999999999127,
+          "calls": 109,
+          "triangles": 35292,
+          "distance": 27.13272477539311
+        },
+        "woods": {
+          "resolution": [
+            512,
+            288
+          ],
+          "frames": 259,
+          "seconds": 7.015100000000006,
+          "averageFPS": 36.920357514504396,
+          "medianMs": 33.29999999998836,
+          "p95Ms": 33.5,
+          "calls": 41,
+          "triangles": 17561,
+          "distance": 26.94061173661507
+        },
+        "combat": {
+          "internal": [
+            512,
+            288
+          ],
+          "frames": 424,
+          "duration": 11.547399999999994,
+          "averageFPS": 36.71822228380417,
+          "medianMs": 16.80000000000291,
+          "p95Ms": 50
+        }
+      }
+    ],
+    "low": [
+      {
+        "street": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 149,
+          "seconds": 7.015200000000001,
+          "averageFPS": 21.23959402440415,
+          "medianMs": 49.900000000001455,
+          "p95Ms": 83.29999999999927,
+          "calls": 109,
+          "triangles": 37330,
+          "distance": 26.231562310002683
+        },
+        "woods": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 166,
+          "seconds": 7.048399999999998,
+          "averageFPS": 23.551444299415476,
+          "medianMs": 33.39999999999782,
+          "p95Ms": 83.29999999999927,
+          "calls": 41,
+          "triangles": 17487,
+          "distance": 26.42374291071739
+        },
+        "combat": {
+          "internal": [
+            704,
+            396
+          ],
+          "frames": 337,
+          "duration": 11.5308,
+          "averageFPS": 29.22607277899192,
+          "medianMs": 33.29999999999927,
+          "p95Ms": 50.10000000000218
+        }
+      },
+      {
+        "street": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 153,
+          "seconds": 7.031800000000003,
+          "averageFPS": 21.75829801757728,
+          "medianMs": 49.900000000001455,
+          "p95Ms": 66.69999999999709,
+          "calls": 109,
+          "triangles": 38044,
+          "distance": 26.938678631894206
+        },
+        "woods": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 224,
+          "seconds": 7.031900000000001,
+          "averageFPS": 31.854832975440488,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 50,
+          "calls": 41,
+          "triangles": 17765,
+          "distance": 27.13354752586749
+        },
+        "combat": {
+          "internal": [
+            704,
+            396
+          ],
+          "frames": 348,
+          "duration": 11.514,
+          "averageFPS": 30.224075039082855,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 50.10000000000582
+        }
+      },
+      {
+        "street": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 155,
+          "seconds": 7.0150999999999915,
+          "averageFPS": 22.095194651537426,
+          "medianMs": 49.90000000000873,
+          "p95Ms": 66.60000000000582,
+          "calls": 109,
+          "triangles": 39553,
+          "distance": 27.06684504836151
+        },
+        "woods": {
+          "resolution": [
+            704,
+            396
+          ],
+          "frames": 214,
+          "seconds": 7.015200000000012,
+          "averageFPS": 30.505188733036782,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 50,
+          "calls": 41,
+          "triangles": 17684,
+          "distance": 27.068745259871626
+        },
+        "combat": {
+          "internal": [
+            704,
+            396
+          ],
+          "frames": 357,
+          "duration": 11.564099999999991,
+          "averageFPS": 30.87140374088777,
+          "medianMs": 33.30000000000291,
+          "p95Ms": 50.10000000000582
+        }
+      }
+    ]
+  }
+}
