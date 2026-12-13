@@ -33,6 +33,7 @@ $('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB 
 let saved={}
 try{saved=JSON.parse(localStorage.afterlight||"{}")}catch{}
 const opts=Object.assign({volume:65,sens:80,quality:'auto',showfps:false,muted:false},saved)
+const profiling=new URLSearchParams(location.search).get("benchmark")==="1"
 let game,audio,ended=false,playing=false,loading=false
 const modes={
  story:['The last broadcast','Find the missing convoy. Decide who gets out.'],
@@ -58,10 +59,20 @@ $('fresh').onclick=()=>{
  if(!confirm('Replace this mode’s saved run and start over?'))return
  forget(opts.mode);select(opts.mode);play()
 }
-select(import.meta.env.DEV&&location.search.includes('test')?'extract':Object.hasOwn(modes,opts.mode)?opts.mode:'story')
+if(profiling){
+ opts.mode='extract'
+ $('modes').hidden=$('controls').hidden=true
+ $('tag').textContent='Greyhaven   /   Performance test'
+ $('brief').textContent='City, forest and a 17-infected firefight. Keep this tab in view. Your saves stay untouched.'
+ $('loading').querySelector('h2').textContent='Performance test'
+ $('loading').querySelector('p').textContent='Preparing three scenes at your selected graphics setting.'
+ $('play').querySelector('span').textContent='Run benchmark'
+ $('exit').hidden=false
+ update()
+}else select(import.meta.env.DEV&&location.search.includes('test')?'extract':Object.hasOwn(modes,opts.mode)?opts.mode:'story')
 window.addEventListener('pagehide',()=>{if(playing)game.save()})
 function update(){
- try{localStorage.afterlight=JSON.stringify(opts)}catch{}
+ if(!profiling)try{localStorage.afterlight=JSON.stringify(opts)}catch{}
  $('sound').replaceChildren(createElement(opts.muted||!opts.volume?VolumeX:Volume2))
  $('sound').ariaLabel=opts.muted||!opts.volume?'Unmute audio':'Mute audio'
  audio?.volume(opts.muted?0:opts.volume/100)
@@ -89,7 +100,7 @@ for(const id of ['volume','sens','quality','showfps']){
    update()
  }
 }
-$('exit').onclick=()=>location.reload()
+$('exit').onclick=()=>profiling?location.assign(location.pathname):location.reload()
 function menu(stop,win=false){
  if(!playing)return
  playing=false;ended=stop
@@ -118,16 +129,23 @@ async function play(){
  if(loading||playing)return
  loading=true
  document.activeElement?.blur()
- $('world').requestPointerLock?.()?.catch(()=>{})
+ if(!profiling)$('world').requestPointerLock?.()?.catch(()=>{})
  const firstLaunch=!game
  if(firstLaunch){
   $('loading').hidden=false
   try{
    const [{makeAudio},{createGame}]=await Promise.all([import('./audio.js'),import('./game.js')])
    audio=makeAudio();audio.start();update()
-   game=await createGame(opts,audio,win=>menu(true,win))
+   game=await createGame(opts,audio,win=>menu(true,win),profiling)
+   if(profiling){
+     const {benchmark}=await import('./benchmark.js')
+     $('menu').hidden=$('loading').hidden=true
+     $('hud').hidden=false
+     try{await benchmark(game.testScene)}finally{game.pause();audio.pause()}
+     return
+   }
   }catch(err){
-   console.error(err);$('loadtext').textContent='Unable to start. Enable WebGL 2 and reload. '+err.message;document.exitPointerLock?.();return
+   console.error(err);$('loading').hidden=false;$('loadtext').textContent='Unable to start. Enable WebGL 2 and reload. '+err.message;document.exitPointerLock?.();return
   }
  }
  if(slot&&(firstLaunch||ended)){

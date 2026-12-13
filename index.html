@@ -13,7 +13,13 @@
 <div class="score"><i data-i="skull"></i><span id="kills">0</span><i data-i="clock"></i><span id="elapsed">00:00</span></div>
 <div id="waypoints"></div>
 <div id="crosshair"><b></b><b></b><b></b><b></b></div>
-<div id="hit">×</div><div id="note"></div><div id="use" hidden></div>
+<div id="hit" aria-hidden="true">
+  <svg viewBox="-24 -24 48 48" fill="none" stroke="currentColor">
+    <path d="M-7-7l-6-6m20 6l6-6M-7 7l-6 6m20-6l6 6"/>
+    <path class="critical" d="M-6-15l6-4 6 4M-6 15l6 4 6-4"/>
+    <path class="finish" d="M-17-11v-6h6m22 0h6v6m0 22v6h-6m-22 0h-6v-6"/>
+  </svg>
+</div><div id="note"></div><div id="use" hidden></div>
 <div class="vitals"><div><i data-i="cross"></i><strong id="hp">100</strong><i data-i="kit"></i><span id="packs"></span><kbd>H</kbd></div><div class="bar"><div id="life"></div></div><div id="energy"></div></div>
 <div class="ammo"><small id="weapon"></small><div><strong id="mag"></strong><span>/</span><span id="reserve"></span></div><div id="bullets"></div></div>
 <div id="forecast"></div><div id="drivehint"></div><div id="bagstatus"></div><div id="refuge"></div><div id="charge"></div><div id="fps"></div></section>

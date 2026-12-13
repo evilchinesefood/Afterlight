@@ -153,3 +153,5 @@ for(const [i,type] of ['walker','siren','stalker','brute'].entries()){
   geo.dispose()
 }
 console.log('Infected LOD, skin index and quality switch checks passed')
+
+await import('./crowd.mjs')

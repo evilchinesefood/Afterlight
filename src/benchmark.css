@@ -1,0 +1,21 @@
+#bench-status{position:fixed;bottom:5%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.75em;padding:.45em .95em;background:#070c0ee8;border-left:3px solid var(--gold);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;pointer-events:none}
+#bench-status span{font:500 12px var(--mono);min-width:5em;text-align:right}
+#benchmark{width:min(94vw,700px);user-select:text}
+#benchmark h3{font-size:clamp(34px,5vw,54px);margin:.15em 0}
+#benchmark table{width:100%;border-collapse:collapse;text-align:right;margin-top:1.25em;font:500 clamp(11px,1.8vw,15px) var(--mono)}
+#benchmark th{font:600 1.25em var(--bold)}
+#benchmark thead th{color:#c1c5bb;text-transform:uppercase;font-size:1em}
+#benchmark th:first-child{text-align:left}
+#benchmark th,#benchmark td{border-bottom:1px solid #fff3;padding:.75em 0}
+#benchmark td:first-of-type{color:var(--gold);font-size:1.3em}
+#benchmark p{font-size:14px}
+.bench-actions{display:flex;align-items:center;gap:1.4em;margin-top:1.4em;letter-spacing:.04em;text-transform:uppercase}
+.bench-actions button{background:var(--gold);color:#131512;padding:.6em 1.4em;font-weight:700}
+.bench-actions button:hover,.bench-actions button:focus-visible{background:#ffbf58}
+.bench-actions a{color:var(--ivory);text-decoration:none;border-bottom:1px solid currentColor}
+.bench-actions a:hover{color:var(--gold)}
+@media(max-width:620px){
+ #benchmark{padding:20px 14px;font-size:16px}
+ #benchmark td:last-child{width:8.5em}
+ #bench-status{font-size:14px}
+}

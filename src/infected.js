@@ -140,6 +140,7 @@ function skinVisibility(geom,root,starts,sizes){
   // index object or re-uploading the high quality levels.
   const live=new Uint16Array(length+Math.max(...sizes.slice(1)));
   live.set(src);
+  geom.userData.crowdIndices=live.subarray(offset,length);
   const ib=new T.BufferAttribute(live,1).setUsage(T.DynamicDrawUsage);
   geom.setIndex(ib);
   return (camera,lod)=>{

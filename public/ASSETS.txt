@@ -7,6 +7,10 @@ Original work
 -------------
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
 
+* Firefight update — original procedural artwork, motion and interface created for Afterlight. No new third-party files or dependencies.
+  - src/view.js — revised Vale, Rook and NYX models, finishes, illuminated details, hand motion and firing animations.
+  - index.html and src/style.css — custom vector hit, critical and kill indicators. The benchmark reuses the existing game artwork and typefaces.
+
 * Potato graphics pass — all new modeling, atlas artwork and shader code were created for Afterlight. No new third-party assets or dependencies.
   - src/infected.js and horde.js — sculpted cheeks, scars, twill, collars, harnesses, buckles and badges. Reusable rigs and distance meshes preserve the modular cast.
   - src/view.js — first-person hard-surface detail, chevron medallion, enamel and ceramic accents, copper fittings, wood finish, glove weave and sleeve seams.

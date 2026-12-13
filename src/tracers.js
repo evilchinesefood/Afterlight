@@ -16,14 +16,15 @@ export function makeTracers(scene,camera){
  geo.setAttribute('uv',uv.setUsage(T.DynamicDrawUsage))
  const ribbons=new T.Mesh(geo,new T.ShaderMaterial({
    vertexShader:`varying vec2 mark; varying float gain;
-    void main(){mark=uv;gain=position.z;gl_Position=vec4(position.xy,0.,1.);}`,
+    void main(){mark=uv;gain=position.z;gl_Position=vec4(position.xy,-1.,1.);}`,
    fragmentShader:`varying vec2 mark; varying float gain;
     void main(){
      float d=abs(mark.x);
      float intensity=(.26*exp(-4.*d*d)+1.8*exp(-88.*d*d))*smoothstep(0.,.8,mark.y);
      gl_FragColor=vec4(vec3(2.9,1.33,.39)*intensity*gain,1.);
     }`,
-   depthWrite:false,depthTest:false,transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending
+   // The near plane sits in front of the world but behind the hands.
+   depthWrite:false,depthTest:true,transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending
  }))
  ribbons.material.forceSinglePass=true;ribbons.frustumCulled=false;ribbons.renderOrder=80;ribbons.visible=false
  scene.add(ribbons)

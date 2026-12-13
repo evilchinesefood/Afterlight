@@ -94,7 +94,7 @@ await page.evaluate(async({fps,seconds,draft})=>{
    g.shadowBlur=6;g.shadowColor='black';g.shadowOffsetY=1
    title('AFTERLIGHT',46,57,'26px Anton')
    title(' /   '+['MAIN STREET','WESTERN ARMS','NORTH FOREST'][t<6?0:t<12.5?1:2],160,54,'500 15px "IBM Plex Mono"',color)
-   title('IN-ENGINE CAPTURE',1234,54,'500 14px "IBM Plex Mono"',paper,'right')
+   title('IN-ENGINE CAPTURE   /   FIREFIGHT',1234,54,'500 14px "IBM Plex Mono"',paper,'right')
    title(['01    /    PISTOL','02    /    SHOTGUN','03    /    CARBINE'][index],46,608,'500 16px "IBM Plex Mono"',color)
    title(['V09 VALE','ROOK 12','NYX 4'][index],44,674,'56px Anton')
    const amt=loading?'RELOADING':holster||swap?'DRAWING':index===2?'AUTO':''
@@ -103,7 +103,23 @@ await page.evaluate(async({fps,seconds,draft})=>{
    g.fillStyle=color;g.fillRect(1156,685,78*mag[index]/[12,6,30][index],3)
    if(!(holster||swap||loading)){
      g.fillStyle=paper
-     for(let j=0;j<4;j++){g.fillRect(639,347,2,6);g.translate(640,360);g.rotate(PI*.5);g.translate(-640,-360)}
+     const gap=parseFloat(document.getElementById('crosshair').style.getPropertyValue('--gap'))
+     g.translate(640,360)
+     g.beginPath();g.arc(0,0,1.5,0,PI*2);g.fill()
+     for(let j=0;j<4;j++){g.fillRect(-1,gap,2,6);g.rotate(PI*.5)}
+     // Reuse the in-game vector markers on the capture's clean HUD.
+     const hit=document.getElementById('hit')
+     if(+hit.style.opacity>0){
+       g.globalAlpha=+hit.style.opacity
+       const size=.91+parseFloat(hit.style.getPropertyValue('--pulse'))*.24
+       g.scale(size,size)
+       for(const p of hit.querySelectorAll('path')){
+         const style=getComputedStyle(p)
+         if(style.display==='none')continue
+         g.strokeStyle=style.stroke;g.lineWidth=parseFloat(style.strokeWidth)
+         g.stroke(new Path2D(p.getAttribute('d')))
+       }
+     }
    }
    g.restore()
  }

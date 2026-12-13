@@ -1,0 +1,1350 @@
+{
+  "sourceCommitBefore": "a41b1b31da0f9f4210e8d10a747420d5d40e6af7",
+  "method": "Performance preset, four alternating pairs of six seconds for each scene. Chromium requestAnimationFrame, on a 4 CPU quota with software WebGL. Same viewport, render size, paths, volume and spawn formation. Scripted resets can vary reserve outfits and behaviors. FPS = total frames / seconds. Time = seconds * 1000 / frames. Draws and triangles are weighted by frames. Other columns show median per-run values. Heap is the sampled peak used JS heap (MiB), excluding GPU and other native allocations. Warm entry is reset + setup + 54 fixed ticks + synchronized first render. Startup measured from Play through a synchronized WebGL readback twice per build, averaged. Bytes are ResourceTiming encoded body bytes in the dev server. Diagnostic omissions only measure conditional costs, not live FPS.",
+  "summary": {
+    "before": {
+      "city": {
+        "fps": 22.262,
+        "ms": 44.92,
+        "slowFrames": 509,
+        "frames": 536,
+        "p95": 83.35,
+        "peakHeapMiB": 108.978,
+        "loadMs": 169.1,
+        "calls": 62.046,
+        "triangles": 22163.789
+      },
+      "forest": {
+        "fps": 31.962,
+        "ms": 31.287,
+        "slowFrames": 526,
+        "frames": 769,
+        "p95": 50.05,
+        "peakHeapMiB": 107.073,
+        "loadMs": 124.6,
+        "calls": 35.987,
+        "triangles": 9741.749
+      },
+      "horde": {
+        "fps": 18.347,
+        "ms": 54.503,
+        "slowFrames": 430,
+        "frames": 443,
+        "p95": 91.6,
+        "peakHeapMiB": 112.171,
+        "loadMs": 179.8,
+        "calls": 85.593,
+        "triangles": 31395.424
+      }
+    },
+    "after": {
+      "city": {
+        "fps": 23.79,
+        "ms": 42.035,
+        "slowFrames": 540,
+        "frames": 574,
+        "p95": 66.75,
+        "peakHeapMiB": 112.364,
+        "loadMs": 77.2,
+        "calls": 58.035,
+        "triangles": 22154.47
+      },
+      "forest": {
+        "fps": 32.561,
+        "ms": 30.712,
+        "slowFrames": 525,
+        "frames": 784,
+        "p95": 58.25,
+        "peakHeapMiB": 110.38,
+        "loadMs": 157.0,
+        "calls": 35.902,
+        "triangles": 9688.366
+      },
+      "horde": {
+        "fps": 19.231,
+        "ms": 52.0,
+        "slowFrames": 450,
+        "frames": 464,
+        "p95": 75.05,
+        "peakHeapMiB": 115.451,
+        "loadMs": 170.2,
+        "calls": 71.211,
+        "triangles": 31313.996
+      }
+    }
+  },
+  "pairedRuns": {
+    "before": {
+      "startMs": 18082.05000000028,
+      "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "viewport": [
+        1280,
+        720
+      ],
+      "resolution": [
+        704,
+        396
+      ],
+      "preset": "Performance",
+      "volume": 80,
+      "bytes": 18566784,
+      "runs": [
+        {
+          "scene": "city",
+          "seconds": 6.015,
+          "frames": 129,
+          "fps": 21.445,
+          "ms": 46.631,
+          "p95": 100.1,
+          "slowFrames": 120,
+          "calls": 61.705,
+          "triangles": 21993.574,
+          "peakHeapMiB": 107.455,
+          "geometries": 95,
+          "textures": 49,
+          "loadMs": 174,
+          "count": 6,
+          "meanActors": 6,
+          "shots": 0,
+          "dist": 22.349
+        },
+        {
+          "scene": "forest",
+          "seconds": 6.015,
+          "frames": 175,
+          "fps": 29.092,
+          "ms": 34.373,
+          "p95": 66.7,
+          "slowFrames": 134,
+          "calls": 35.794,
+          "triangles": 9679.834,
+          "peakHeapMiB": 106.67,
+          "geometries": 121,
+          "textures": 52,
+          "loadMs": 212,
+          "count": 0,
+          "meanActors": 1.286,
+          "shots": 0,
+          "dist": 23.208
+        },
+        {
+          "scene": "horde",
+          "seconds": 6.049,
+          "frames": 111,
+          "fps": 18.351,
+          "ms": 54.493,
+          "p95": 83.3,
+          "slowFrames": 108,
+          "calls": 84.369,
+          "triangles": 30566.387,
+          "peakHeapMiB": 111.703,
+          "geometries": 145,
+          "textures": 70,
+          "loadMs": 149.1,
+          "count": 17,
+          "meanActors": 15.523,
+          "shots": 30,
+          "dist": 23.246
+        },
+        {
+          "scene": "city",
+          "seconds": 6.015,
+          "frames": 137,
+          "fps": 22.775,
+          "ms": 43.907,
+          "p95": 83.3,
+          "slowFrames": 131,
+          "calls": 62.416,
+          "triangles": 22415.854,
+          "peakHeapMiB": 109.789,
+          "geometries": 142,
+          "textures": 67,
+          "loadMs": 164.2,
+          "count": 6,
+          "meanActors": 6,
+          "shots": 0,
+          "dist": 23.034
+        },
+        {
+          "scene": "forest",
+          "seconds": 6.015,
+          "frames": 215,
+          "fps": 35.742,
+          "ms": 27.979,
+          "p95": 33.4,
+          "slowFrames": 136,
+          "calls": 35.805,
+          "triangles": 9727.986,
+          "peakHeapMiB": 107.235,
+          "geometries": 142,
+          "textures": 67,
+          "loadMs": 54.2,
+          "count": 0,
+          "meanActors": 1.112,
+          "shots": 0,
+          "dist": 23.142
+        },
+        {
+          "scene": "horde",
+          "seconds": 6.032,
+          "frames": 102,
+          "fps": 16.91,
+          "ms": 59.137,
+          "p95": 100,
+          "slowFrames": 98,
+          "calls": 86.284,
+          "triangles": 31219.147,
+          "peakHeapMiB": 112.483,
+          "geometries": 149,
+          "textures": 71,
+          "loadMs": 210.5,
+          "count": 17,
+          "meanActors": 15.461,
+          "shots": 30,
+          "dist": 21.824
+        },
+        {
+          "scene": "city",
+          "seconds": 6.032,
+          "frames": 133,
+          "fps": 22.049,
+          "ms": 45.353,
+          "p95": 83.4,
+          "slowFrames": 128,
+          "calls": 61.947,
+          "triangles": 22046.541,
+          "peakHeapMiB": 109.034,
+          "geometries": 135,
+          "textures": 63,
+          "loadMs": 206.1,
+          "count": 6,
+          "meanActors": 6,
+          "shots": 0,
+          "dist": 22.619
+        },
+        {
+          "scene": "forest",
+          "seconds": 6.015,
+          "frames": 156,
+          "fps": 25.933,
+          "ms": 38.56,
+          "p95": 66.7,
+          "slowFrames": 130,
+          "calls": 36.641,
+          "triangles": 9907.051,
+          "peakHeapMiB": 106.911,
+          "geometries": 135,
+          "textures": 63,
+          "loadMs": 195,
+          "count": 0,
+          "meanActors": 1.404,
+          "shots": 0,
+          "dist": 23.14
+        },
+        {
+          "scene": "horde",
+          "seconds": 6.032,
+          "frames": 122,
+          "fps": 20.225,
+          "ms": 49.443,
+          "p95": 66.7,
+          "slowFrames": 119,
+          "calls": 85.262,
+          "triangles": 32010.951,
+          "peakHeapMiB": 112.056,
+          "geometries": 145,
+          "textures": 70,
+          "loadMs": 109.8,
+          "count": 17,
+          "meanActors": 15.492,
+          "shots": 30,
+          "dist": 23.217
+        },
+        {
+          "scene": "city",
+          "seconds": 6.015,
+          "frames": 137,
+          "fps": 22.775,
+          "ms": 43.907,
+          "p95": 83.3,
+          "slowFrames": 130,
+          "calls": 62.095,
+          "triangles": 22185.825,
+          "peakHeapMiB": 108.923,
+          "geometries": 142,
+          "textures": 67,
+          "loadMs": 107,
+          "count": 6,
+          "meanActors": 6,
+          "shots": 0,
+          "dist": 22.858
+        },
+        {
+          "scene": "forest",
+          "seconds": 6.015,
+          "frames": 223,
+          "fps": 37.072,
+          "ms": 26.974,
+          "p95": 33.4,
+          "slowFrames": 126,
+          "calls": 35.857,
+          "triangles": 9687.969,
+          "peakHeapMiB": 108.08,
+          "geometries": 142,
+          "textures": 67,
+          "loadMs": 44.9,
+          "count": 0,
+          "meanActors": 1.045,
+          "shots": 0,
+          "dist": 23.183
+        },
+        {
+          "scene": "horde",
+          "seconds": 6.032,
+          "frames": 108,
+          "fps": 17.905,
+          "ms": 55.852,
+          "p95": 99.9,
+          "slowFrames": 105,
+          "calls": 86.574,
+          "triangles": 31718.657,
+          "peakHeapMiB": 112.286,
+          "geometries": 149,
+          "textures": 71,
+          "loadMs": 255,
+          "count": 17,
+          "meanActors": 15.5,
+          "shots": 30,
+          "dist": 21.966
+        }
+      ],
+      "startupSamplesMs": [
+        15535.30000000028,
+        20628.80000000028
+      ]
+    },
+    "after": {
+      "startMs": 15027.40000000014,
+      "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+      "viewport": [
+        1280,
+        720
+      ],
+      "resolution": [
+        704,
+        396
+      ],
+      "preset": "Performance",
+      "volume": 80,
+      "bytes": 18649312,
+      "runs": [
+        {
+          "scene": "city",
+          "seconds": 6.015,
+          "frames": 127,
+          "fps": 21.112,
+          "ms": 47.365,
+          "p95": 83.4,
+          "slowFrames": 118,
+          "calls": 57.811,
+          "triangles": 22056.606,
+          "peakHeapMiB": 110.389,
+          "geometries": 90,
+          "textures": 45,
+          "loadMs": 117.6,
+          "count": 6,
+          "meanActors": 6,
+          "shots": 0,
+          "dist": 22.084
+        },
+        {
+          "scene": "forest",
+          "seconds": 6.016,
+          "frames": 202,
+          "fps": 33.58,
+          "ms": 29.78,
+          "p95": 33.4,
+          "slowFrames": 140,
+          "calls": 35.881,
+          "triangles": 9645.005,
+          "peakHeapMiB": 110.431,
+          "geometries": 114,
+          "textures": 46,
+          "loadMs": 78.9,
+          "count": 0,
+          "meanActors": 1.054,
+          "shots": 0,
+          "dist": 23.102
+        },
+        {
+          "scene": "horde",
+          "seconds": 6.032,
+          "frames": 106,
+          "fps": 17.573,
+          "ms": 56.906,
+          "p95": 83.4,
+          "slowFrames": 101,
+          "calls": 72.358,
+          "triangles": 30971.991,
+          "peakHeapMiB": 115.427,
+          "geometries": 131,
+          "textures": 54,
+          "loadMs": 241.1,
+          "count": 17,
+          "meanActors": 15.566,
+          "shots": 30,
+          "dist": 21.403
+        },
+        {
+          "scene": "city",
+          "seconds": 6.049,
+          "frames": 162,
+          "fps": 26.783,
+          "ms": 37.337,
+          "p95": 50.1,
+          "slowFrames": 151,
+          "calls": 58.062,
+          "triangles": 22207.5,
+          "peakHeapMiB": 112.694,
+          "geometries": 132,
+          "textures": 54,
+          "loadMs": 62.7,
+          "count": 6,
+          "meanActors": 6,
+          "shots": 0,
+          "dist": 23.272
+        },
+        {
+          "scene": "forest",
+          "seconds": 6.015,
+          "frames": 173,
+          "fps": 28.76,
+          "ms": 34.771,
+          "p95": 66.7,
+          "slowFrames": 125,
+          "calls": 36.121,
+          "triangles": 9710.566,
+          "peakHeapMiB": 110.329,
+          "geometries": 132,
+          "textures": 54,
+          "loadMs": 235.1,
+          "count": 0,
+          "meanActors": 1.289,
+          "shots": 0,
+          "dist": 22.964
+        },
+        {
+          "scene": "horde",
+          "seconds": 6.032,
+          "frames": 123,
+          "fps": 20.391,
+          "ms": 49.041,
+          "p95": 66.7,
+          "slowFrames": 120,
+          "calls": 70.415,
+          "triangles": 31274.407,
+          "peakHeapMiB": 115.602,
+          "geometries": 132,
+          "textures": 54,
+          "loadMs": 113.8,
+          "count": 17,
+          "meanActors": 15.699,
+          "shots": 30,
+          "dist": 23.189
+        },
+        {
+          "scene": "city",
+          "seconds": 6.032,
+          "frames": 129,
+          "fps": 21.386,
+          "ms": 46.76,
+          "p95": 100,
+          "slowFrames": 121,
+          "calls": 58.194,
+          "triangles": 22155.031,
+          "peakHeapMiB": 112.035,
+          "geometries": 122,
+          "textures": 50,
+          "loadMs": 91.7,
+          "count": 6,
+          "meanActors": 6,
+          "shots": 0,
+          "dist": 22.266
+        },
+        {
+          "scene": "forest",
+          "seconds": 6.032,
+          "frames": 214,
+          "fps": 35.477,
+          "ms": 28.187,
+          "p95": 49.9,
+          "slowFrames": 133,
+          "calls": 35.621,
+          "triangles": 9642.453,
+          "peakHeapMiB": 109.939,
+          "geometries": 122,
+          "textures": 50,
+          "loadMs": 50.5,
+          "count": 0,
+          "meanActors": 1.154,
+          "shots": 0,
+          "dist": 23.257
+        },
+        {
+          "scene": "horde",
+          "seconds": 6.015,
+          "frames": 109,
+          "fps": 18.12,
+          "ms": 55.186,
+          "p95": 100,
+          "slowFrames": 107,
+          "calls": 71.697,
+          "triangles": 31295.394,
+          "peakHeapMiB": 115.474,
+          "geometries": 132,
+          "textures": 54,
+          "loadMs": 224.6,
+          "count": 17,
+          "meanActors": 15.413,
+          "shots": 30,
+          "dist": 21.993
+        },
+        {
+          "scene": "city",
+          "seconds": 6.032,
+          "frames": 156,
+          "fps": 25.862,
+          "ms": 38.667,
+          "p95": 50,
+          "slowFrames": 150,
+          "calls": 58.058,
+          "triangles": 22178.609,
+          "peakHeapMiB": 112.803,
+          "geometries": 132,
+          "textures": 54,
+          "loadMs": 55.4,
+          "count": 6,
+          "meanActors": 6,
+          "shots": 0,
+          "dist": 23.175
+        },
+        {
+          "scene": "forest",
+          "seconds": 6.015,
+          "frames": 195,
+          "fps": 32.417,
+          "ms": 30.848,
+          "p95": 66.6,
+          "slowFrames": 127,
+          "calls": 36.036,
+          "triangles": 9763.974,
+          "peakHeapMiB": 110.455,
+          "geometries": 132,
+          "textures": 54,
+          "loadMs": 247.3,
+          "count": 0,
+          "meanActors": 1.246,
+          "shots": 0,
+          "dist": 23.196
+        },
+        {
+          "scene": "horde",
+          "seconds": 6.049,
+          "frames": 126,
+          "fps": 20.831,
+          "ms": 48.005,
+          "p95": 66.7,
+          "slowFrames": 122,
+          "calls": 70.603,
+          "triangles": 31656.452,
+          "peakHeapMiB": 115.403,
+          "geometries": 132,
+          "textures": 54,
+          "loadMs": 115.8,
+          "count": 17,
+          "meanActors": 15.683,
+          "shots": 30,
+          "dist": 23.328
+        }
+      ],
+      "startupSamplesMs": [
+        14179,
+        15875.80000000028
+      ]
+    }
+  },
+  "diagnostics": {
+    "before": {
+      "city": {
+        "complete": [
+          {
+            "ms": 28.939999999990686,
+            "submit": 25.029999999981374,
+            "calls": 44.4,
+            "tris": 15783.6
+          },
+          {
+            "ms": 22.070000000018627,
+            "submit": 4.630000000027939,
+            "calls": 43.9,
+            "tris": 15746.8
+          }
+        ],
+        "submit": [
+          {
+            "ms": 2.339999999990687,
+            "submit": 1.95,
+            "calls": 0,
+            "tris": 0
+          },
+          {
+            "ms": 2.790000000037253,
+            "submit": 2.48000000002794,
+            "calls": 0,
+            "tris": 0
+          }
+        ],
+        "grade": [
+          {
+            "ms": 4.429999999981374,
+            "submit": 1.8200000000186265,
+            "calls": 1.6,
+            "tris": 1.6
+          },
+          {
+            "ms": 4.560000000009313,
+            "submit": 1.5300000000279397,
+            "calls": 1.6,
+            "tris": 1.6
+          }
+        ],
+        "hands": [
+          {
+            "ms": 4.5200000000186265,
+            "submit": 2.1200000000186265,
+            "calls": 4,
+            "tris": 3773
+          },
+          {
+            "ms": 4.06999999997206,
+            "submit": 3.5,
+            "calls": 4,
+            "tris": 3773
+          }
+        ],
+        "ground": [
+          {
+            "ms": 2.65,
+            "submit": 2.0100000000093132,
+            "calls": 1.9,
+            "tris": 9.8
+          },
+          {
+            "ms": 3.4899999999906868,
+            "submit": 2.8600000000093133,
+            "calls": 1.9,
+            "tris": 9.8
+          }
+        ],
+        "instances": [
+          {
+            "ms": 3.4699999999720603,
+            "submit": 2.6699999999720605,
+            "calls": 5.9,
+            "tris": 1107.2
+          },
+          {
+            "ms": 2.75,
+            "submit": 2.410000000009313,
+            "calls": 5.9,
+            "tris": 1107.2
+          }
+        ],
+        "static": [
+          {
+            "ms": 10.36999999997206,
+            "submit": 2.2399999999906868,
+            "calls": 16.3,
+            "tris": 8152
+          },
+          {
+            "ms": 7.05,
+            "submit": 2.05,
+            "calls": 16.3,
+            "tris": 8151.6
+          }
+        ],
+        "actorsAndEffects": [
+          {
+            "ms": 4.389999999990687,
+            "submit": 4.15,
+            "calls": 14.7,
+            "tris": 2750.1
+          },
+          {
+            "ms": 4.85,
+            "submit": 4.310000000009313,
+            "calls": 14.7,
+            "tris": 3410.1
+          }
+        ],
+        "shadow": [
+          {
+            "ms": 20.050000000046566,
+            "submit": 8.75,
+            "calls": 27,
+            "tris": 32060
+          },
+          {
+            "ms": 14.949999999953434,
+            "submit": 5.649999999906868,
+            "calls": 27,
+            "tris": 31939
+          }
+        ]
+      },
+      "forest": {
+        "complete": [
+          {
+            "ms": 14.43000000002794,
+            "submit": 2.0800000000279395,
+            "calls": 26.8,
+            "tris": 7819
+          },
+          {
+            "ms": 19.8,
+            "submit": 3.2,
+            "calls": 27.1,
+            "tris": 7767.1
+          }
+        ],
+        "submit": [
+          {
+            "ms": 1.3700000000186265,
+            "submit": 1.290000000037253,
+            "calls": 0,
+            "tris": 0
+          },
+          {
+            "ms": 1.05,
+            "submit": 0.95,
+            "calls": 0,
+            "tris": 0
+          }
+        ],
+        "grade": [
+          {
+            "ms": 3.8,
+            "submit": 0.7600000000093132,
+            "calls": 1.6,
+            "tris": 1.6
+          },
+          {
+            "ms": 6.05,
+            "submit": 2.009999999962747,
+            "calls": 1.6,
+            "tris": 1.6
+          }
+        ],
+        "hands": [
+          {
+            "ms": 2.9899999999906868,
+            "submit": 0.9199999999720603,
+            "calls": 4,
+            "tris": 3773
+          },
+          {
+            "ms": 3.3299999999813736,
+            "submit": 2.26999999997206,
+            "calls": 4,
+            "tris": 3773
+          }
+        ],
+        "ground": [
+          {
+            "ms": 2.589999999990687,
+            "submit": 1.8099999999627472,
+            "calls": 1.6,
+            "tris": 9.2
+          },
+          {
+            "ms": 2.0200000000186265,
+            "submit": 1.65,
+            "calls": 1.6,
+            "tris": 9.2
+          }
+        ],
+        "instances": [
+          {
+            "ms": 2.1700000000186264,
+            "submit": 0.9899999999906868,
+            "calls": 6.6,
+            "tris": 2117.6
+          },
+          {
+            "ms": 3.310000000009313,
+            "submit": 2.4700000000186266,
+            "calls": 6.6,
+            "tris": 2117.6
+          }
+        ],
+        "static": [
+          {
+            "ms": 2.51999999997206,
+            "submit": 2.0299999999813734,
+            "calls": 6.3,
+            "tris": 1237.8
+          },
+          {
+            "ms": 2.6200000000186265,
+            "submit": 2.5100000000093132,
+            "calls": 6.3,
+            "tris": 1237.8
+          }
+        ],
+        "actorsAndEffects": [
+          {
+            "ms": 2.1799999999813737,
+            "submit": 1.9899999999906868,
+            "calls": 6.7,
+            "tris": 679.8
+          },
+          {
+            "ms": 1.3899999999906867,
+            "submit": 1.2699999999720604,
+            "calls": 6.7,
+            "tris": 679.8
+          }
+        ],
+        "shadow": [
+          {
+            "ms": 22.25,
+            "submit": 4.349999999860302,
+            "calls": 32,
+            "tris": 25729
+          },
+          {
+            "ms": 19.600000000093132,
+            "submit": 3.949999999953434,
+            "calls": 32,
+            "tris": 25698
+          }
+        ]
+      },
+      "horde": {
+        "complete": [
+          {
+            "ms": 24.360000000009315,
+            "submit": 3.9700000000186266,
+            "calls": 59.4,
+            "tris": 21995
+          },
+          {
+            "ms": 26.710000000009313,
+            "submit": 3.4700000000186266,
+            "calls": 58.9,
+            "tris": 23164.2
+          }
+        ],
+        "submit": [
+          {
+            "ms": 2.1700000000186264,
+            "submit": 2.140000000037253,
+            "calls": 0,
+            "tris": 0
+          },
+          {
+            "ms": 2.9700000000186266,
+            "submit": 2.6399999999906867,
+            "calls": 0,
+            "tris": 0
+          }
+        ],
+        "grade": [
+          {
+            "ms": 5.56999999997206,
+            "submit": 2.4299999999813737,
+            "calls": 1.6,
+            "tris": 1.6
+          },
+          {
+            "ms": 4.0200000000186265,
+            "submit": 2.0399999999906866,
+            "calls": 1.6,
+            "tris": 1.6
+          }
+        ],
+        "hands": [
+          {
+            "ms": 5.689999999990687,
+            "submit": 2.35,
+            "calls": 7,
+            "tris": 5423
+          },
+          {
+            "ms": 7.329999999981373,
+            "submit": 2.2899999999906866,
+            "calls": 7,
+            "tris": 5423
+          }
+        ],
+        "ground": [
+          {
+            "ms": 3.5300000000279397,
+            "submit": 2.8899999999906867,
+            "calls": 1.9,
+            "tris": 9.8
+          },
+          {
+            "ms": 3.4799999999813735,
+            "submit": 2.7,
+            "calls": 1.9,
+            "tris": 9.8
+          }
+        ],
+        "instances": [
+          {
+            "ms": 3.209999999962747,
+            "submit": 2.75,
+            "calls": 5.9,
+            "tris": 1151.2
+          },
+          {
+            "ms": 4.710000000009313,
+            "submit": 3.3799999999813735,
+            "calls": 5.8,
+            "tris": 1144.6
+          }
+        ],
+        "static": [
+          {
+            "ms": 9.190000000037253,
+            "submit": 3.440000000037253,
+            "calls": 16.3,
+            "tris": 8152
+          },
+          {
+            "ms": 10.189999999990686,
+            "submit": 3.5399999999906866,
+            "calls": 16.3,
+            "tris": 8151.1
+          }
+        ],
+        "actorsAndEffects": [
+          {
+            "ms": 8.760000000009313,
+            "submit": 4.210000000009313,
+            "calls": 26.7,
+            "tris": 8192.2
+          },
+          {
+            "ms": 10.060000000009314,
+            "submit": 2.540000000037253,
+            "calls": 26.7,
+            "tris": 9609.2
+          }
+        ],
+        "shadow": [
+          {
+            "ms": 29,
+            "submit": 3.699999999953434,
+            "calls": 27,
+            "tris": 32060
+          },
+          {
+            "ms": 24.300000000046566,
+            "submit": 3.75,
+            "calls": 27,
+            "tris": 31939
+          }
+        ]
+      }
+    },
+    "after": {
+      "city": {
+        "complete": [
+          {
+            "ms": 25.73000000002794,
+            "submit": 21.960000000009313,
+            "calls": 40.4,
+            "tris": 15744.6
+          },
+          {
+            "ms": 20.029999999981374,
+            "submit": 3.7200000000186266,
+            "calls": 39.9,
+            "tris": 15707.8
+          }
+        ],
+        "submit": [
+          {
+            "ms": 1.8399999999906869,
+            "submit": 1.7299999999813735,
+            "calls": 0,
+            "tris": 0
+          },
+          {
+            "ms": 2.2299999999813735,
+            "submit": 2,
+            "calls": 0,
+            "tris": 0
+          }
+        ],
+        "grade": [
+          {
+            "ms": 3.7899999999906866,
+            "submit": 2.2600000000093132,
+            "calls": 1.6,
+            "tris": 1.6
+          },
+          {
+            "ms": 5.039999999990687,
+            "submit": 2.5,
+            "calls": 1.6,
+            "tris": 1.6
+          }
+        ],
+        "hands": [
+          {
+            "ms": 3.6399999999906867,
+            "submit": 1.8100000000093133,
+            "calls": 4,
+            "tris": 3734
+          },
+          {
+            "ms": 3.189999999990687,
+            "submit": 2.009999999962747,
+            "calls": 4,
+            "tris": 3734
+          }
+        ],
+        "ground": [
+          {
+            "ms": 4.179999999981374,
+            "submit": 2.1199999999720602,
+            "calls": 1.9,
+            "tris": 9.8
+          },
+          {
+            "ms": 2.8899999999906867,
+            "submit": 1.5299999999813736,
+            "calls": 1.9,
+            "tris": 9.8
+          }
+        ],
+        "instances": [
+          {
+            "ms": 2.5700000000186263,
+            "submit": 1.5799999999813736,
+            "calls": 5.9,
+            "tris": 1107.2
+          },
+          {
+            "ms": 3.4300000000279396,
+            "submit": 2.1700000000186264,
+            "calls": 5.9,
+            "tris": 1107.2
+          }
+        ],
+        "static": [
+          {
+            "ms": 9.270000000018626,
+            "submit": 2.55,
+            "calls": 16.3,
+            "tris": 8152
+          },
+          {
+            "ms": 9.160000000009314,
+            "submit": 3.5100000000093132,
+            "calls": 16.3,
+            "tris": 8151.6
+          }
+        ],
+        "actorsAndEffects": [
+          {
+            "ms": 5.310000000009313,
+            "submit": 2.689999999990687,
+            "calls": 10.7,
+            "tris": 2750.1
+          },
+          {
+            "ms": 4.139999999990687,
+            "submit": 3.060000000009313,
+            "calls": 10.7,
+            "tris": 3410.1
+          }
+        ],
+        "shadow": [
+          {
+            "ms": 21.100000000093132,
+            "submit": 3.25,
+            "calls": 27,
+            "tris": 32060
+          },
+          {
+            "ms": 19.800000000046566,
+            "submit": 2.949999999953434,
+            "calls": 27,
+            "tris": 31939
+          }
+        ]
+      },
+      "forest": {
+        "complete": [
+          {
+            "ms": 14.75,
+            "submit": 2.1200000000186265,
+            "calls": 26.8,
+            "tris": 7780
+          },
+          {
+            "ms": 14.15,
+            "submit": 2.189999999990687,
+            "calls": 27.1,
+            "tris": 7728.1
+          }
+        ],
+        "submit": [
+          {
+            "ms": 1.6299999999813735,
+            "submit": 1.4899999999906868,
+            "calls": 0,
+            "tris": 0
+          },
+          {
+            "ms": 0.9399999999906867,
+            "submit": 0.7399999999906868,
+            "calls": 0,
+            "tris": 0
+          }
+        ],
+        "grade": [
+          {
+            "ms": 3.5399999999906866,
+            "submit": 1.05,
+            "calls": 1.6,
+            "tris": 1.6
+          },
+          {
+            "ms": 4.029999999981373,
+            "submit": 1.4199999999720603,
+            "calls": 1.6,
+            "tris": 1.6
+          }
+        ],
+        "hands": [
+          {
+            "ms": 3.689999999990687,
+            "submit": 1.0799999999813736,
+            "calls": 4,
+            "tris": 3734
+          },
+          {
+            "ms": 3.0699999999720604,
+            "submit": 1.2399999999906868,
+            "calls": 4,
+            "tris": 3734
+          }
+        ],
+        "ground": [
+          {
+            "ms": 3.1300000000279398,
+            "submit": 1.1800000000279396,
+            "calls": 1.6,
+            "tris": 9.2
+          },
+          {
+            "ms": 1.5700000000186265,
+            "submit": 1.1399999999906867,
+            "calls": 1.6,
+            "tris": 9.2
+          }
+        ],
+        "instances": [
+          {
+            "ms": 4.829999999981373,
+            "submit": 1.5600000000093133,
+            "calls": 6.6,
+            "tris": 2117.6
+          },
+          {
+            "ms": 2.55,
+            "submit": 1.05,
+            "calls": 6.6,
+            "tris": 2117.6
+          }
+        ],
+        "static": [
+          {
+            "ms": 2.6,
+            "submit": 1.7399999999906868,
+            "calls": 6.3,
+            "tris": 1237.8
+          },
+          {
+            "ms": 2.9299999999813737,
+            "submit": 1.0600000000093133,
+            "calls": 6.3,
+            "tris": 1237.8
+          }
+        ],
+        "actorsAndEffects": [
+          {
+            "ms": 1.6900000000372528,
+            "submit": 1.5300000000279397,
+            "calls": 6.7,
+            "tris": 679.8
+          },
+          {
+            "ms": 1.5700000000186265,
+            "submit": 1.4899999999906868,
+            "calls": 6.7,
+            "tris": 679.8
+          }
+        ],
+        "shadow": [
+          {
+            "ms": 17.800000000046566,
+            "submit": 3.75,
+            "calls": 32,
+            "tris": 25729
+          },
+          {
+            "ms": 13.649999999906868,
+            "submit": 2.3999999999068677,
+            "calls": 32,
+            "tris": 25698
+          }
+        ]
+      },
+      "horde": {
+        "complete": [
+          {
+            "ms": 25.11999999997206,
+            "submit": 3.3899999999906867,
+            "calls": 43.4,
+            "tris": 21769.8
+          },
+          {
+            "ms": 26.33000000002794,
+            "submit": 4.260000000009313,
+            "calls": 42.9,
+            "tris": 22983.4
+          }
+        ],
+        "submit": [
+          {
+            "ms": 2.7,
+            "submit": 2.6,
+            "calls": 0,
+            "tris": 0
+          },
+          {
+            "ms": 2.310000000009313,
+            "submit": 2.2199999999720603,
+            "calls": 0,
+            "tris": 0
+          }
+        ],
+        "grade": [
+          {
+            "ms": 4.559999999962747,
+            "submit": 2.5299999999813734,
+            "calls": 1.6,
+            "tris": 1.6
+          },
+          {
+            "ms": 4.409999999962747,
+            "submit": 2.689999999990687,
+            "calls": 1.6,
+            "tris": 1.6
+          }
+        ],
+        "hands": [
+          {
+            "ms": 5.589999999990686,
+            "submit": 2.5299999999813734,
+            "calls": 7,
+            "tris": 5308
+          },
+          {
+            "ms": 5.1099999999627475,
+            "submit": 1.8799999999813735,
+            "calls": 7,
+            "tris": 5308
+          }
+        ],
+        "ground": [
+          {
+            "ms": 5.05,
+            "submit": 3.9200000000186264,
+            "calls": 1.9,
+            "tris": 9.8
+          },
+          {
+            "ms": 4.130000000027939,
+            "submit": 2.7200000000186266,
+            "calls": 1.9,
+            "tris": 9.8
+          }
+        ],
+        "instances": [
+          {
+            "ms": 3.2899999999906866,
+            "submit": 1.5699999999720604,
+            "calls": 5.9,
+            "tris": 1151.2
+          },
+          {
+            "ms": 4.130000000027939,
+            "submit": 2.1100000000093133,
+            "calls": 5.8,
+            "tris": 1144.6
+          }
+        ],
+        "static": [
+          {
+            "ms": 9.620000000018626,
+            "submit": 2.65,
+            "calls": 16.3,
+            "tris": 8152
+          },
+          {
+            "ms": 9.3,
+            "submit": 2.8,
+            "calls": 16.3,
+            "tris": 8151.1
+          }
+        ],
+        "actorsAndEffects": [
+          {
+            "ms": 7.28000000002794,
+            "submit": 4.110000000009313,
+            "calls": 10.7,
+            "tris": 8095.1
+          },
+          {
+            "ms": 7.339999999990686,
+            "submit": 3.060000000009313,
+            "calls": 10.7,
+            "tris": 9635.8
+          }
+        ],
+        "shadow": [
+          {
+            "ms": 24.1500000001397,
+            "submit": 3.75,
+            "calls": 27,
+            "tris": 32060
+          },
+          {
+            "ms": 23.3499999998603,
+            "submit": 3.300000000046566,
+            "calls": 27,
+            "tris": 31939
+          }
+        ]
+      }
+    }
+  }
+}

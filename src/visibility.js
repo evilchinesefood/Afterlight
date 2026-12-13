@@ -124,6 +124,18 @@ export function visibleFaces(mesh,detail){
  if(mesh.castShadow){
    const shadow=new T.BufferAttribute(new indices.constructor(full),1).setUsage(T.DynamicDrawUsage)
    const clip=new T.Matrix4()
+   // Extend each block to enclose the original face tests, including the
+   // padding of the triangle spheres. This keeps the shadow index stream
+   // identical even for faces just outside the light's orthographic box.
+   const radii=new Float32Array(runs.length/7)
+   for(let i=0;i<runs.length;i+=7){
+     let radius=0
+     for(let k=runs[i];k<runs[i+1];k+=10){
+       const x=data[k]-runs[i+3],y=data[k+1]-runs[i+4],z=data[k+2]-runs[i+5]
+       radius=Math.max(radius,Math.sqrt(x*x+y*y+z*z)+data[k+3])
+     }
+     radii[i/7]=radius+.001
+   }
    mesh.onBeforeShadow=(renderer,object,camera,light)=>{
      const m=clip.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse).elements
      const texel=(light.right-light.left)/renderer.getRenderTarget().width
@@ -133,18 +145,26 @@ export function visibleFaces(mesh,detail){
      // copying indices, preserving long poles and thin railings.
      const inv=(light.far-light.near)*.5
      const sx=2/(light.right-light.left),sy=2/(light.top-light.bottom),sz=2/(light.far-light.near)
-     let dst=0,src=0
-     for(let k=0;src<full;src+=data[k+9],k+=10){
-       const r=data[k+3]
-       if(data[k+8]<limit&&r<.5)continue
-       const incident=m[2]*data[k+4]+m[6]*data[k+5]+m[10]*data[k+6]
-       if(single&&incident<0)continue
-       if(r<.64&&Math.abs(incident)*inv*data[k+8]<limit*.75)continue
-       const x=data[k],y=data[k+1],z=data[k+2]
+     let dst=0
+     for(let i=0;i<runs.length;i+=7){
+       let src=runs[i+2]
+       if(src>=full)break
+       const x=runs[i+3],y=runs[i+4],z=runs[i+5],r=radii[i/7]
        if(Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])>1+r*sx||
           Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])>1+r*sy||
           Math.abs(m[2]*x+m[6]*y+m[10]*z+m[14])>1+r*sz)continue
-       for(let j=0;j<data[k+9];j++)shadow.array[dst++]=indices[src+j]
+       for(let k=runs[i];k<runs[i+1]&&src<full;src+=data[k+9],k+=10){
+         const r=data[k+3]
+         if(data[k+8]<limit&&r<.5)continue
+         const incident=m[2]*data[k+4]+m[6]*data[k+5]+m[10]*data[k+6]
+         if(single&&incident<0)continue
+         if(r<.64&&Math.abs(incident)*inv*data[k+8]<limit*.75)continue
+         const x=data[k],y=data[k+1],z=data[k+2]
+         if(Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])>1+r*sx||
+            Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])>1+r*sy||
+            Math.abs(m[2]*x+m[6]*y+m[10]*z+m[14])>1+r*sz)continue
+         for(let j=0;j<data[k+9];j++)shadow.array[dst++]=indices[src+j]
+       }
      }
      if(dst){shadow.clearUpdateRanges();shadow.addUpdateRange(0,dst);shadow.needsUpdate=true}
      g.setIndex(shadow);g.setDrawRange(0,dst)

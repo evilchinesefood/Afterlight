@@ -1,6 +1,6 @@
 # Afterlight
 
-[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Trailer](media/trailer/Afterlight.mp4) · [Screenshots](reports/potato/after/) · [Asset credits](public/ASSETS.txt)
+[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Trailer](media/trailer/Afterlight.mp4) · [Run benchmark](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Screenshots](reports/firefight/after/) · [Asset credits](public/ASSETS.txt)
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
@@ -119,6 +119,24 @@ Run `node tests/renderer.mjs` for deterministic checks of resolution changes, ca
 ```sh
 PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
 ```
+
+### Firefight update
+
+[Run the three scenes on this device](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) or append `?benchmark=1` to a local launch URL. Choose a graphics setting, click **Run benchmark**, and keep the window visible at the same size. The test uses the regular gameplay loop, bypasses save slots and discards interrupted runs. Adaptive reports the actual range of render sizes.
+
+On Adaptive and Performance the crowd shares a GPU joint texture and one indexed draw. Opaque first-person models occlude street pixels before shading when the world depth buffer is free. The shadow pass can reject blocks of geometry outside the light volume. High keeps its separate character models. Resolution targets, LOD thresholds, shadows, enemy counts and textures are unchanged.
+
+The Vale, Rook and NYX have new finishes, silhouette details and hand motion with overlapping recovery during rapid fire. The reticle responds to spread, with chevrons for critical hits and corner brackets for kills. The shot timing tests cover held input at five simulated rates, short taps and switches. Run `node tests/cadence.mjs` on the dev server and `node tests/device.mjs` on either build using `GAME_URL`.
+
+The CPU-only test host missed 60 FPS in all three scenes. Four alternating pairs against `a41b1b3` used Chromium with Mesa llvmpipe, a 1280 × 720 viewport, Performance at 704 × 396 and 80% sound. Each scene ran for six seconds per build per pair. The horde starts with 17 infected and includes strafing and firing. The arrows show the earlier build followed by this update.
+
+| Scene | FPS | Frame time (ms) | P95 (ms) | Draw calls | Triangles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| City | 22.3 → 23.8 | 44.9 → 42.0 | 83.3 → 66.8 | 62.0 → 58.0 | 22,164 → 22,154 |
+| Forest | 32.0 → 32.6 | 31.3 → 30.7 | 50.0 → 58.2 | 36.0 → 35.9 | 9,742 → 9,688 |
+| Horde | 18.3 → 19.2 | 54.5 → 52.0 | 91.6 → 75.0 | 85.6 → 71.2 | 31,395 → 31,314 |
+
+FPS uses the total number of frames divided by the combined time. P95 is the median of the four per-run percentiles. Small differences fall within run-to-run variability. [Raw results and diagnostics](reports/firefight/metrics.json) · [Before](reports/firefight/before/) · [After](reports/firefight/after/)
 
 ### Potato graphics and performance pass
 

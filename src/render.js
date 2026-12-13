@@ -62,9 +62,12 @@ function post(renderer){
       vec3 stepRay=dir*(span/7.);
       float start=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       vec3 samplePos=from+stepRay*start;
+      // The solar projection is affine. Reuse its ray step across all
+      // seven samples, including under rotated cameras.
+      vec3 q=(shadowView*vec4(samplePos,1.)).xyz;
+      vec3 dq=mat3(shadowView)*stepRay;
       float light=0.,haze=0.;
       for(int i=0;i<7;i++){
-        vec3 q=(shadowView*vec4(samplePos,1.)).xyz;
         float vis=step(q.z,unpackRGBAToDepth(texture2D(solarDepth,q.xy)));
         float band=sin(.38*samplePos.x+.19*samplePos.z+clock*.26);
         float ground=1.-smoothstep(.1,5.1,samplePos.y+.6*band);
@@ -72,6 +75,7 @@ function post(renderer){
         light+=scatter*vis;
         haze+=scatter;
         samplePos+=stepRay;
+        q+=dq;
       }
       float forward=max(dot(dir,source),0.);
       float f2=forward*forward,f4=f2*f2;
@@ -130,10 +134,10 @@ function post(renderer){
  void main(){
    // Same-sized targets. Fetch the pixel without filtering or gradients.
    vec3 c=texelFetch(src,ivec2(gl_FragCoord.xy),0).rgb;
-   if(strength>.0){
+   #ifdef CINEMA
      c=antialias(c)+texture2D(light,v).rgb*strength;
      if(texture2D(weaponZ,v).x>.99995)c+=texture2D(air,v).rgb;
-   }
+   #endif
    vec2 uv=v-.5;
    float r=dot(uv,uv);
    c*=1.075-.83*r;
@@ -150,6 +154,12 @@ function post(renderer){
    float shade=1.-.4*max(0.,(v.y-.83)/.17)-.466667*max(0.,1.-v.y/.23);
    gl_FragColor=vec4(clamp(c+(grain-.5)*.009,0.,1.)*shade,1.);
  }`)
+ // The low pass never reads bloom, atmosphere, or depth. Compile those
+ // samples out instead of binding four inputs and branching per pixel.
+ const cinematic=new T.ShaderMaterial({
+   uniforms:grade.uniforms,defines:{CINEMA:1},depthTest:false,depthWrite:false,
+   vertexShader:grade.vertexShader,fragmentShader:grade.fragmentShader
+ })
  // A slightly wider stationary view covers small head turns, aim and recoil.
  // Project each new ray into the saved image. Correct its depth for the new
  // camera's forward axis before drawing actors, debris and transparent panes.
@@ -268,7 +278,7 @@ function post(renderer){
      u.src.value=frame.texture;u.axis.value.set(1/blur.width,0);u.first.value=1;pass(glow,blur)
      u.src.value=blur.texture;u.axis.value.set(0,1/blur.height);u.first.value=0;pass(glow,bloom)
     }
-    u=grade.uniforms;u.px.value.set(1/frame.width,1/frame.height);u.t.value=t*12;u.damage.value=damage;u.strength.value=low?0:.235;pass(grade,null)
+    u=grade.uniforms;u.px.value.set(1/frame.width,1/frame.height);u.t.value=t*12;u.damage.value=damage;u.strength.value=low?0:.235;pass(low?grade:cinematic,null)
   }
  }
 }
@@ -287,7 +297,9 @@ export function loadNormals(scene){
  })
 }
 export function display(canvas,opts){
- const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false})
+ // Only the HDR scene targets need depth. The window receives one opaque
+ // fullscreen triangle and has no depth or stencil dependencies.
+ const renderer=new T.WebGLRenderer({canvas,depth:false,powerPreference:'high-performance',antialias:false})
  // Avoid an expensive full-resolution first scene on CPU-based WebGL.
  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
  const software=!!info&&/swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
@@ -311,6 +323,11 @@ export function display(canvas,opts){
  key.position.set(-.8,.7,-.4);fill.position.set(.7,.6,1)
  hands.add(fp,key,fill,new T.HemisphereLight(0xdeedff,0x806456,1.7))
  const view=makeView(fp),fx=post(renderer),tracers=makeTracers(scene,camera)
+ // Keep additive sparks and glass in the last pass.
+ hands.traverse(o=>{
+   if(o.material?.transparent)o.layers.set(2)
+   if(o.isLight)o.layers.enable(2)
+ })
  let lastX=1e3,lastZ=1e3
  let cached=false,steady=0,previousW=0,previousH=0
  const origin=vec(),rotation=new T.Quaternion()
@@ -403,10 +420,31 @@ export function display(canvas,opts){
    }else{
      fx.begin();camera.layers.enable(1)
    }
+   // Reserve the first 1/16 of depth for opaque hands. Early depth tests
+   // can now skip street and enemy shading behind them. Keep the original
+   // order for shadow refreshes, depth reprojection and atmospheric passes,
+   // which all depend on full-range world depth. Glass and smoke go last.
+   const front=!postFX&&!cached&&!state.driving&&!renderer.shadowMap.needsUpdate
+   if(front){
+     gl.depthRange(0,.0625)
+     renderer.render(hands,fp)
+     gl.depthRange(.0625,1)
+   }
    renderer.render(scene,camera)
    camera.layers.enable(1)
    if(postFX)fx.atmosphere(camera,sun,dome.axis,climate,time,torch)
-   if(!state.driving){renderer.clearDepth();renderer.render(hands,fp)}
+   if(front){
+     gl.depthRange(0,.0625)
+     fp.layers.set(2)
+     renderer.render(hands,fp)
+     fp.layers.set(0)
+     gl.depthRange(0,1)
+   }else if(!state.driving){
+     fp.layers.enable(2)
+     renderer.clearDepth()
+     renderer.render(hands,fp)
+     fp.layers.set(0)
+   }
    fx.end(time,damage,!postFX,camera,dome.axis,climate)
  }
  return {renderer,camera,scene,render,tracers}

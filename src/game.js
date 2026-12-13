@@ -13,10 +13,12 @@ import {effects,caches} from './effects'
 const V=T.Vector3, {damp,clamp}=T.MathUtils, PI=Math.PI,rand=Math.random
 const $=id=>document.getElementById(id)
 const arms=[
- {name:'V09 Vale',mag:12,delay:.235,load:1.50,damage:39,spread:.007,kick:.036},
- {name:'Rook 12',mag:6,delay:.78,load:2.40,damage:24,spread:.079,kick:.082},
- {name:'NYX 4',mag:30,delay:.095,load:1.85,damage:31,spread:.018,kick:.021}
+ {name:'V09 Vale',mag:12,delay:.235,load:1.50,damage:39,spread:.007,kick:.036,steady:.65,bloom:.79,recover:1.9},
+ {name:'Rook 12',mag:6,delay:.78,load:2.40,damage:24,spread:.079,kick:.082,steady:1,bloom:0,recover:0},
+ {name:'NYX 4',mag:30,delay:.095,load:1.85,damage:31,spread:.018,kick:.021,steady:.52,bloom:.36,recover:1.62}
 ]
+const zoneHeight=[.92,.735,.57,.38,.16],zoneRadius=[.21,.317,.295,.249,.22]
+const impactResult=['','hit','critical','kill','critical-kill']
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 function text(id,v){const el=$(id);if(el.textContent!==String(v))el.textContent=v}
 const meters=(x,z,p)=>Math.hypot(x-p.x,z-p.z)
@@ -55,7 +57,7 @@ function compass(){
   })
  }
 }
-export async function createGame(opts,audio,end){
+export async function createGame(opts,audio,end,profiling=false){
  const {camera,scene,renderer,render,tracers}=display($('world'),opts)
  if(window.packedTextures)T.DefaultLoadingManager.setURLModifier(url=>window.packedTextures[url]||url)
  const ready=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
@@ -91,6 +93,7 @@ export async function createGame(opts,audio,end){
  const p=camera.position,dir=new V(),v=new V(),up=new V(0,1,0)
  let time,life,packs,fuses,kills,siege,noise,stamina,broken,walk,aim,run,sway,recoil,hurt,invuln,hit,lockout
  let holster=0,nextGun=0,fireId=0,foot=1,indoor=false,airborne=false,buffered=0
+ let bloom=0,presentedShot=0
  let jumpBuffer=0,reloadBuffer=0,landed=-1
  let index,mag,reserve,owned,loading,cool,swap,kick,flash,heal,shove,torch
  let yaw,pitch,lookX,lookY,step,jump,velocity,interact,note,notice,nearest,win
@@ -176,7 +179,7 @@ export async function createGame(opts,audio,end){
     drive:drive.snapshot(),horde:horde.snapshot(),drop:drop.snapshot()}
  }
  function save(){
-   if(win||life<=0)return false
+   if(profiling||win||life<=0)return false
    checkpoint=time
    return writeSlot(mode,snapshot())
  }
@@ -212,6 +215,7 @@ export async function createGame(opts,audio,end){
   life=stamina=100;packs=1;fuses=kills=broken=time=0;siege=-1;noise=90
   mag=[12,6,30];reserve=[48,0,0];owned=[true,false,false]
   holster=nextGun=0;foot=1;landed=-1;airborne=indoor=false;swap=1;tracers.reset()
+  bloom=0;presentedShot=fireId
   index=loading=cool=kick=flash=heal=shove=yaw=pitch=lookX=lookY=step=jump=velocity=0
   walk=aim=run=sway=recoil=hurt=invuln=hit=lockout=0
   mapping=torch=win=false;interact=null;nearest=100
@@ -237,7 +241,7 @@ export async function createGame(opts,audio,end){
   if(!owned[i]){tell('Search stores for the '+arms[i].name);return}
   if(holster){nextGun=i;return}
   if(loading)audio.cancelReload?.()
-  nextGun=i;holster=.001;swap=kick=loading=buffered=reloadBuffer=0;cool=.54;audio.play('switch',index)
+  nextGun=i;holster=.001;swap=kick=loading=buffered=reloadBuffer=bloom=0;cool=.54;audio.play('switch',index)
  }
  function reload(){
   if(loading||holster||swap||heal||shove||mag[index]===arms[index].mag)return
@@ -263,7 +267,7 @@ export async function createGame(opts,audio,end){
    }
    item.taken=true;item.o.visible=false
  }
- function actions(){
+ function actions(carry){
    interact=null
    if(pressed.has('KeyK'))tell(save()?'Progress saved':'Cannot save  ·  Check browser storage')
    if(pressed.has('KeyV')){
@@ -339,24 +343,33 @@ export async function createGame(opts,audio,end){
     if(loading)audio.cancelReload?.()
     shove=1;loading=0;cool=.48;audio.play('shove')
     shoot(true)
-   }else if((buffered>0||(firing&&index===2))&&cool<=0&&!loading&&!holster&&!swap&&!heal&&!shove){
+   }else if((buffered>0||(firing&&index===2&&(mag[index]||reserve[index])))&&cool<=0&&!loading&&!holster&&!swap&&!heal&&!shove){
     buffered=0
-    if(mag[index]>0)shoot(false)
+    if(mag[index]>0)shoot(false,carry)
     else{audio.play('empty',index);cool=.3;if(reserve[index])reload()}
    }
    click=false;pressed.clear()
  }
  const ball=new T.Sphere(new V(),.3),ray=new T.Ray(),touch=new V(),point=new V(),vector=new V()
- function shoot(melee){
+ function spreadFor(){
    const gun=arms[index]
+   return gun.spread*(gun.steady+bloom*.85)*(1-aim*(index===1?.24:.78))*(1+run)
+ }
+ function shoot(melee,carry=0){
+   const gun=arms[index]
+   const spread=spreadFor(),pattern=index===1&&!melee,turn=pattern?rand()*2*PI:0
    if(!melee){
-    fireId++;mag[index]--;cool=gun.delay+Math.max(-.012,cool);noise=0;flash=kick=1;recoil+=gun.kick;audio.play('shot',index)
+    fireId++;mag[index]--;cool=Math.max(0,gun.delay-carry);noise=0;flash=kick=1;recoil+=gun.kick
+    bloom=Math.min(1,bloom+gun.bloom);audio.play('shot',index)
    }
-   let score=0,spread=gun.spread*(1-aim*(index===1?.24:.78))*(1+run)
-   for(let i=0;i<(index===1&&!melee?10:1);i++){
+   let score=0
+   for(let i=0;i<(pattern?10:1);i++){
     vector.copy(dir)
-    if(!melee&&(index!==1||i>0)){
-      const d=spread*Math.sqrt(rand()),a=rand()*2*PI
+    if(!melee&&(!pattern||i>0)){
+      // Rook keeps its center point. Distribute the rest across nine
+      // equal-area bands and nine sectors to avoid random clumps.
+      const d=spread*Math.sqrt(pattern?((i*5)%9+rand())/9:rand())
+      const a=pattern?turn+(i-1+rand()*.45)*(2*PI/9):rand()*2*PI
       vector.add(v.set(Math.cos(a)*d,Math.sin(a)*d,0).applyQuaternion(camera.quaternion)).normalize()
     }
     let distance=melee?2.05:78
@@ -364,27 +377,31 @@ export async function createGame(opts,audio,end){
     distance=Math.min(distance,floor)
     const solid=ctx.ray(p,vector,distance);if(solid)distance=solid.dist
     ray.set(p,vector)
-    let target,head=false
+    let target,head=false,limit=distance*distance
     for(const z of horde.list){
      if(z.hp<=0)continue
-     const center=z.root.position
+     const center=z.root.position,dx=center.x-p.x,dz=center.z-p.z
+     // A conservative horizontal bound includes the animated head offset.
+     if(Math.abs(dx*vector.z-dz*vector.x)>.371+(melee?.29:0))continue
      for(let j=0;j<5;j++){
-      ball.center.copy(center);ball.center.y=z.height*[.92,.735,.57,.38,.16][j]
+      ball.center.copy(center);ball.center.y=z.height*zoneHeight[j]
       if(!j){ball.center.z+=Math.cos(z.root.rotation.y)*.16;ball.center.x+=Math.sin(z.root.rotation.y)*.16}
-      ball.radius=[.21,.317,.295,.249,.22][j]+(melee?.29:0)
+      ball.radius=zoneRadius[j]+(melee?.29:0)
       if(!ray.intersectSphere(ball,touch))continue
-      let d=p.distanceTo(touch)
-      if(d<distance){distance=d;target=z;head=!j}
+      const d=p.distanceToSquared(touch)
+      if(d<limit){limit=d;target=z;head=!j}
      }
     }
+    if(target)distance=Math.sqrt(limit)
     ray.at(distance,point)
     if(!melee&&i<5)tracers.spawn(point,index)
     if(target){
      target.damage(melee?42:gun.damage*(head?3:1),vector)
      fx.burst(point,vector,'blood',null,head?16:9)
-     if(target.hp<=0){
-       kills++;score=2;audio.play('kill',1,pan(point))
-     }else if(!score){score=1;audio.play('hit',1,pan(point))}
+     const killed=target.hp<=0
+     if(killed){kills++;audio.play('kill',1,pan(point))}
+     else if(!score)audio.play('hit',1,pan(point))
+     score=Math.max(score,(killed?3:1)+Number(head&&!melee))
     }else if(solid)breakPart(solid.box,melee?36:gun.damage,point,vector)
     else if(distance===floor){
       const kind=[1,3].includes(surface(point))?'dirt':'stone'
@@ -392,7 +409,7 @@ export async function createGame(opts,audio,end){
       if(i<2)audio.play(kind,0,pan(point))
     }
    }
-   if(score){hit=.22;text('kills',kills);$('hit').style.color=score===2?'#ff6829':'white'}
+   if(score){hit=.22;text('kills',kills);$('hit').dataset.result=impactResult[score]}
  }
  const held=k=>+(keys.has(k)||pressed.has(k))
  function move(dt){
@@ -407,7 +424,7 @@ export async function createGame(opts,audio,end){
   yaw+=dt*2*(held('ArrowLeft')-held('ArrowRight'));pitch=clamp(pitch+dt*1.5*(held('ArrowUp')-held('ArrowDown')),-1.45,1.45)
   const x=held('KeyD')-held('KeyA'),z=held('KeyS')-held('KeyW')
   const moving=!!(x||z)
-  let fast=moving&&(held('ShiftLeft')||held('ShiftRight'))&&!scope&&!firing&&!lockout&&stamina>0
+  let fast=moving&&(held('ShiftLeft')||held('ShiftRight'))&&!scope&&!firing&&!click&&!buffered&&!lockout&&stamina>0
   if(fast){stamina=Math.max(0,stamina-13*dt);if(stamina===0)lockout=1}
   else{stamina=Math.min(100,stamina+(supplies.bag.hunger<20?4:10)*dt);if(stamina>21)lockout=0}
   run=damp(run,+fast,10,dt)
@@ -470,9 +487,14 @@ export async function createGame(opts,audio,end){
  }
  function tick(dt){
    if(story.active||supplies.open)return
-   time+=dt;noise+=dt;notice-=dt;cool-=dt;hit-=dt;invuln-=dt
+   time+=dt;noise+=dt;notice-=dt;hit-=dt;invuln-=dt
+   // Carry fractional ticks only for an input already waiting for its
+   // cooldown. An idle frame or a brand-new click earns no time credit.
+   const waiting=buffered>0||(firing&&index===2&&!click)
+   const carry=waiting&&cool>0&&!loading&&!holster&&!swap&&!heal&&!shove?Math.max(0,dt-cool):0
+   cool=cool<=dt+1e-8?0:cool-dt
+   bloom=Math.max(0,bloom-arms[index].recover*dt)
    kick=Math.max(0,kick-dt*4);flash=Math.max(0,flash-dt*14);swap=Math.max(0,swap-dt/.36)
-   buffered=Math.max(0,buffered-dt);reloadBuffer=Math.max(0,reloadBuffer-dt)
    if(holster){
     holster+=dt/.18
     if(holster>=1){
@@ -490,8 +512,12 @@ export async function createGame(opts,audio,end){
       mag[index]+=n;reserve[index]-=n;loading=0
      }
    }
+   // Let a tap through if its blocker ended on this tick, even if the
+   // buffer would expire between the simulation step and presentation.
+   if(cool||loading||holster||swap||heal||shove)buffered=Math.max(0,buffered-dt)
+   if(holster||swap||heal||shove)reloadBuffer=Math.max(0,reloadBuffer-dt)
    climateAt(time,climate)
-   move(dt);supplies.tick(p,dt,run,climate.day);ctx.indoor=indoor;loot.update(time,p);syncDrops();actions()
+   move(dt);supplies.tick(p,dt,run,climate.day);ctx.indoor=indoor;loot.update(time,p);syncDrops();actions(carry)
    if(story.active)return
    ctx.sheltered=indoor&&(!!supplies.site||ctx.barricades.some(b=>b.distanceToPoint(p)<12))
    if(torch){
@@ -538,7 +564,9 @@ export async function createGame(opts,audio,end){
   if($('use').hidden!==!interact)$('use').hidden=!interact
   if(interact&&$('use').textContent!=='E'+interact.label)$('use').innerHTML='<kbd>E</kbd>'+interact.label
   $('hit').style.opacity=clamp(hit*7,0,1);$('crosshair').style.opacity=(1-aim*.86).toFixed(3)
-  $('crosshair').style.setProperty('--gap',(5+walk*2+kick*12+(index===1?9:0)).toFixed(2)+'px')
+  if(hit>0)$('hit').style.setProperty('--pulse',(hit/.22).toFixed(3))
+  const cone=spreadFor()*innerHeight*.5/Math.tan((72-17*aim)*PI/360)
+  $('crosshair').style.setProperty('--gap',(4+Math.min(28,cone*.55)+walk*(1-aim)+kick*(index===1?14:8)).toFixed(2)+'px')
   const bag=supplies.bag
   text('bagstatus','I  Pack '+bag.used+'/'+bag.capacity+'   ·   Q  Food '+Math.ceil(bag.hunger)+'%')
   $('bagstatus').style.color=bag.hunger<20?'#ff7748':''
@@ -559,7 +587,10 @@ export async function createGame(opts,audio,end){
   hud()
   story.update(time,p,isStory)
   ctx.updateStreet?.(time,climate,p)
-  render({dt,rawDt,time,climate,driving:ctx.driving,airborne,landing:clamp(1-(time-landed)*4,0,1),stamina,stride:sway,strafe:+keys.has('KeyD')-+keys.has('KeyA'),advancing:+keys.has('KeyW')-+keys.has('KeyS'),index,holster,fireId,move:walk,run,aim,kick,flash,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
+  // Present the flash at full strength once, even on multi-step frames.
+  const pulse=presentedShot!==fireId&&flash>0?1:flash
+  presentedShot=fireId
+  render({dt,rawDt,time,climate,driving:ctx.driving,airborne,landing:clamp(1-(time-landed)*4,0,1),stamina,stride:sway,strafe:+keys.has('KeyD')-+keys.has('KeyA'),advancing:+keys.has('KeyW')-+keys.has('KeyS'),index,holster,fireId,move:walk,run,aim,kick,flash:pulse,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
   lookX=lookY=0
  }
  function loop(now){
@@ -583,30 +614,32 @@ export async function createGame(opts,audio,end){
   lookX+=e.movementX;lookY+=e.movementY
   yaw-=e.movementX*gain;pitch=clamp(pitch-e.movementY*gain,-1.45,1.45)
  }
- document.addEventListener('mousemove',mouse)
- window.addEventListener('keydown',e=>{
-  if(active){
-   if(story.active){e.preventDefault();if(!e.repeat)answer(e.code);return}
-   if((e.code==='KeyI'||supplies.open)){
-    e.preventDefault();if(!e.repeat)bagKey(e.code);return
+ if(!profiling){
+  document.addEventListener('mousemove',mouse)
+  window.addEventListener('keydown',e=>{
+   if(active){
+    if(story.active){e.preventDefault();if(!e.repeat)answer(e.code);return}
+    if((e.code==='KeyI'||supplies.open)){
+     e.preventDefault();if(!e.repeat)bagKey(e.code);return
+    }
+    if(!e.repeat)pressed.add(e.code)
+    keys.add(e.code)
+    if(e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
    }
-   if(!e.repeat)pressed.add(e.code)
-   keys.add(e.code)
-   if(e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
+  })
+  window.addEventListener('keyup',e=>keys.delete(e.code))
+  $('world').onmousedown=e=>{
+    if(!active||story.active||supplies.open)return
+    if(!document.pointerLockElement)$('world').requestPointerLock?.()?.catch(()=>{})
+    if(e.button===0)trigger(true)
+    if(e.button===2)scope=true
   }
- })
- window.addEventListener('keyup',e=>keys.delete(e.code))
- $('world').onmousedown=e=>{
-   if(!active||story.active||supplies.open)return
-   if(!document.pointerLockElement)$('world').requestPointerLock?.()?.catch(()=>{})
-   if(e.button===0)trigger(true)
-   if(e.button===2)scope=true
- }
- window.addEventListener('mouseup',e=>{if(e.button===0)trigger(false);if(e.button===2)scope=false})
- $('world').oncontextmenu=e=>e.preventDefault()
- $('world').onwheel=e=>{
-   if(!active||story.active||supplies.open)return
-   for(let i=1;i<=3;i++){let n=(index+i*Math.sign(e.deltaY)+3)%3;if(owned[n]){change(n);break}}
+  window.addEventListener('mouseup',e=>{if(e.button===0)trigger(false);if(e.button===2)scope=false})
+  $('world').oncontextmenu=e=>e.preventDefault()
+  $('world').onwheel=e=>{
+    if(!active||story.active||supplies.open)return
+    for(let i=1;i<=3;i++){let n=(index+i*Math.sign(e.deltaY)+3)%3;if(owned[n]){change(n);break}}
+  }
  }
  const game={
   reset,zone,save,restore,get ending(){return story.ending},
@@ -618,6 +651,11 @@ export async function createGame(opts,audio,end){
  reset();await Promise.all([ready,audio.ready])
  $('loadtext').textContent='Preparing the district…'
  draw(0)
+ // The opt-in test uses the normal game loop without installing player
+ // inputs or saving. Its controls stay private to this game instance.
+ if(profiling)game.testScene={game,renderer,opts,camera,horde,tick,draw,keys,reset,trigger,change,
+   unlock(){owned.fill(true);reserve.fill(99)},look(a,b=0){yaw=a;pitch=b;move(0)},
+   get state(){return {life,fireId}}}
  if(import.meta.env.DEV&&location.search.includes('test')){
    window.lab={story,drop,snapshot,restore,answer,game,opts,ctx,audio,renderer,damage,climate,doors,drive,supplies,bagKey,setTime(t){time=t;climateAt(t,climate);renderer.shadowMap.needsUpdate=true},
     trigger,unlock(){owned.fill(true);reserve.fill(99)},setAim(on){scope=on},camera,horde,loot,tick,draw,keys,pressed,reset,shoot,change,

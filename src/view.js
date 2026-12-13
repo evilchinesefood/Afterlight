@@ -174,7 +174,7 @@ function fastFinish(brushed,twill,wood,flash,ambient){
       float shine=max(0.,dot(n,vec3(-.633,.583,.509)));
       shine*=shine; shine*=shine; shine*=shine;
       float warm=pulse*(.15+max(0.,-n.z));
-      base=finishID<0.?color:color*(light*ambientTint+vec3(1.,.41,.06)*warm*1.8);
+      base=finishID<0.?color*(1.+pulse*.72):color*(light*ambientTint+vec3(1.,.41,.06)*warm*1.8);
       // Two-tone environment reflection integrated into the existing
       // vertex lighting. Large facets also show the sky on roll.
       float horizon=clamp(.45+n.y*1.2,0.,1.);
@@ -306,7 +306,7 @@ function simpleIndices(geometry) {
       const j=Math.min(i+stride,n)
       out.push(i,i+s,j,i+s,j+s,j)
       // Shared fan around the first rim vertex, omitting degenerate ends.
-      if(i&&j<n&&!geometry.userData.sleeveBand)out.push(top+i,top+j,top,bottom+j,bottom+i,bottom)
+      if(i&&j<n&&!geometry.parameters.openEnded)out.push(top+i,top+j,top,bottom+j,bottom+i,bottom)
     }
     return out
   }
@@ -394,8 +394,16 @@ function batch(parent,mats) {
       piece(g,type,c,x,y,z,rx,ry,rz)
     } else piece(g,type,c,x,y,z,rx,ry,rz,Math.max(d,w)/20,Math.max(h,w)/20)
   }
-  const drum=(type,c,x,y,z,r,d,axis='z',n=20,r2=r)=>{
-    piece(new T.CylinderGeometry(r,r2,d,n),type,c,x,y,z,axis==='z'?PI/2:0,0,axis==='x'?PI/2:0,PI*2*r/24,d/24)
+  const drum=(type,c,x,y,z,r,d,axis='z',n=20,r2=r,open=false)=>{
+    piece(new T.CylinderGeometry(r,r2,d,n,1,open),type,c,x,y,z,axis==='z'?PI/2:0,0,axis==='x'?PI/2:0,PI*2*r/24,d/24)
+  }
+  // Inlaid details have a visible face only. Give them a material, grain
+  // and lighting like the parent plate, without hidden backs and side walls.
+  function disc(type,c,x,y,z,r,n,axis='z'){
+    piece(new T.CircleGeometry(r,n),type,c,x,y,z,axis==='y'?-PI/2:0,axis==='x'?-PI/2:0,0,r/10,r/10)
+  }
+  function foil(type,c,x,y,z,w,h,angle=0){
+    piece(new T.PlaneGeometry(w,h),type,c,x,y,z,0,0,angle,w/20,h/20)
   }
   const pad=(type,c,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>{
     piece(new T.SphereGeometry(1,11,8).scale(w,h,d),type,c,x,y,z,rx,ry,rz,(w+d)/10,h/10)
@@ -416,7 +424,7 @@ function batch(parent,mats) {
       parent.add(mesh)
     }
   }
-  return {piece,box,drum,pad,plate,bake}
+  return {piece,box,drum,disc,foil,pad,plate,bake}
 }
 
 const steel='steel', polymer='polymer', fabric='fabric', wood='wood', glow='glow'
@@ -440,21 +448,22 @@ function decal(parent,text,sub,w,h,x,y,z,angle=-PI/2,color='#f9e9c9') {
 
 function screw(b,x,y,z,axis='x',size=.39) {
   b.drum(steel,ink,x,y,z,size,.13,axis,14)
-  b.drum(steel,ash,x,y,z,size*.78,.18,axis,10)
-  b.drum(polymer,ink,x,y,z,size*.41,.21,axis,6)
+  const dx=axis==='x'?-.09:0,dy=axis==='y'?.09:0,dz=axis==='z'?.09:0
+  b.disc(steel,ash,x+dx,y+dy,z+dz,size*.78,12,axis)
+  b.disc(polymer,ink,x+1.1*dx,y+1.1*dy,z+1.1*dz,size*.41,6,axis)
 }
 function posts(b,front,rear,y,wide) {
   b.box(steel,black,0,y-.86,rear,wide*2+1.7,.68,2.2,.15)
   for(let s of [-1,1]){
     b.box(steel,black,s*wide,y-.37,rear,1.23,1.58,1.92,.19,0,0,-s*.10)
     b.drum(steel,ash,s*wide,y-.08,rear+1,.43,.11)
-    b.drum(polymer,ink,s*wide,y-.08,rear+1.08,.35,.11)
-    b.drum(glow,mint,s*wide,y-.08,rear+1.14,.22,.1)
+    b.disc(polymer,ink,s*wide,y-.08,rear+1.09,.35,16)
+    b.disc(glow,mint,s*wide,y-.08,rear+1.12,.22,16)
     b.box(steel,blue,s*wide,y+.43,rear,1.05,.07,1.42)
     for(let j=0;j<4;j++) b.box(steel,0x89979a,s*wide,y+.47,rear-.51+.3*j,.79,.07,.14)
   }
   b.box(steel,ink,0,y-.64,front,1,1.86,1.44,.15)
-  b.drum(glow,0xfaffb7,0,y,front+.74,.29,.11)
+  b.disc(glow,0xfaffb7,0,y,front+.78,.29,16)
 }
 function pistol(body,anim,mats){
   const b=batch(body,mats),s=batch(anim,mats)
@@ -484,13 +493,13 @@ function pistol(body,anim,mats){
   s.box(steel,brass,-3.35,1.42,-14.91,.14,.138,15.53)
   s.box(steel,0xb8814e,-3.36,4.04,-9.68,.13,.112,10.58)
   s.box(polymer,0xe6d6ab,-3.53,2.87,-19.67,.13,2.86,.28,0,-.32)
-  s.box(steel,0x342c21,-2.06,5.38,-8.07,.34,.16,23.22,0,0,.65)
-  s.box(steel,0xd8944d,-2.10,5.48,-8.07,.16,.07,22.96,0,0,.65)
+  s.box(steel,0x342c21,-2.06,5.38,-8.07,.34,.16,23.22,0,0,0,.65)
+  s.box(steel,0xd8944d,-2.10,5.48,-8.07,.16,.07,22.96,0,0,0,.65)
   s.plate(steel,0x27464e,[[-1.56,.81],[-.27,4.49],[5.16,4.49],[6.35,3.72],[6.35,1.28],[5.28,.81]],-3.19,0,0,.38,.12,-PI/2)
   for(let i=0;i<7;i++) {
     const z=4.66-i*.91
     s.box(polymer,ink,-3.51,2.72,z,.16,3.16,.56,.06,-.33)
-    s.box(steel,ash,-3.59,2.72,z-.24,.19,3.12,.16,0,-.33)
+    s.box(steel,i%3===0?0xffc376:edge,-3.59,2.72,z-.24,.19,3.12,.16,0,-.33)
   }
   for(let i=0;i<3;i++) {
     s.box(polymer,ink,-3.41,2.86,-22.64+i*1.12,.22,2.33,.79,.1,-.23)
@@ -500,22 +509,28 @@ function pistol(body,anim,mats){
   s.plate(steel,0x815939,cap,0,0,6.79,.39,.13)
   s.plate(steel,0x214650,[[-1.89,1.48],[-1.89,3.45],[-1.29,4.41],[1.29,4.41],[1.89,3.45],[1.89,1.48]],0,0,7.03,.21,.12)
   s.drum(steel,ink,0,2.96,7.2,1.45,.42)
-  s.drum(steel,0xe89d46,0,2.96,7.44,1.22,.17,'z',16)
+  s.disc(steel,0xf5b865,0,2.96,7.45,1.27,24)
   s.drum(steel,black,0,2.96,7.58,.91,.28)
   // The Vale compass rose is part of the moving mesh. Its copper
   // ticks and enameled emblem share the existing batches.
-  s.drum(steel,0x1a4b54,0,2.96,7.75,.76,.14,'z',16)
-  s.drum(polymer,ink,0,2.96,7.85,.63,.12,'z',16)
+  s.disc(steel,0x2da698,0,2.96,7.77,.81,20)
+  s.disc(polymer,ink,0,2.96,7.81,.66,20)
+  s.foil(glow,0xb6fff4,0,3.24,7.85,.21,.21,PI/4)
   for(let k=0;k<8;k++){
     const a=k*PI/4
-    s.box(steel,k%2?ink:0xf6cb7f,1.07*Math.sin(a),2.96+1.07*Math.cos(a),7.56,.12,.23,.095,0,0,-a)
+    s.foil(steel,k%2?ink:0xffe5af,1.07*Math.sin(a),2.96+1.07*Math.cos(a),7.56,.12,.3,-a)
   }
   for(let side of [-1,1]){
-    s.box(glow,0x7ad6bf,.198*side,2.94,7.927,.146,.78,.06,0,0,-.55*side)
+    s.foil(glow,0x7ad6bf,.235*side,2.93,7.86,.154,.87,-.55*side)
     s.box(steel,brass,side*2.23,2.34,7.14,.12,1.94,.129)
   }
   for(let side of [-1,1]){
-    for(let i=0;i<4;i++)s.box(steel,edge,side*1.67,2.15+i*.39,7.31,.44,.107,.14)
+    // Swept gold wings extend the compass over the shoulders.
+    for(let i=0;i<4;i++)s.foil(steel,i===3?white:0xffbb64,side*1.79,2.28+i*.41,7.41,.77,.19,side*.32)
+    s.foil(steel,brass,side*1.79,4.2,7.19,1.55,.26,-side*.91)
+    s.foil(glow,0x74efd1,side*2.62,2.96,6.89,.12,1.29)
+    s.box(steel,0xf0ac65,side*2.69,4.47,3.021,.33,.28,6.51,0,0,0,-side*.91)
+    s.box(steel,0xf7d098,side*1.96,5.52,2.96,.6,.19,6.64,0,0,0,-side*.41)
     s.box(steel,black,side*2.62,2.4,6.73,.32,2.58,.26,.08)
     screw(s,side*1.64,1.63,7.31,'z',.22)
     b.box(steel,black,side*2.48,-.49,5.44,.87,.99,2.64,.15,.21)
@@ -523,7 +538,7 @@ function pistol(body,anim,mats){
   b.box(polymer,ink,0,-.64,5.85,5.22,1.71,2.31,.48,.17)
   for(let k=0;k<5;k++)b.box(steel,blue,-1.47+k*.72,-.66,7.04,.48,.86,.21,.07,.17)
   s.box(polymer,ink,0,1.17,7.16,1.97,.47,.53,.15)
-  for(let j=-1;j<=1;j++)s.box(polymer,orange,j*.54,1.17,7.47,.41,.26,.091)
+  for(let j=-1;j<=1;j++)s.foil(glow,0xec944d,j*.54,1.17,7.47,.41,.26)
   s.box(steel,edge,0,.73,6.81,4.36,.13,.23)
   s.box(polymer,orange,-3.49,2.9,-17.46,.18,3.06,.35,0,-.32)
   s.box(polymer,orange,-3.49,2.9,-18.56,.18,3.06,.85,0,-.32)
@@ -551,7 +566,11 @@ function shotgun(body,pump,mats) {
   for(const side of [-1,1]){
     b.box(steel,brass,side*2.63,5.79,-6.6,.23,.14,21.4)
     b.box(wood,0xc36731,side*4.18,2.49,-6.6,.22,1.94,21.4)
-    for(let i=0;i<4;i++)b.box(steel,0xc99957,side*2.68,4.51-i*.59,7.31,.31,.31,.24,0,0,PI/4)
+    // A pair of lacquered walnut cheeks with a fitted brass border.
+    b.box(wood,0xe07c3b,side*2.67,2.33,7.05,1.34,4.24,.49,.23)
+    b.foil(steel,0xe7ab64,side*2.19,2.29,7.34,.11,3.62)
+    b.foil(steel,0xe7ab64,side*3.14,2.29,7.34,.11,3.62)
+    for(let i=0;i<5;i++)b.foil(steel,i===2?white:brass,side*2.68,3.69-i*.69,7.36,.39,.39,PI/4)
   }
   b.plate(steel,0x464746,[[-2.66,-1.86],[-3.86,-.64],[-3.86,2.47],[-2.65,4.52],[-1.63,4.92],[1.63,4.92],[2.65,4.52],[3.86,2.47],[3.86,-.64],[2.66,-1.86]],0,.98,6.34,1.22,.21)
   b.box(steel,ink,0,5.27,4.16,5.18,1.74,5.01,.56)
@@ -580,24 +599,29 @@ function shotgun(body,pump,mats) {
   b.box(steel,0x48515b,0,2.31,7.09,3.74,2.17,.33,.13)
   screw(b,-2.55,2.63,7,'z',.35)
   screw(b,2.55,2.63,7,'z',.35)
-  b.box(steel,brass,0,2.31,7.32,3.45,1.76,.46,.21)
-  b.box(polymer,ink,0,2.39,7.55,3.09,1.47,.25,.15)
-  decal(body,'ROOK 12','  ───   ✦   ───',2.78,1.17,0,2.3,7.69,0,'#ffcb72')
+  // Shield, pinstripes and garnet motif on the Rook's back face.
+  b.plate(steel,0xd69852,[[-1.87,3.74],[1.87,3.74],[1.87,1.56],[0,.47],[-1.87,1.56]],0,0,7.25,.23,.1)
+  b.plate(polymer,0x802c20,[[-1.7,3.63],[1.7,3.63],[1.7,1.67],[0,.69],[-1.7,1.67]],0,0,7.4,.09,.04)
+  b.foil(steel,brass,0,1.32,7.51,.59,.59,PI/4)
+  b.foil(glow,0xee6936,0,1.32,7.52,.32,.32,PI/4)
+  b.box(steel,brass,0,2.62,7.32,3.38,1.76,.46,.21)
+  b.box(polymer,ink,0,2.62,7.55,3.09,1.47,.25,.15)
+  decal(body,'ROOK 12','  ───   ✦   ───',2.89,1.22,0,2.56,7.69,0,'#ffcb72')
   b.plate(steel,black,[[-7.62,-1.74],[-8.46,-.79],[-8.46,1.27],[-7.26,1.72],[-4.23,1.72],[-4.23,-1.74]],0,0,-4.9,19.62,.08)
   b.box(steel,black,-4.13,.8,-5,1.69,6.79,20,.74)
   for(let i=0;i<5;i++) {
     const z=3-i*3.89
     b.drum(polymer,[0xb52e22,0xc1492a,0xa6261c,0x9e3222,0xb62c25][i],-5.83,.93,z,1.73,9.57,'y')
-    for(let k=0;k<3;k++)b.drum(polymer,0x721411,-5.83,-2.88+k*.34,z,1.74,.13,'y')
-    for(let k=0;k<2;k++)b.drum(steel,0x8c5726,-5.83,4.5+k*1.42,z,1.77,.13,'y')
+    for(let k=0;k<3;k++)b.drum(polymer,0x721411,-5.83,-2.88+k*.34,z,1.74,.13,'y',20,1.74,true)
+    for(let k=0;k<2;k++)b.drum(steel,0x8c5726,-5.83,4.5+k*1.42,z,1.77,.13,'y',20,1.77,true)
     for(let k=0;k<7;k++){
       const t=k*PI*2/7
       b.box(polymer,0x996b34,-5.83+1.61*Math.cos(t),6.56,z+1.61*Math.sin(t),.32,.066,.127,0,-t)
     }
     b.drum(steel,brass,-5.83,5.29,z,1.75,2.04,'y')
     b.drum(steel,0xf7cb80,-5.83,6.38,z,1.91,.3,'y')
-    b.drum(steel,0x593018,-5.83,6.55,z,.89,.18,'y')
-    b.drum(steel,edge,-5.83,6.64,z,.72,.23,'y')
+    b.disc(steel,0x593018,-5.83,6.68,z,.89,20,'y')
+    b.disc(steel,edge,-5.83,6.705,z,.72,20,'y')
     b.box(polymer,ink,-6,.35,z,3.89,3.71,3.91,.31)
     b.box(fabric,0x77472c,-6.36,.35,z,4.54,3.81,3.64,.41)
     for(let k=0;k<2;k++)for(let j=0;j<5;j++) b.box(fabric,0xb39164,-8.67,-1.05+k*2.79,z-1.31+j*.66,.14,.16,.47)
@@ -605,9 +629,9 @@ function shotgun(body,pump,mats) {
     b.drum(steel,0x663916,-8.82,.36,z,.29,.12,'x',12)
     b.box(polymer,ink,-6.19,.21,z+1.82,4.07,4.18,.19,.06)
     for(let side of [-1,1])b.box(fabric,0xb59969,-8.02,.35+side*1.09,z,.14,.11,3.36)
-    b.drum(polymer,0xefe0ba,-5.83,3.45,z,1.75,.25,'y')
-    b.drum(steel,black,-5.83,6.55,z,1.26,.11,'y')
-    b.drum(steel,brass,-5.83,6.62,z,1.05,.11,'y')
+    b.drum(polymer,0xefe0ba,-5.83,3.45,z,1.75,.25,'y',20,1.75,true)
+    b.disc(steel,black,-5.83,6.59,z,1.26,20,'y')
+    b.disc(steel,brass,-5.83,6.63,z,1.05,20,'y')
     b.box(polymer,0xf6d59d,-7.55,2.84,z,.16,.35,.46)
   }
   b.box(fabric,ink,0,-5.24,11.15,7.86,9.85,1.86,.93,.27)
@@ -615,7 +639,12 @@ function shotgun(body,pump,mats) {
   b.box(steel,0x483524,-6.29,.22,5.11,3.81,3.41,.41,.31)
   screw(b,-6.29,.25,5.42,'z',.72)
   for(let side of [-1,1])b.box(steel,brass,-6.29+1.21*side,.25,5.34,.27,2.16,.19,.08)
-  for(let i=0;i<4;i++) b.box(steel,0x605547,0,4.27+i*.31,7.16,3.81,.15,.16,.04)
+  b.box(wood,0xd37734,0,4.86,7.23,4.31,1.94,.41,.18)
+  for(let side of [-1,1]){
+    for(let j=0;j<3;j++)b.foil(steel,0xffcb78,side*1.07,4.52+j*.33,7.49,1.47,.119,side*.23)
+    b.foil(steel,brass,side*.25,4.82,7.51,.14,.89,-side*.61)
+  }
+  b.foil(steel,white,0,5.18,7.53,.35,.35,PI/4)
   for(let j=0;j<3;j++) b.drum(steel,j===1?brass:blue,0,3.72,-65.76+j*1.51,2.91,1.18)
   p.box(wood,0xb1693a,0,-.93,-32,8,9.33,22,1.64)
   for(let i=0;i<12;i++)p.box(wood,0x894420,0,-1.19,-23.31-i*1.6,8.62,9.25,.96,.44)
@@ -675,12 +704,9 @@ function carbine(body,mag,mats) {
   b.box(steel,ink,0,10.62,-4.11,7.34,2.58,4.39,.47)
   b.drum(steel,black,-5.68,12.74,-9.38,2.23,2.87,'x')
   b.drum(steel,ash,-7.13,12.74,-9.38,1.93,.47,'x')
-  screw(b,-7.37,12.74,-9.38,'x',1.47)
   screw(b,-4.67,8.96,-5.66,'x',.83)
   b.drum(glow,0xff3122,0,14.63,-8.8,.24,.24)
   for(let side of [-1,1]){
-    for(let j=0;j<2;j++)screw(b,side*4.57,11.05+j*5.49,-5.03,'z',.39)
-    b.box(polymer,0x866752,side*4.52,15.23,-4.98,1,.46,.19)
     b.box(polymer,black,side*4.49,4.45,10.14,2.59,1.79,1.98,.21)
     for(let j=0;j<5;j++)b.box(steel,blue,side*(3.51+j*.5),4.43,11.14,.22,1.42,.24,.06)
     screw(b,side*2.54,4.54,11.01,'z',.51)
@@ -718,12 +744,21 @@ function carbine(body,mag,mats) {
   b.box(steel,0x505c49,0,19.13,-8.94,6.67,1.61,8.19,.44)
   // Framed ceramic inset, warm indexing marks and matte fabric binding.
   for(const side of [-1,1]){
-    b.box(steel,0xd5954c,side*3.49,18.16,-4.64,.14,1.79,.13,0,0,side*.78)
+    // Milk-glass shoulders, black gasket and ember status strips.
+    b.box(polymer,0xe8d4a1,side*3.87,18.12,-7.89,.81,2.88,6.77,.17,0,0,side*.78)
+    b.foil(steel,ink,side*3.87,18.12,-4.44,.43,2.16,side*.78)
+    b.foil(glow,0xff9633,side*3.87,18.12,-4.41,.19,1.71,side*.78)
+    b.foil(steel,0xd1ae69,side*5.04,14,-4.41,.12,3.18)
+    b.foil(glow,0x76c6ab,side*4.05,11.36,-2.03,.69,.15)
     b.box(fabric,0x966342,side*4.73,1.48,-11.26,.24,1.63,11.87)
     for(let i=0;i<3;i++)b.box(polymer,0xe2b86a,side*4.62,15.09-i*.47,-4.2,.51,.18,.12)
   }
   b.box(steel,ink,0,19.21,-4.79,4.11,.71,.36,.15)
-  b.box(steel,0x90967c,0,19.22,-4.58,2.82,.23,.07)
+  for(let j=-2;j<=2;j++)b.foil(j===0?glow:steel,j===0?0xff8a2d:white,j*.63,19.22,-4.56,.39,.27,-.31)
+  b.box(steel,0x9b4a21,0,19.15,-5.81,6.63,1.66,.52,.14)
+  b.foil(steel,brass,0,18.68,-4.73,4.97,.13)
+  b.box(polymer,0xdac89e,-5.43,12.38,-8.78,.21,4.07,6.93,.08)
+  b.box(steel,orange,-5.44,15.27,-9.17,.21,.49,6.23)
   b.drum(steel,ink,-7.04,12.74,-9.38,2.67,.43,'x',24)
   b.drum(steel,0x5a6659,-7.38,12.74,-9.38,2.16,.54,'x',24)
   b.drum(steel,black,-7.74,12.74,-9.38,1.78,.31,'x',20)
@@ -743,6 +778,16 @@ function carbine(body,mag,mats) {
     const g=c.createLinearGradient(0,0,w*.51,h)
     for(const [t,col] of [[0,'#93e5f6cb'],[.26,'#4284a886'],[.35,'#9ae4f36b'],[.37,'#4d98a458'],[.55,'#174a4e39'],[1,'#9977456b']])g.addColorStop(t,col)
     c.fillStyle=g;c.fillRect(0,0,w,h)
+    const sheen=c.createRadialGradient(128,128,42,128,128,162)
+    sheen.addColorStop(0,'#33778a00')
+    sheen.addColorStop(.75,'#62cfdf22')
+    sheen.addColorStop(.93,'#71ddf4a0')
+    sheen.addColorStop(1,'#ffb968dd')
+    c.fillStyle=sheen;c.fillRect(0,0,w,h)
+    c.strokeStyle='#a2f6ebbe';c.lineWidth=2
+    for(let j=0;j<4;j++){
+      c.beginPath();c.arc(128,122,43,PI*(.5*j+.1),PI*(.5*j+.4));c.stroke()
+    }
     for(let j=0;j<313;j++){
       c.fillStyle='#d5edff59';c.fillRect(w*rnd(),h*rnd(),rnd()*3,rnd()*1.44)
     }
@@ -751,7 +796,7 @@ function carbine(body,mag,mats) {
     new T.MeshBasicMaterial({map:glassMap,transparent:true,opacity:.65,depthWrite:false}))
   body.add(glass);glass.position.set(0,14.48,-9.2)
   decal(body,'NYX  //  4','  01442B  +  0630',6.58,2.47,-4.74,-1.44,-14.82)
-  decal(body,'▲  TOR',' •  III  • ',4.12,1.17,0,10.77,-1.88,0)
+  decal(body,'NYX  /  4','─   PRISM   ─',3.36,1.35,.43,10.77,-1.88,0)
   b.box(steel,ink,-5.44,16.63,-9.31,.19,1.69,5.41,.1)
   decal(body,'P 14','| ||| | ||',4.06,1.49,-5.74,16.69,-9.31)
   for(let i=0;i<3;i++)b.box(polymer,orange,-2.36+i*.43,10.61,-1.87,.24,1.06,.13,0,0,0,-.29)
@@ -787,8 +832,7 @@ function sleeve(b,from,to,left){
   g.userData.ring=N+1
   place(g,0x70624b)
   function band(z,r,d,c,t=polymer){
-    const band=new T.CylinderGeometry(r,r,d,28).rotateX(PI/2).translate(0,0,z)
-    band.userData.sleeveBand=d<.5
+    const band=new T.CylinderGeometry(r,r,d,28,1,d<.5).rotateX(PI/2).translate(0,0,z)
     place(band,c,t)
   }
   band(3.64,5.57,3.7,ink)
@@ -947,19 +991,19 @@ function fireball(root) {
     const sprite=new T.Sprite(material);root.add(sprite)
     return sprite
   })
-  let radius=0
+  let radius=0,rotation=0
   return (event,age,index,y,z,aim)=>{
     if(event){
       radius=(.89+.29*rnd())*[26,50,34][index]*(1-aim*.36)
-      for(const sprite of layers)sprite.material.rotation=rnd()*PI*2
+      rotation=rnd()*PI*2
     }
     for(let i=0;i<2;i++){
-      const f=layers[i], progress=age/(i?.105:.064)
+      const f=layers[i], progress=age/(i?.105:motion[index].flash)
       f.visible=progress<1
       if(!f.visible)continue
       f.position.set(0,y,z-(i?3:1))
-      f.material.rotation+=i?.012:-.035
-      f.material.opacity=clamp((1-progress)*1.51)
+      f.material.rotation=rotation+(i?1.12+progress*.18:-progress*.27)
+      f.material.opacity=clamp((1-progress)*1.51)*(1-aim*.19)
       f.material.color.setScalar(i?2.65:3.25)
       f.scale.setScalar(radius*(i?1.41+progress*1.31:1.04-progress*progress*.67))
     }
@@ -1173,7 +1217,7 @@ function reloadProps(body,mats,index){
   return magazine
 }
 const grip=[vec(-4,-8,0),vec(-3,-5,-33),vec(-3,-4,-36)]
-function fingers(model,i,load,age,recoil){
+function fingers(model,i,load,age,recoil,lag){
   const {anim,support,prop}=model
   const pivot=grip[i]
   if(i===0){
@@ -1186,7 +1230,7 @@ function fingers(model,i,load,age,recoil){
     grasp(support,pivot,2.5*catchMag-3.41*drop-.9*strike,
       -6.16*catchMag-20.8*drop+7*strike,
       1.8*catchMag+3.4*drop-2.11*strike+4.96*snap,
-      -.19*catchMag,-.16*strike,-.29*catchMag-.31*strike)
+      -.19*catchMag-.061*lag,-.16*strike,-.29*catchMag-.31*strike-.052*lag)
   }else if(i===1){
     const t=load*2.4
     const fore=beat(age,.19,.35,.52,.39)+beat(t,1.67,1.91,2.12,1.96)
@@ -1198,7 +1242,7 @@ function fingers(model,i,load,age,recoil){
     prop.position.set(-1.8+1.8*feed,-22+18*feed,2-6*feed)
     prop.scale.setScalar(ease(feed,.01,.14)*(1-ease(feed,.87,.98)))
     prop.rotation.set(.2-.2*feed,.17-.17*feed,.04)
-    grasp(support,pivot,-2.21*reach+2*feed,-19*reach+15.55*feed,34.24*reach-6*feed+fore*8.72,.28*reach,-.24*reach,-.29*reach)
+    grasp(support,pivot,-2.21*reach+2*feed,-19*reach+15.55*feed,34.24*reach-6*feed+fore*8.72,.28*reach-.091*lag,-.24*reach,-.29*reach-.041*lag)
   }else{
     const t=load*1.85
     const reach=beat(t,.025,.323,1.69,1.07)
@@ -1208,10 +1252,21 @@ function fingers(model,i,load,age,recoil){
     anim.position.set(-3*drop,-26*drop,-5.7*drop)
     grasp(support,pivot,reach-3.6*tug-3*drop,-11.52*reach-26*drop+8.1*tug,
       20.3*reach-5.7*drop+9.77*tug+lever*5.23,
-      -.09*reach-.36*tug,-.17*reach,.18*reach-.48*tug)
+      -.09*reach-.36*tug-.038*lag,-.17*reach,.18*reach-.48*tug-.025*lag)
   }
 }
 
+// Animation only. Translation leads the wrist, and the elbow follows it.
+// Curves are sampled in elapsed seconds, including the previous shot's
+// recovery during a burst. No per-frame integration or camera rotation.
+const motion=[
+  {duration:.278, travel:3.06, pitch:.174, roll:.062, flash:.062},
+  {duration:.404, travel:4.68, pitch:.142, roll:.081, flash:.083},
+  {duration:.151, travel:1.74, pitch:.066, roll:.027, flash:.049}
+]
+const push=t=>(.46+.54*ease(t,0,.073))*(1-ease(t,.082,.61))-.111*beat(t,.46,.68,.96)
+const lift=t=>(.13+.87*ease(t,0,.134))*(1-ease(t,.14,.72))-.105*beat(t,.51,.738,1)
+const twist=t=>beat(t,0,.206,.8)-.17*beat(t,.56,.81,1.08)
 export function makeView(camera) {
   const mats=surfaces()
   const root=group(camera)
@@ -1239,6 +1294,7 @@ export function makeView(camera) {
   })
   let fast
   let mx=0,my=0,phase=0,prevKick=0,prevId,age=2,previous=-1,lastTime=-1,side=0
+  let tailAge=2,tailSide=0
   let lateral=0,forward=0,followX=0,followZ=0,air=0,breath=0,exertion=0,sprint=0
   const damp=T.MathUtils.damp
   const muzzle=vec(),ndc=vec()
@@ -1255,17 +1311,20 @@ export function makeView(camera) {
     }
     const [x,y,z,yaw,pitch,sight,barrelY,barrelZ]=pose[index]
     if(time<lastTime){
-      fx.clear();prevId=undefined;age=2;mx=my=phase=0
+      fx.clear();prevId=undefined;age=tailAge=2;mx=my=phase=0
       lateral=forward=followX=followZ=air=breath=exertion=sprint=0
     }
     if(index!==previous){
       if(previous>=0)models[previous].body.visible=false
       models[index].body.visible=true
-      age=2
+      age=tailAge=2
     }
     const event=fireId==null?kick>prevKick&&kick>.1:fireId!==prevId&&(prevId!=null||flash>0)
-    if(event){age=0;side=rnd()-.48}
-    else age+=dt
+    age+=dt;tailAge+=dt
+    if(event){
+      tailAge=age;tailSide=side
+      age=0;side=rnd()-.48
+    }
     lastTime=time;previous=index;prevId=fireId;prevKick=kick
     // Mouse deltas accumulate per frame, so filter angular speed instead.
     // Two response times let the hands trail and recover on a direction
@@ -1289,7 +1348,8 @@ export function makeView(camera) {
     const lagX=lateral-followX,lagZ=forward-followZ
     const land=clamp(landing)
     const dip=(land*land-.34*land)*1.42
-    sprint=damp(sprint,run*move,run>sprint?16:24,dt)
+    const sprintTarget=run*move*ease(age,.09,.31)
+    sprint=damp(sprint,sprintTarget,sprintTarget>sprint?16:26,dt)
     run=sprint*free*free
     const stow=ease(holster,0,1), draw=ease(swap,.16,1)
     const drawSettle=beat(1-swap,.43,.78,1)
@@ -1301,40 +1361,44 @@ export function makeView(camera) {
     const cycle=index===0?beat(reload,.37,.54,.63)+beat(reload,.68,.78,.87):
       index===1?beat(reload,.086,.187,.27)+beat(reload,.29,.382,.45)+beat(reload,.48,.575,.68):
       beat(reload,.46,.56,.66)+beat(reload,.67,.76,.85)
-    const t=age/[.265,.418,.153][index]
-    // Immediate impulse, then a small counter-rotation of the wrist as it
-    // recovers. All travel is time-based, independent of frame count.
-    const kickArc=.38+.62*ease(t,0,.091)
-    const recoil=kickArc*(1-ease(t,.09,.73))-.117*beat(t,.51,.718,1.13)
+    const anim=motion[index],t=age/anim.duration,u=tailAge/anim.duration
+    const weight=(1-load)*(1-.43*aim)
+    const travel=(push(t)+push(u))*weight
+    const pitchUp=(lift(t)+lift(u))*weight
+    const turn=twist(t),tail=twist(u)
+    const offAxis=(side*turn+tailSide*tail)*weight
+    const roll=(turn+tail)*weight
+    const brace=travel-roll*.78
     const slide=beat(t+.031,0,.087,.41)
     const sway=(Math.sin(breath-.84)*.18+Math.sin(time*.64)*.11)*free
     const pump=index===1?beat(age,.216,.34,.57):0
     const spread=Math.min(1,.97*camera.aspect)
     root.position.set(
       (-8*impact+6*aid+free*((x+sway+stepX+mx*.026-.37*lateral-1.19*lagX)*spread-2.71*run)
-        +[-5.22,-5.3,-7.8][index]*load+reloadRock*1.44+side*recoil*1.1-7.7*draw+stow*7)*.01,
+        +[-5.22,-5.3,-7.8][index]*load+reloadRock*1.44+offAxis*.95-7.7*draw+stow*7)*.01,
       (5*impact-16*aid+free*(y+breathe+stepY-my*.025+.57*air-dip-.47*lagZ)-aim*sight
-        +recoil*.49-33*lower+[8.5,7.52,7.3][index]*load+cycle*1.5-run*4.77-1.35*pump+1.32*drawSettle)*.01,
-      (z+free*(1.27*lagZ+.28*dip+.51*stepY)-22*impact+recoil*[3.3,4.2,1.66][index]-aim*2.4-run*1.5-load*[4.3,8,10][index]+lower*2+3*pump)*.01
+        +pitchUp*.43+brace*.27-33*lower+[8.5,7.52,7.3][index]*load+cycle*1.5-run*4.77-1.35*pump+1.32*drawSettle)*.01,
+      (z+free*(1.27*lagZ+.28*dip+.51*stepY)-22*impact+travel*anim.travel-aim*2.4-run*1.5-load*[4.3,8,10][index]+lower*2+3*pump)*.01
     )
     root.rotation.set(
-      -.1*recover-.32*aid+pitch*free+recoil*[.17,.143,.067][index]+[.202,.11,.15][index]*load
+      -.1*recover-.32*aid+pitch*free+pitchUp*anim.pitch+[.202,.11,.15][index]*load
         +.058*reloadRock-.032*cycle-.49*lower+.034*drawSettle-.21*run+free*(my*.00036+.007*breathe+.009*stepY-.024*dip+.029*air)-.035*pump,
       yaw*free*spread+[.42,.256,.29][index]*load+impact*.54+.35*run+free*(mx*.00032+.018*lagX-.005*stepX)
-        +.108*draw-.15*stow+side*recoil*.064+reloadRock*.043,
-      -.043*free+(side*.09+.053)*recoil-[.85,1.12,.74][index]*load+.62*recover-.045*cycle
+        +.108*draw-.15*stow+offAxis*.053+reloadRock*.043,
+      -.043*free+(roll+offAxis*1.58)*anim.roll-[.85,1.12,.74][index]*load+.62*recover-.045*cycle
         -.655*draw+.46*stow+.064*drawSettle+.22*run+free*(stepX*.025-.025*lateral-.034*lagX+.017*air)-.041*pump+.009*sway,
       'YXZ'
     )
-    fingers(models[index],index,reload,age,slide)
+    fingers(models[index],index,reload,age,slide,brace)
     root.updateMatrix()
     muzzle.set(0,barrelY,barrelZ).applyMatrix4(root.matrix)
     if(event)fx.emit(muzzle,index)
     fx.tick(dt,root,index,lookX,lookY)
     flare(event,age,index,barrelY,barrelZ,aim)
     light.position.set(-5,barrelY+3,barrelZ*.79)
-    light.intensity=2.08*(1-ease(age,.022,.098))
+    light.intensity=2.08*(1-ease(age,.018,anim.flash+.029))
     mats.pulse.value=light.intensity*.48
+    mats.glow.color.setScalar(1+.72*mats.pulse.value)
     // Match the world exposure in both render paths. Keep the rim readable
     // under moonlight and let nearby light impulses restore its warmer tint.
     const night=(climate?.night||0)*(torch?.83:1)

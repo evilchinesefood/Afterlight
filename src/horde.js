@@ -1,5 +1,6 @@
 import {Vector3, InstancedMesh, PlaneGeometry, Matrix4, DynamicDrawUsage, CanvasTexture, MeshBasicMaterial} from 'three'
 import {createInfected} from './infected.js'
+import {batchCrowd} from './crowd.js'
 
 const TAU=Math.PI*2
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
@@ -17,6 +18,7 @@ function nearPerson(ctx,x,z,r=exclusion){
 
 export function makeHorde(ctx) {
   const list=[], spares=[]
+  batchCrowd(ctx.scene,list)
   const shadow=new InstancedMesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2),ctx.shade,18)
   shadow.instanceMatrix.setUsage(DynamicDrawUsage)
   shadow.frustumCulled=false
