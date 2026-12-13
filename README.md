@@ -122,6 +122,8 @@ PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
 
 ### Firefight update
 
+[Watch the 20-second combat clip](https://raw.githubusercontent.com/evilchinesefood/Afterlight/main/media/Afterlight-Firefight.mp4). Each updated model fires and reloads. This scripted High capture uses a fixed simulation clock, a clean HUD and a separate replay of the in-game audio events. Use the live benchmark below to measure FPS.
+
 [Run the three scenes on this device](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) or append `?benchmark=1` to a local launch URL. Choose a graphics setting, click **Run benchmark**, and keep the window visible at the same size. The test uses the regular gameplay loop, bypasses save slots and discards interrupted runs. Adaptive reports the actual range of render sizes.
 
 On Adaptive and Performance the crowd shares a GPU joint texture and one indexed draw. Opaque first-person models occlude street pixels before shading when the world depth buffer is free. The shadow pass can reject blocks of geometry outside the light volume. High keeps its separate character models. Resolution targets, LOD thresholds, shadows, enemy counts and textures are unchanged.
