@@ -7,6 +7,14 @@ Original work
 -------------
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
 
+* Close Quarters update — original artwork, animation and sound implementation for Afterlight. No new third-party assets or dependencies.
+  - src/view.js and src/readout.js — Vale dial, Rook inlays and lights, NYX glass, engraved housing, luminous readouts and glove motion. The inspection poses, partial pickups and interrupted reloads are original animations.
+  - src/infected.js, src/horde.js and src/contacts.js — directional hit reactions and pose-based contact shapes on the existing original characters.
+  - src/audio.js, src/synthesis.js, src/sound-worker.js and src/timing.js — original procedural sounds, inspection gear cues and reload timing. Existing CC0 vocal recordings are credited below.
+  - src/sky.js, src/forest.js, src/occlusion.js, index.html and src/style.css — sky projection, vegetation rendering, visibility tests, ammo strips and reticle.
+  - tests/reel.mjs, tests/mix.mjs and tests/encode.mjs — original game footage, graphic titles and a synchronized mix of the game sounds.
+  - watch.html, src/watch.js and src/watch.css — original horizon emblem, player page and frame comparison. The images are in-engine captures. The page reuses the licensed typefaces below.
+
 * Firefight update — original procedural artwork, motion and interface created for Afterlight. No new third-party files or dependencies.
   - src/view.js — revised Vale, Rook and NYX models, finishes, illuminated details, hand motion and firing animations.
   - index.html and src/style.css — custom vector hit, critical and kill indicators. The benchmark reuses the existing game artwork and typefaces.
@@ -29,7 +37,7 @@ The following assets were created specifically for Afterlight. There is no exter
 * src/world.js and street.js — roads, markings, tower, signs, vehicles, barriers, debris, smoke and fire, procedural texture atlases.
 * src/forest.js and public/forest/{foliage,litter}.webp — tree and undergrowth meshes, terrain silhouettes and original procedurally drawn leaf and branch cards.
 * src/effects.js, tracers.js, render.js, map.js, main.js and style.css — caches, tracer ribbons, pooled particles and impact marks, debris, blood, rain, procedural sky, lighting, post effects, map, HUD and menu design.
-* src/audio.js — original Web Audio synthesis. Three sound sets for firing, ejection, casings, reloads, draws, holsters and empty clicks. Gear and surface footsteps, breathing, heartbeat, damage, jump, landing, shove, accents and feedback sounds. Generated stereo impulse response, room taps and mixer.
+* src/audio.js and src/synthesis.js — original Web Audio synthesis. Three sound sets for firing, ejection, casings, reloads, draws, holsters and empty clicks. Gear and surface footsteps, breathing, heartbeat, damage, jump, landing, shove, accents and feedback sounds. Generated stereo impulse response, room taps and mixer.
 * src/ambience.js — original Web Audio sound design. Wind, urban and forest beds, sirens, birds, insects, branches, weather, impacts and destruction for glass, masonry, wood and metal.
 * tests/report.mjs, compare.mjs and reports/1.1 and 1.2 — original comparison page and in-engine stills. The page uses the Anton font listed below.
 * tests/reel.mjs and mix.mjs — original in-engine sequence, titles and sound mix using the same assets and sound events as gameplay.

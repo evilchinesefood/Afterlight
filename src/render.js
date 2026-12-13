@@ -21,6 +21,22 @@ function optimizeLighting(mat){
    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',lighting)
  }
 }
+// Several facades are first visible only after a turn, and impact cards
+// are normally uploaded on the first hit. Initialize each resident map
+// once while loading. Render targets and unselected High finishes stay lazy.
+function prepareTextures(renderer,scene,hands,low){
+ const maps=new Set(),materials=new Set()
+ function prepare({material:m,visible}){
+   if(!m||materials.has(m)||low&&!visible&&m.isMeshPhongMaterial)return
+   materials.add(m)
+   if(m.map)maps.add(m.map)
+   if(m.emissiveMap)maps.add(m.emissiveMap)
+   if(m.uniforms)for(const u of Object.values(m.uniforms))if(u.value?.isTexture)maps.add(u.value)
+ }
+ scene.traverse(prepare)
+ hands.traverse(prepare)
+ for(const t of maps)if(t.image&&!t.isRenderTargetTexture)renderer.initTexture(t)
+}
 function post(renderer){
  const hdr=renderer.extensions.has('EXT_color_buffer_float')
  const target=(depthBuffer=false)=>new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer})
@@ -215,6 +231,7 @@ function post(renderer){
  return {
   resize(w,h){frame.setSize(w,h);for(let r of [blur,bloom,haze])r.setSize(Math.ceil(w/4),Math.ceil(h/4))},
   begin(){renderer.setRenderTarget(frame);renderer.clear()},
+  warm(){quad.material=restore;renderer.compile(quad,cam)},
   bake(scene,camera){
     // Even guard bands put the unrotated samples on exact pixel centers.
     const w=frame.width,h=frame.height
@@ -304,6 +321,8 @@ export function display(canvas,opts){
  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
  const software=!!info&&/swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
  const startFast=opts.quality!=='high',sample=resolution(software)
+ const initial=sample(opts.quality,innerWidth,innerHeight,devicePixelRatio,0,false)
+ renderer.setSize(Math.max(1,Math.round(innerWidth*initial)),Math.max(1,Math.round(innerHeight*initial)),false)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=startFast?T.BasicShadowMap:T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false;renderer.autoClear=false;renderer.info.autoReset=false
  const scene=new T.Scene(),hands=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.046,230),fp=new T.PerspectiveCamera(64,1,.01,5)
@@ -323,6 +342,7 @@ export function display(canvas,opts){
  key.position.set(-.8,.7,-.4);fill.position.set(.7,.6,1)
  hands.add(fp,key,fill,new T.HemisphereLight(0xdeedff,0x806456,1.7))
  const view=makeView(fp),fx=post(renderer),tracers=makeTracers(scene,camera)
+ fx.resize(canvas.width,canvas.height)
  // Keep additive sparks and glass in the last pass.
  hands.traverse(o=>{
    if(o.material?.transparent)o.layers.set(2)
@@ -342,7 +362,8 @@ export function display(canvas,opts){
    const balanced=opts.quality==='auto'&&!software
    const postFX=!low||balanced&&w*h>=960*540
    state.low=low
-   if(low!==scene.userData.fast){
+   const warm=low!==scene.userData.fast
+   if(warm){
      if(!low)loadNormals(scene)
      scene.userData.fast=low
      cached=false;steady=0
@@ -419,6 +440,15 @@ export function display(canvas,opts){
      fx.restore(flash,turn>1-1e-10&&Math.abs(camera.fov-cachedFov)<.001);camera.layers.set(0)
    }else{
      fx.begin();camera.layers.enable(1)
+   }
+   if(warm){
+     // The first shot must not synchronously link the shaders for impact
+     // decals, ejecta, distant crowds, smoke or a newly selected model.
+     if(low)fx.warm()
+     renderer.compile(scene,camera)
+     renderer.compile(hands,fp)
+     prepareTextures(renderer,scene,hands,low)
+     for(const program of renderer.info.programs)program.getUniforms()
    }
    // Reserve the first 1/16 of depth for opaque hands. Early depth tests
    // can now skip street and enemy shading behind them. Keep the original

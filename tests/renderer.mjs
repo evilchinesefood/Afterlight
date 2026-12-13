@@ -1,3 +1,4 @@
+import {makeOcclusion} from '../src/occlusion.js'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {resolution} from '../src/quality.js'
@@ -155,3 +156,62 @@ for(const [i,type] of ['walker','siren','stalker','brute'].entries()){
 console.log('Infected LOD, skin index and quality switch checks passed')
 
 await import('./crowd.mjs')
+
+// The same city index list may serve a slightly displaced eye. A region
+// can disappear only if every ray between the two volumes hits masonry.
+{
+ const permanent=new T.Box3(new T.Vector3(-5,0,-5.4),new T.Vector3(5,3.88,-5))
+ permanent.occluder=true
+ const eye=new T.Vector3(0,1.65,0)
+ const wall=makeOcclusion([permanent])
+ wall.prepare(eye,56)
+ assert.equal(wall.hidden(0,0,-10,.5),true)
+ assert.equal(wall.hidden(-9,0,-10,2),false)
+ assert.equal(wall.hidden(0,0,-4.9,.4),false)
+ assert.equal(wall.hidden(0,0,10,.2),false)
+ assert.equal(wall.hidden(0,0,-10,3.1),false)
+ const gap=makeOcclusion([{...permanent,initial:70},{...permanent,occluder:false}])
+ gap.prepare(eye,56)
+ assert.equal(gap.hidden(0,0,-10,.5),false)
+ const panel=new Float32Array([-6,.9,-10, 6,.9,-10, 6,2.8,-10, -6,2.8,-10])
+ const quad=[0,1,2,2,3,0]
+ assert.equal(wall.hiddenFace(0,0,-10,panel,quad,0,6),true)
+ assert.equal(gap.hiddenFace(0,0,-10,panel,quad,0,6),false)
+ // One visible corner is sufficient to keep the entire panel.
+ panel[9]=-11
+ assert.equal(wall.hiddenFace(0,0,-10,panel,quad,0,6),false)
+ const overhang=permanent.clone()
+ overhang.occluder=true
+ overhang.min.y=3.87;overhang.max.y=13
+ const joined=makeOcclusion([permanent,overhang])
+ joined.prepare(eye,56)
+ panel[9]=-6;panel[7]=8
+ assert.equal(joined.hiddenFace(0,0,-10,panel,quad,0,6),true)
+ assert.equal(permanent.max.y,3.88,'collision bounds remain intact')
+ // Check all four directions with a deterministic sweep from either
+ // side of the wall. Include diagonal views and slopes near the edges.
+ const ray=new T.Ray(),point=new T.Vector3(),hit=new T.Vector3()
+ let hidden=0
+ for(let turn=0;turn<4;turn++){
+   const m=new T.Matrix4().makeRotationY(Math.PI*.5*turn)
+   const block=permanent.clone().applyMatrix4(m)
+   block.occluder=true
+   const test=makeOcclusion([block])
+   for(let i=0;i<240;i++){
+     eye.set(7*Math.sin(i*.7),.5+2.5*Math.cos(i*.37),3*Math.cos(i*.54)).applyMatrix4(m)
+     test.prepare(eye,56)
+     const target=new T.Vector3(11*Math.sin(i*.32),2+4*Math.sin(i),-9-3*Math.sin(i*.92)).applyMatrix4(m)
+     const delta=target.clone().sub(eye),r=.06+(i%12)*.067
+     if(!test.hidden(delta.x,delta.y,delta.z,r))continue
+     hidden++
+     for(let a=0;a<8;a++)for(let b=0;b<8;b++){
+       ray.origin.set(a&1?.4:-.4,a&2?.4:-.4,a&4?.4:-.4).add(eye)
+       point.set(b&1?r:-r,b&2?r:-r,b&4?r:-r).setLength(r).add(target)
+       ray.lookAt(point)
+       assert.ok(ray.intersectBox(block,hit))
+       assert.ok(hit.distanceToSquared(ray.origin)<point.distanceToSquared(ray.origin))
+     }
+   }
+ }
+ assert.ok(hidden>70)
+}

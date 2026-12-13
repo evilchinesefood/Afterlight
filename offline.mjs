@@ -3,7 +3,7 @@ import {build} from 'esbuild'
 
 const bundle=await build({
   entryPoints:['src/main.js'],bundle:true,write:false,outdir:'dist',
-  minify:true,format:'iife',define:{'import.meta.env.DEV':'false'},
+  minify:true,format:'iife',define:{'import.meta.env.DEV':'false','import.meta.url':'""'},
   loader:{'.woff':'dataurl','.woff2':'dataurl'},external:['/cover.png']
 })
 function data(file){
@@ -20,6 +20,7 @@ const style=bundle.outputFiles.find(f=>f.path.endsWith('.css')).text.replace('/c
 const script=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text
 const notices=JSON.stringify(fs.readFileSync('public/ASSETS.txt','utf8'))
 let html=fs.readFileSync('index.html','utf8')
+  .replace('href="./watch.html"','href="https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html"')
   .replace(/<link rel="preload".*?>/,()=>'<style>'+style+'</style>')
   .replace(/<script type="module".*?<\/script>/,()=>'<script>window.packedTextures='+JSON.stringify(assets)+';document.querySelector("#about a").href=URL.createObjectURL(new Blob(['+notices+'],{type:"text/plain;charset=utf-8"}));'+script+'</script>')
 fs.mkdirSync('dist',{recursive:true})

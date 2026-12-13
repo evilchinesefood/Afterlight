@@ -11,7 +11,7 @@ export function furnishEast(ctx){
    c.width=w;c.height=h
    const tex=new T.CanvasTexture(c)
    tex.colorSpace=T.SRGBColorSpace
-   return [tex,c.getContext('2d')]
+   return [tex,c.getContext('2d',{willReadFrequently:true})]
  }
  const [floorMap,f]=sheet(2048,2048),[labels,g]=sheet(1024,1024)
  const panels=[

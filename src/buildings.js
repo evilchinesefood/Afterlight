@@ -28,7 +28,7 @@ let materials
 function residue() {
   const r=seeded(46362), canvas=document.createElement('canvas')
   canvas.width=2048;canvas.height=1024
-  const g=canvas.getContext('2d')
+  const g=canvas.getContext('2d',{willReadFrequently:true})
   function dot(x,y,radius,color) {
     g.fillStyle=color;g.beginPath();g.arc(x,y,radius,0,2*PI);g.fill()
   }
@@ -159,7 +159,7 @@ function makeMaterials() {
   }
   const canvas = document.createElement('canvas'), rand=seeded(2910)
   canvas.width=canvas.height=2048
-  const c = canvas.getContext('2d')
+  const c = canvas.getContext('2d',{willReadFrequently:true})
   c.textBaseline='middle'; c.textAlign='center'
   function rect(x,y,w,h,col) {
     c.fillStyle=col; c.fillRect(x,y,w,h)
@@ -359,7 +359,7 @@ function makeMaterials() {
   // Shallow radial decal for baked light pools and contact occlusion
   const soft = document.createElement('canvas')
   soft.width=soft.height=128
-  let g=soft.getContext('2d'),fall=g.createRadialGradient(64,64,0,64,64,64)
+  let g=soft.getContext('2d',{willReadFrequently:true}),fall=g.createRadialGradient(64,64,0,64,64,64)
   fall.addColorStop(0,'#ffffffff');fall.addColorStop(.4,'#ffffff70');fall.addColorStop(1,'#ffffff00')
   g.fillStyle=fall;g.fillRect(0,0,128,128)
   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
@@ -404,6 +404,7 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
       obj.position.x=X;obj.position.z=Z;obj.rotation.y+=rot
     }
     const b=ctx.solid(X,Z,cos?W:D,cos?D:W,H,kind,hp,yBottom,obj)
+    if(kind==='wall'&&!hp&&H>=1&&Math.max(W,D)>.72)b.occluder=true
     if(kind==='prop')b.surface=hp===42||H===1.83?'metal':'wood'
     if(kind==='wall'&&!hp&&Math.min(W,D)<.1)b.surface='metal'
   }

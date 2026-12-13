@@ -1,5 +1,7 @@
 // Afterlight • first-person props. Local art units are scaled together at the camera.
 import * as T from 'three'
+import {readout,panel,prism} from './readout.js'
+import {pairTimes,rookDuration,cancelTime,inspectTime} from './timing.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -316,12 +318,13 @@ function simpleIndices(geometry) {
 // the simplified geometry, with finish and rim encoded per vertex. The full
 // meshes are still available for a quality switch without rebuilding.
 function lightweight(sets,mats){
-  const indices=[],attributes={position:[],normal:[],uv:[],color:[]},finish=[]
+  const indices=[],lights=[],attributes={position:[],normal:[],uv:[],color:[]},finish=[]
   for(const [name,parts] of Object.entries(sets)){
     const {rim=0,finishID=-1}=mats[name].userData
     for(const full of parts){
       const part=full.userData.coarse??full
       if(part.userData.microThread)continue
+      if(part.userData.lamp!=null)lights.push([finish.length/3,part.userData.lamp])
       const remap=new Int32Array(part.attributes.position.count).fill(-1)
       for(const i of simpleIndices(part)){
         if(remap[i]===-1){
@@ -340,6 +343,7 @@ function lightweight(sets,mats){
   const small=new T.BufferGeometry()
   for(const key in attributes)small.setAttribute(key,new T.Float32BufferAttribute(attributes[key],key==='uv'?2:3))
   small.setAttribute('finishData',new T.Float32BufferAttribute(finish,3))
+  if(lights.length)small.userData.lights=lights
   return small.setIndex(indices)
 }
 function batch(parent,mats) {
@@ -413,10 +417,29 @@ function batch(parent,mats) {
     const geo=new T.ExtrudeGeometry(shape,{depth:d,bevelThickness:r,bevelSize:r,bevelSegments:1,curveSegments:3}).translate(0,0,-d/2)
     piece(geo,type,c,x,y,z,0,angle,0,.06,.06)
   }
+  // Thin enamel and stitch strips share the side's existing material.
+  function inlay(type,c,x,y,z,w,h,angle=0){
+    const p=new T.PlaneGeometry(w,h).rotateZ(angle)
+    piece(p,type,c,x,y,z,0,-PI/2,0,w/20,h/20)
+  }
+  function lamp(id,x,y,z,w,h,angle=0){
+    const g=new T.PlaneGeometry(w,h)
+    g.userData.lamp=id
+    piece(g,glow,mint,x,y,z,0,0,angle)
+  }
   function bake(){
     let small=lightweight(sets,mats)
     for(const [name,parts] of Object.entries(sets)) {
       const mesh=new T.Mesh(mergeGeometries(parts),mats[name])
+      if(name===glow){
+        const lights=[]
+        let offset=0
+        for(const part of parts){
+          if(part.userData.lamp!=null)lights.push([offset,part.userData.lamp])
+          offset+=part.attributes.position.count
+        }
+        if(lights.length)mesh.geometry.userData.lights=lights
+      }
       mats.smallBatches.set(mesh.geometry,small)
       small=null // The first mesh draws all finishes on this transform.
       mesh.matrixAutoUpdate=false
@@ -424,7 +447,7 @@ function batch(parent,mats) {
       parent.add(mesh)
     }
   }
-  return {piece,box,drum,disc,foil,pad,plate,bake}
+  return {piece,box,drum,disc,foil,pad,plate,inlay,lamp,bake}
 }
 
 const steel='steel', polymer='polymer', fabric='fabric', wood='wood', glow='glow'
@@ -516,9 +539,10 @@ function pistol(body,anim,mats){
   s.disc(steel,0x2da698,0,2.96,7.77,.81,20)
   s.disc(polymer,ink,0,2.96,7.81,.66,20)
   s.foil(glow,0xb6fff4,0,3.24,7.85,.21,.21,PI/4)
-  for(let k=0;k<8;k++){
-    const a=k*PI/4
-    s.foil(steel,k%2?ink:0xffe5af,1.07*Math.sin(a),2.96+1.07*Math.cos(a),7.56,.12,.3,-a)
+  s.disc(polymer,0x122727,0,2.96,7.51,1.21,24)
+  for(let k=0;k<12;k++){
+    const a=k*PI/6
+    s.lamp(k,1.055*Math.sin(a),2.96+1.055*Math.cos(a),7.57,.235,k%3?.303:.38,-a)
   }
   for(let side of [-1,1]){
     s.foil(glow,0x7ad6bf,.235*side,2.93,7.86,.154,.87,-.55*side)
@@ -561,6 +585,18 @@ function shotgun(body,pump,mats) {
   b.box(wood,0x7e4326,0,-4.68,8.45,7.42,9.53,26,1.98,.28)
   b.box(fabric,0x352e27,0,-6.19,14.46,7.81,10.02,4.91,1.47,.28)
   for(let i=0;i<2;i++) b.box(fabric,0x836e4b,0,-5.79-i*.62,12.96+i*2.31,7.95,10.18,.85,.41,.28)
+  // Brass feather marquetry cut across the walnut grain, with dark
+  // backing and a garnet diamond matching the other side of the crest.
+  b.inlay(polymer,0x351c18,-3.737,-4.63,8.31,4.64,3.97,-.28)
+  for(let side of [-1,1]){
+    for(let i=0;i<3;i++){
+      const dx=side*(.91-.112*i),dy=.91-i*.47
+      b.inlay(steel,i===1?0xf5cf91:brass,-3.76,-4.63+dy*.961-dx*.276,8.31+dx*.961+dy*.276,1.45-.22*i,.213,side*.56-.28)
+    }
+    b.inlay(steel,brass,-3.76,-4.63+side*1.73,8.31+side*.51,4.04,.09,-.28)
+  }
+  b.inlay(steel,brass,-3.79,-5.24,8.14,.94,.94,PI/4-.28)
+  b.inlay(polymer,0xca4531,-3.82,-5.24,8.14,.63,.63,PI/4-.28)
   b.box(steel,0x394144,0,.9,-6,8.4,9.65,25.25,1.46)
   // A lacquer border, small fretwork lozenges and worn brass at the crest.
   for(const side of [-1,1]){
@@ -645,6 +681,13 @@ function shotgun(body,pump,mats) {
     b.foil(steel,brass,side*.25,4.82,7.51,.14,.89,-side*.61)
   }
   b.foil(steel,white,0,5.18,7.53,.35,.35,PI/4)
+  // Six recessed lanterns in two brass-framed banks.
+  for(const side of [-1,1]){
+    b.box(steel,0x985731,side*2.53,2.64,7.21,.97,2.72,.4,.16)
+    b.foil(polymer,ink,side*2.53,2.64,7.44,.74,2.46)
+    for(let i=0;i<3;i++)b.lamp(2*i+(side>0?1:0),side*2.53,1.92+i*.72,7.46,.49,.41,side*.18)
+    screw(b,side*2.54,1.04,7.11,'z',.24)
+  }
   for(let j=0;j<3;j++) b.drum(steel,j===1?brass:blue,0,3.72,-65.76+j*1.51,2.91,1.18)
   p.box(wood,0xb1693a,0,-.93,-32,8,9.33,22,1.64)
   for(let i=0;i<12;i++)p.box(wood,0x894420,0,-1.19,-23.31-i*1.6,8.62,9.25,.96,.44)
@@ -656,6 +699,19 @@ function carbine(body,mag,mats) {
   const b=batch(body,mats),m=batch(mag,mats)
   b.box(polymer,ink,0,-6.32,.81,5,12.6,6.7,1,-.2)
   b.box(polymer,black,0,-.35,15.54,7.89,10.52,24,1.4)
+  // Stepped ceramic guard and a faded hazard stripe across the binding.
+  // The marks remain legible when the player rolls the model into light.
+  b.plate(polymer,0x324039,[[8.32,2.96],[10.34,4.45],[23.36,4.45],[25.76,1.19],[25.76,-3.72],[14.74,-3.72],[9.21,-1.26]],-4.01,0,0,.28,.1,-PI/2)
+  b.inlay(steel,0x8a946f,-4.27,2.92,16.75,13.38,.26)
+  b.inlay(polymer,0x151b1b,-4.27,.63,16.67,11.95,3.94)
+  for(let k=0;k<7;k++){
+    b.inlay(steel,0x627068,-4.31,.63,11.93+1.56*k,.94,3.19,-.27)
+    b.inlay(steel,0xaab29a,-4.34,1.63,12.17+1.56*k,.75,.16,-.27)
+  }
+  b.box(fabric,0x946131,0,-.12,19.91,8.72,11.36,3.12,.44,-.16)
+  b.inlay(fabric,0x262823,-4.395,.32,19.99,2.48,8.77,-.16)
+  for(let i=0;i<4;i++)b.inlay(polymer,i===3?white:orange,-4.43,.49+i*.84,20.01+i*.14,1.6,.37,.12)
+  b.inlay(steel,brass,-4.43,-2.27,19.58,1.47,.21,-.16)
   b.drum(steel,ash,0,2.34,12,3.8,22)
   for(let i=0;i<4;i++) b.drum(polymer,ink,0,2.34,11+i*2.86,3.97,1)
   b.box(steel,0x5a6459,0,.34,-5.88,8.69,11.66,28.32,1.07)
@@ -705,7 +761,6 @@ function carbine(body,mag,mats) {
   b.drum(steel,black,-5.68,12.74,-9.38,2.23,2.87,'x')
   b.drum(steel,ash,-7.13,12.74,-9.38,1.93,.47,'x')
   screw(b,-4.67,8.96,-5.66,'x',.83)
-  b.drum(glow,0xff3122,0,14.63,-8.8,.24,.24)
   for(let side of [-1,1]){
     b.box(polymer,black,side*4.49,4.45,10.14,2.59,1.79,1.98,.21)
     for(let j=0;j<5;j++)b.box(steel,blue,side*(3.51+j*.5),4.43,11.14,.22,1.42,.24,.06)
@@ -772,6 +827,10 @@ function carbine(body,mag,mats) {
   for(let i=0;i<3;i++)b.box(steel,0x697074,-1.21+1.21*i,6.44,10.02,.74,.82,.26,.09)
   b.box(steel,black,0,4.64,10.27,4.06,2.47,1.84,.32)
   b.box(polymer,orange,0,4.89,11.2,1.89,.38,.19)
+  // A ceramic bezel and a smoked window just under the lens.
+  b.box(steel,0x997044,1.76,10.64,-1.88,2.61,2.05,.16,.08)
+  b.foil(polymer,0x0a1a18,1.76,10.64,-1.74,2.38,1.87)
+  panel(b)
   b.drum(steel,black,-4.52,-2.36,-17.84,.83,.5,'x')
 
   const glassMap=paint(256,256,(c,w,h)=>{
@@ -784,22 +843,18 @@ function carbine(body,mag,mats) {
     sheen.addColorStop(.93,'#71ddf4a0')
     sheen.addColorStop(1,'#ffb968dd')
     c.fillStyle=sheen;c.fillRect(0,0,w,h)
-    c.strokeStyle='#a2f6ebbe';c.lineWidth=2
-    for(let j=0;j<4;j++){
-      c.beginPath();c.arc(128,122,43,PI*(.5*j+.1),PI*(.5*j+.4));c.stroke()
-    }
     for(let j=0;j<313;j++){
       c.fillStyle='#d5edff59';c.fillRect(w*rnd(),h*rnd(),rnd()*3,rnd()*1.44)
     }
   })
   const glass=new T.Mesh(new T.PlaneGeometry(8.13,6.81),
-    new T.MeshBasicMaterial({map:glassMap,transparent:true,opacity:.65,depthWrite:false}))
+    prism(glassMap))
   body.add(glass);glass.position.set(0,14.48,-9.2)
   decal(body,'NYX  //  4','  01442B  +  0630',6.58,2.47,-4.74,-1.44,-14.82)
-  decal(body,'NYX  /  4','─   PRISM   ─',3.36,1.35,.43,10.77,-1.88,0)
+  decal(body,'NYX 4','─   PRISM   ─',2.22,1.33,-.84,10.71,-1.8,0)
   b.box(steel,ink,-5.44,16.63,-9.31,.19,1.69,5.41,.1)
   decal(body,'P 14','| ||| | ||',4.06,1.49,-5.74,16.69,-9.31)
-  for(let i=0;i<3;i++)b.box(polymer,orange,-2.36+i*.43,10.61,-1.87,.24,1.06,.13,0,0,0,-.29)
+  for(let i=0;i<2;i++)b.box(polymer,orange,-2.92+i*.4,10.61,-1.87,.23,1.03,.13,0,0,0,-.29)
   m.bake();return b
 }
 
@@ -1206,7 +1261,15 @@ function grasp(node,pivot,x,y,z,tilt=0,yaw=0,roll=0){
 }
 function reloadProps(body,mats,index){
   if(index===2)return null
-  if(index===1)return casing(body,mats,1)
+  if(index===1){
+    const piece=casing(body,mats,1)
+    // The second pickup moves with the first and disappears for odd counts.
+    const second=casing(piece,mats,1)
+    second.position.set(-2.86,-.61,.94)
+    second.rotation.set(.08,.05,-.14)
+    piece.userData.second=second
+    return piece
+  }
   const magazine=group(body), b=batch(magazine,mats)
   b.box(steel,blue,0,-8.8,1.6,4.47,11.2,5.24,.38,-.22)
   b.box(polymer,ink,0,-13.89,2.75,5.81,.92,8.3,.32,-.1)
@@ -1217,14 +1280,15 @@ function reloadProps(body,mats,index){
   return magazine
 }
 const grip=[vec(-4,-8,0),vec(-3,-5,-33),vec(-3,-4,-36)]
-function fingers(model,i,load,age,recoil,lag){
+function fingers(model,i,load,age,recoil,lag,ammo,reserve,loadStart,blend){
   const {anim,support,prop}=model
   const pivot=grip[i]
   if(i===0){
     const t=load*1.5
     const catchMag=beat(t,.01,.23,1,.8), drop=beat(t,.25,.55,.79,.57)
     const strike=beat(t,.88,1.045,1.4,1.17), snap=beat(t,1.045,1.122,1.207)
-    anim.position.z=4.34*recoil+4.96*snap
+    const stop=ammo===0?ease(age,0,.026)*(1-ease(t,1.11,1.204)):0
+    anim.position.z=Math.max(4.34*recoil,3.81*stop,4.96*snap)
     prop.visible=catchMag>0
     prop.position.set(-3.41*drop,-20.8*drop,3.4*drop)
     grasp(support,pivot,2.5*catchMag-3.41*drop-.9*strike,
@@ -1232,13 +1296,19 @@ function fingers(model,i,load,age,recoil,lag){
       1.8*catchMag+3.4*drop-2.11*strike+4.96*snap,
       -.19*catchMag-.061*lag,-.16*strike,-.29*catchMag-.31*strike-.052*lag)
   }else if(i===1){
-    const t=load*2.4
-    const fore=beat(age,.19,.35,.52,.39)+beat(t,1.67,1.91,2.12,1.96)
-    const reach=beat(t,.01,.28,1.72,1.48)
-    const feed=beat(t,.22,.44,.595,.46)+beat(t,.7,.91,1.07,.93)+beat(t,1.17,1.38,1.54,1.4)
+    const t=load*rookDuration
+    const fore=beat(age,.19,.35,.52,.39)+beat(t,1.67,1.91,2.12,1.96)*blend
+    const reach=beat(t,loadStart+.01,loadStart+.28,1.72,1.48)*blend
+    let feed=0,carrying=false
+    for(const at of pairTimes){
+      if(at<loadStart)continue
+      const u=t-at
+      feed+=beat(u,-.22,0,.16,.02)*blend
+      if(u>-.22&&u<0)carrying=true
+    }
     anim.position.z=fore*8.72
-    const carrying=t<.44||t>.7&&t<.91||t>1.17&&t<1.38
     prop.visible=carrying&&feed>.01&&feed<.98
+    prop.userData.second.visible=ammo<5&&reserve>1
     prop.position.set(-1.8+1.8*feed,-22+18*feed,2-6*feed)
     prop.scale.setScalar(ease(feed,.01,.14)*(1-ease(feed,.87,.98)))
     prop.rotation.set(.2-.2*feed,.17-.17*feed,.04)
@@ -1276,13 +1346,14 @@ export function makeView(camera) {
     const fixed=create(body,anim,mats)
     hand(body,mats,false,i,fixed)
     hand(support,mats,true,i)
-    const prop=reloadProps(body,mats,i)
+    const prop=reloadProps(body,mats,i),indicators=[]
     body.traverse(o=>{
       const small=mats.smallBatches.get(o.geometry)
       if(small)o.onBeforeRender=viewRanges(small)
+      for(const g of [o.geometry,small])if(g?.userData.lights)indicators.push(readout(g))
     })
     body.visible=false
-    return {body,anim,support,prop}
+    return {body,anim,support,prop,indicators,lastCount:-1}
   })
   const fx=effects(camera,mats), flare=fireball(root)
   const light=new T.PointLight(0xffab4d,0,1.28,1.8)
@@ -1294,12 +1365,12 @@ export function makeView(camera) {
   })
   let fast
   let mx=0,my=0,phase=0,prevKick=0,prevId,age=2,previous=-1,lastTime=-1,side=0
-  let tailAge=2,tailSide=0
+  let tailAge=2,tailSide=0,study=0,studyTurn=0
   let lateral=0,forward=0,followX=0,followZ=0,air=0,breath=0,exertion=0,sprint=0
   const damp=T.MathUtils.damp
   const muzzle=vec(),ndc=vec()
   function update({low=false,index=0,time=0,dt=.016,move=0,run=0,aim=0,kick=0,reload=0,swap=0,holster=0,flash=0,fireId,lookX=0,lookY=0,shove=0,heal=0,
-    airborne=false,landing=0,stamina=100,stride,strafe=0,advancing=0,climate,torch=false}) {
+    ammo,reserve=0,inspect=0,loadStart=0,returning=0,dry=0,airborne=false,landing=0,stamina=100,stride,strafe=0,advancing=0,climate,torch=false}) {
     if(fast!==low){
       fast=low
       for(const b of batches){
@@ -1310,14 +1381,20 @@ export function makeView(camera) {
       }
     }
     const [x,y,z,yaw,pitch,sight,barrelY,barrelZ]=pose[index]
+    const model=models[index]
+    ammo??=[12,6,30][index]
+    if(model.lastCount!==ammo){
+      for(const update of model.indicators)update(index,ammo)
+      model.lastCount=ammo
+    }
     if(time<lastTime){
-      fx.clear();prevId=undefined;age=tailAge=2;mx=my=phase=0
+      fx.clear();study=studyTurn=0;prevId=undefined;age=tailAge=2;mx=my=phase=0
       lateral=forward=followX=followZ=air=breath=exertion=sprint=0
     }
     if(index!==previous){
       if(previous>=0)models[previous].body.visible=false
       models[index].body.visible=true
-      age=tailAge=2
+      age=tailAge=2;study=studyTurn=0
     }
     const event=fireId==null?kick>prevKick&&kick>.1:fireId!==prevId&&(prevId!=null||flash>0)
     age+=dt;tailAge+=dt
@@ -1356,11 +1433,15 @@ export function makeView(camera) {
     const lower=stow+draw
     const impact=Math.sin(PI*clamp((1-shove)*1.3))
     const recover=Math.sin(PI*shove),aid=Math.sin(PI*heal)
-    const load=beat(reload,0,.235,1,.773)
+    const blend=returning?ease(returning,0,cancelTime):1
+    const begin=loadStart/rookDuration
+    const load=beat(reload,begin,begin+(index===1?.145:.235),1,.773)*blend
     const reloadRock=Math.sin(PI*reload*2)*load
-    const cycle=index===0?beat(reload,.37,.54,.63)+beat(reload,.68,.78,.87):
-      index===1?beat(reload,.086,.187,.27)+beat(reload,.29,.382,.45)+beat(reload,.48,.575,.68):
-      beat(reload,.46,.56,.66)+beat(reload,.67,.76,.85)
+    let cycle=index===0?beat(reload,.37,.54,.63)+beat(reload,.68,.78,.87):
+      index===2?beat(reload,.46,.56,.66)+beat(reload,.67,.76,.85):0
+    if(index===1&&reload)for(const at of pairTimes){
+      if(at>loadStart)cycle+=beat(reload*rookDuration-at,-.21,0,.19)*blend
+    }
     const anim=motion[index],t=age/anim.duration,u=tailAge/anim.duration
     const weight=(1-load)*(1-.43*aim)
     const travel=(push(t)+push(u))*weight
@@ -1389,7 +1470,27 @@ export function makeView(camera) {
         -.655*draw+.46*stow+.064*drawSettle+.22*run+free*(stepX*.025-.025*lateral-.034*lagX+.017*air)-.041*pump+.009*sway,
       'YXZ'
     )
-    fingers(models[index],index,reload,age,slide,brace)
+    // Inspection is a presentation gesture, never an input lock. Rotate
+    // around the held model, then catch the light on the return stroke.
+    if(inspect>0){
+      const phase=inspectTime-inspect
+      study=beat(phase,0,.49,inspectTime,inspectTime-.48)
+      studyTurn=beat(phase,.53,1.32,2.37,1.66)
+    }else study=event?0:Math.max(0,study-dt*9)
+    if(study){
+      const turn=studyTurn
+      root.position.x+=study*([-1.3,2.8,1.3][index]-turn*2.93)*.01*spread
+      root.position.y+=study*([7.3,8.1,7.33][index]+turn*1.06)*.01
+      root.position.z-=study*([-.7,17,19][index]+turn*1.7)*.01
+      root.rotation.x+=study*(-.03+.089*turn)
+      root.rotation.y+=study*([.91,.735,.79][index]-.25*turn)
+      root.rotation.z+=study*(-.37+.58*turn)
+    }
+    if(dry){
+      const snap=beat(1-dry,0,.21,1)
+      root.rotation.x+=snap*.013;root.position.z+=snap*.0026
+    }
+    fingers(model,index,reload,age,slide,brace,ammo,reserve,loadStart,blend)
     root.updateMatrix()
     muzzle.set(0,barrelY,barrelZ).applyMatrix4(root.matrix)
     if(event)fx.emit(muzzle,index)

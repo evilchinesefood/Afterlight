@@ -103,4 +103,82 @@ try{
    assert.deepEqual(row.events,row.q==='high'?['world','model','flash']:['model','world','flash'])
  }
  console.log('Model, world and transparent effects order passed for all guns on both presets')
+ const action=await page.evaluate(()=>{
+   const {reset,unlock,change,tick,pressed,trigger,draw,look,opts,renderer:r,audio}=lab
+   const step=(n=1,dt=1/60)=>{for(let i=0;i<n;i++)tick(dt)}
+   const equip=i=>{reset();unlock();change(i);step(40);look(0,1.1)}
+   const tap=()=>{trigger(true);trigger(false);step()}
+   const key=code=>{pressed.add(code);step()}
+   const count=()=>[lab.state.mag[1],lab.state.reserve[1]]
+   const cues=[],play=audio.play
+   audio.play=(name,...args)=>{
+     if(name==='reload')cues.push(args)
+     play(name,...args)
+   }
+   equip(1);lab.state.mag[1]=0;key('KeyR')
+   step(25)
+   const stages=[count()]
+   step(2);stages.push(count())
+   step(28);stages.push(count())
+   tap()
+   const cancelling=lab.state.returning
+   step(8);stages.push(count())
+   const cancelled=!lab.state.loading
+   step(65);stages.push(count())
+   key('KeyR');step(29);stages.push(count())
+   change(0);step(45);stages.push(count())
+   change(1);step(39);key('KeyR');step(90);stages.push(count())
+   equip(1);lab.state.mag[1]=0;lab.state.reserve[1]=3
+   key('KeyR')
+   for(let i=0;i<20;i++)step(1,.1)
+   stages.push(count())
+   audio.play=play
+
+   const rows=[],render=r.render
+   let marks
+   r.render=function(scene,camera){
+     if(camera.isPerspectiveCamera&&camera!==lab.camera)scene.traverseVisible(o=>{
+       const g=o.geometry
+       if(!g?.userData.lights||!o.layers.test(camera.layers))return
+       marks=g.userData.lights.map(([index])=>g.attributes.color.getY(index))
+     })
+     return render.call(this,scene,camera)
+   }
+   try{
+     for(const q of ['low','high']){
+       opts.quality=q
+       for(let i=0;i<3;i++){
+         equip(i);draw(1/60,0)
+         const full=marks?.slice(),programs=r.info.programs.length
+         key('KeyX');step(25);draw(1/60,0)
+         const inspecting=lab.state.inspect>0
+         const initial=lab.state.mag[i]
+         tap();draw(1/60,0)
+         const fired=lab.state.mag[i]===initial-1&&!lab.state.inspect
+         const unchanged=programs===r.info.programs.length
+         if(!unchanged)console.error('new programs',q,i,JSON.stringify(r.info.programs.slice(programs).map(p=>[p.name,p.type,p.cacheKey.slice(0,85)])))
+         const after=marks?.slice()
+         lab.state.mag[i]=0;step(52);tap();draw(1/60,0)
+         const empty=marks?.slice()
+         const score=document.querySelector('.score').getBoundingClientRect()
+         const ammo=document.querySelector('.ammo').getBoundingClientRect()
+         rows.push({q,i,inspecting,fired,unchanged,full,after,empty,dry:lab.state.dry>0,overlay:score.width<innerWidth*.5&&ammo.height<innerHeight*.4})
+       }
+     }
+   }finally{r.render=render}
+   return {rows,stages,cues,cancelling,cancelled}
+ })
+ assert.deepEqual(action.stages,[[0,99],[2,97],[4,95],[3,95],[3,95],[5,93],[5,93],[6,92],[3,0]])
+ assert.ok(action.cancelling&&action.cancelled)
+ assert.deepEqual(action.cues.slice(0,4).map(a=>a[2]),[0,.47,.94,.47])
+ for(const row of action.rows){
+   const name=row.q+' model '+row.i
+   assert.ok(row.inspecting&&row.fired&&row.dry,name+' short inspection, interruption and empty click')
+   assert.ok(row.overlay,name+' HUD fits')
+   assert.ok(row.unchanged,name+' no synchronous first-shot program creation')
+   assert.equal(row.full.length,[12,6,14][row.i],name+' readout has all its segments')
+   assert.notDeepEqual(row.full,row.after,name+' ammunition indicators')
+   assert.ok(row.empty.every(g=>g<.2),name+' empty warning')
+ }
+ console.log('Rook partial reloads, interruption, audio offsets, warm effects, inspections, live model readouts and HUD passed')
 }finally{await browser.close()}

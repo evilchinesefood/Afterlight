@@ -5,7 +5,7 @@ import * as T from 'three'
 function roadSheet(r){
   const canvas=document.createElement('canvas')
   canvas.width=2048;canvas.height=1024
-  const g=canvas.getContext('2d')
+  const g=canvas.getContext('2d',{willReadFrequently:true})
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
   const text=(s,x,y,n,c='#f9f6d9',w=472)=>{
     g.fillStyle=c;g.font='bold '+n+'px Arial, sans-serif'

@@ -229,9 +229,12 @@ function impactEffects(scene){
  const normal=new V(),temp=new V(),vel=new V(),rot=new T.Quaternion(),hot=new T.Color(8,2.26,.17)
  const range=(a,b)=>a+r()*(b-a)
  const batches=[]
- function instanced(name,geo,mat,max){
+ function instanced(name,geo,mat,max,colored=true){
   const o=new T.InstancedMesh(geo,mat,max)
   o.name=name;o.frustumCulled=false;o.count=0;o.visible=false
+  // These effects normally receive their first color on impact. Allocate
+  // it up front so the program linked while loading matches the live draw.
+  if(colored)o.instanceColor=new T.InstancedBufferAttribute(new Float32Array(max*3),3).setUsage(T.DynamicDrawUsage)
   o.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(o);batches.push(o)
   return o
@@ -256,7 +259,7 @@ function impactEffects(scene){
  const solid=instanced('Chips and splinters',geo,new T.MeshLambertMaterial({flatShading:true}),440)
  const glass=instanced('Window shards',new T.TetrahedronGeometry(1),
    new T.MeshPhongMaterial({color:0xc0dde6,emissive:0x325162,transparent:true,opacity:.63,
-    depthWrite:false,specular:0xffffff,shininess:15,flatShading:true}),440)
+    depthWrite:false,specular:0xffffff,shininess:15,flatShading:true}),440,false)
  // Camera-facing, tapered streaks. The incandescent core contracts as it cools.
  const spark=instanced('Hot fragments',new T.PlaneGeometry(),new T.ShaderMaterial({
   transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,

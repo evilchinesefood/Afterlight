@@ -8,7 +8,7 @@ const accents=[0xf7b83c,0x61deff,0xe98043,0xb0debc,0xff6460,0xa9f668]
 function atlas(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=512
-  const g=canvas.getContext('2d')
+  const g=canvas.getContext('2d',{willReadFrequently:true})
   g.fillStyle='#fff';g.fillRect(0,0,512,512)
   let seed=6821
   const rand=()=>((seed=seed*16807%2147483647)/2147483647)

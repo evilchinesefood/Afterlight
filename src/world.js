@@ -1,3 +1,4 @@
+import {makeOcclusion} from './occlusion'
 import {visibleFaces} from './visibility'
 import {camps} from "./camps"
 import {east} from './east'
@@ -11,7 +12,7 @@ import {wetRoad} from './wet'
 import {street} from './street'
 const V=T.Vector3, PI=Math.PI
 export function texture(size,draw){
- const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size)
+ const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d',{willReadFrequently:true}),size)
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 }
 // Bake static surfaces in spatial batches. Each breakable owns ranges of indices
@@ -34,7 +35,7 @@ function batcher(scene){
      const inView=frustum.intersectsBox(box)
      mesh.visible=shadow||inView
      if(batch.filter){
-       if(shadow||inView)batch.filter(camera,renderer.domElement.height,scene.userData.fast,inView)
+       if(shadow||inView)batch.filter(camera,renderer.domElement.height,scene.userData.fast,inView,scene.userData.occlusion)
        if(!shadow&&!mesh.geometry.drawRange.count)mesh.visible=false
      }else if(detail&&mesh.visible){
        const geo=mesh.geometry
@@ -355,6 +356,7 @@ export function createWorld(scene){
  }
  east(ctx);furnishEast(ctx);highway(ctx)
  ctx.camps=camps(ctx)
+ scene.userData.occlusion=makeOcclusion(ctx.boxes)
  bake(forest(ctx))
  return ctx
 }

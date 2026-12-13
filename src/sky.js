@@ -76,9 +76,19 @@ export function sky(scene,sun,skyLight){
  const horizon=scene.fog.color,zenith=new T.Color()
  const uniforms={field:{value:weatherMap()},horizon:{value:horizon},zenith:{value:zenith},axis:{value:axis},
    clock:{value:0},night:{value:0},dusk:{value:0},rain:{value:0},bolt:{value:0}}
- const dome=new T.Mesh(new T.SphereGeometry(201,24,12),new T.ShaderMaterial({
-   uniforms,side:T.BackSide,depthWrite:false,
-   vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ // Interpolate the ray itself across the viewport. The camera rotation
+ // applies equally to the live view and the wider cached field of view.
+ const triangle=new T.BufferGeometry()
+ triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
+ const dome=new T.Mesh(triangle,new T.ShaderMaterial({
+   uniforms,depthWrite:false,
+   vertexShader:`
+     varying vec3 dir;
+     void main(){
+       vec2 slope=position.xy/vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+       dir=vec3(slope,-1.)*mat3(viewMatrix);
+       gl_Position=vec4(position.xy,1.,1.);
+     }`,
    fragmentShader:skyFragment
  }))
  dome.layers.set(1);dome.frustumCulled=false;dome.renderOrder=1000;scene.add(dome)
@@ -108,8 +118,6 @@ export function sky(scene,sun,skyLight){
    scene.fog.density=(balanced?.019:low?.025:.0147)+fog*.014+rain*.004+night*.002
    uniforms.clock.value=state.time;uniforms.dusk.value=dusk;uniforms.night.value=night
    uniforms.rain.value=rain;uniforms.bolt.value=lightning
-   dome.position.copy(camera.position)
-   dome.scale.setScalar(balanced?.43:low?.273:1)
    sun.color.copy(C.noon).lerp(C.gold,evening).lerp(C.copper,dusk).lerp(C.silver,night)
    sun.intensity=(1-night)*(2.3+day*1.67)*clear+night*(.86-rain*.22)+lightning*3.1
    sun.shadow.intensity=.95-.17*rain-.12*night

@@ -8,7 +8,7 @@ export function havens(ctx){
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  function canvas(w,h,paint){
    const c=document.createElement('canvas')
-   c.width=w;c.height=h;paint(c.getContext('2d'))
+   c.width=w;c.height=h;paint(c.getContext('2d',{willReadFrequently:true}))
    const t=new T.CanvasTexture(c)
    t.colorSpace=T.SRGBColorSpace
    return t

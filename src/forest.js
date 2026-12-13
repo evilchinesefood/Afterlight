@@ -238,18 +238,15 @@ function batch(scene,geometry,material,entries,radius,shadow,
     // Let opaque leaves and bark reject the fragments behind them.
     if(!material.transparent)nearby.sort((a,b)=>a.distance-b.distance)
   }
-  const uploaded=[]
-  function show(frustum,eye) {
+  const uploaded=[],offscreen=[]
+  let inView=0
+  // On a shadow refresh, upload one list. Camera-visible instances form
+  // its prefix. Keep offscreen casters for the light only, so a refresh
+  // does not submit the rest of the forest to the camera as well.
+  if(shadow)mesh.onAfterShadow=()=>{mesh.count=inView}
+  function show(frustum,eye,light) {
     let count=0,first=capacity,last=-1
-    for(const entry of nearby){
-      if(frustum){
-        sphere.center.set(entry.bx,entry.by,entry.bz)
-        // Cover small camera changes, lateral steps, and moving foliage.
-        const pad=.7+.05*eye.distanceTo(sphere.center)
-        sphere.radius=entry.radius+pad
-        if(!frustum.intersectsSphere(sphere))continue
-        if(tall&&!frustum.intersectsBox(box.copy(entry.box).expandByScalar(pad+.05*entry.radius)))continue
-      }
+    function write(entry){
       if(uploaded[count]!==entry){
         first=Math.min(first,count);last=count
         uploaded[count]=entry
@@ -258,6 +255,19 @@ function batch(scene,geometry,material,entries,radius,shadow,
       }
       count++
     }
+    offscreen.length=0
+    for(const entry of nearby){
+      sphere.center.set(entry.bx,entry.by,entry.bz)
+      // Include camera translation, rotation and the wind displacement.
+      const pad=.7+.05*eye.distanceTo(sphere.center)
+      sphere.radius=entry.radius+pad
+      if(frustum.intersectsSphere(sphere)&&
+          (!tall||frustum.intersectsBox(box.copy(entry.box).expandByScalar(pad+.05*entry.radius)))){
+        write(entry)
+      }else if(light&&shadow&&light.intersectsSphere(sphere))offscreen.push(entry)
+    }
+    inView=count
+    for(const entry of offscreen)write(entry)
     mesh.count=count
     mesh.visible=count!==0
     if(last<first)return
@@ -562,6 +572,7 @@ export function forest(ctx) {
   sets.push(batch(ctx.scene,plantMesh(r,true),foliage,shrubs,54,true))
   const rock=new T.IcosahedronGeometry(1,1)
   sets.push(batch(ctx.scene,rock,stone,boulders,54,true,{minSize:.012}))
+  const sun=ctx.scene.children.find(o=>o.isDirectionalLight&&o.castShadow)
   let px=1e4,pz=1e4,fast,wide=0,tall=0
   const eye=v(0,0,0),facing=new T.Quaternion()
   return function refresh(camera,frustum,shadow) {
@@ -575,7 +586,11 @@ export function forest(ctx) {
     }else if(!shadow&&eye.distanceToSquared(camera.position)<.25&&
       Math.abs(facing.dot(camera.quaternion))>.9997&&proj[0]>=wide&&proj[5]>=tall)return
     eye.copy(camera.position);facing.copy(camera.quaternion)
-    wide=shadow?Infinity:proj[0];tall=proj[5]
-    for(const set of sets)set.show(shadow?null:frustum,eye)
+    wide=proj[0];tall=proj[5]
+    // Three updates this same orthographic frustum just before drawing
+    // the shadow atlas. Prepare it now to skip distant offscreen casters.
+    if(shadow)sun.shadow.updateMatrices(sun)
+    const light=shadow&&sun.shadow.getFrustum()
+    for(const set of sets)set.show(frustum,eye,light)
   }
 }

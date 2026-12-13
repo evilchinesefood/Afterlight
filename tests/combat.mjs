@@ -12,7 +12,7 @@ try{
    const wait=()=>new Promise(requestAnimationFrame)
    let hits=[]
    const play=audio.play
-   audio.play=(s,i,p)=>{hits.push([s,i]);play(s,i,p)}
+   audio.play=(s,...args)=>{hits.push([s,args[0]]);play(s,...args)}
    reset();unlock()
    game.start()
    // Warm shader compilation and audio buffers.

@@ -64,14 +64,17 @@ export function visibleFaces(mesh,detail){
  const origin=new T.Vector3(),orientation=new T.Quaternion()
  const forward=new T.Vector3(),right=forward.clone(),up=forward.clone()
  let aspect=0,far=0
- let visible=0,preset
- function update(camera,height,fast,inView){
+ let visible=0,preset,previous
+ function update(camera,height,fast,inView,occlusion){
    if(!inView){visible=0;version=-1;g.setDrawRange(0,0);return}
    const eye=camera.position,rot=camera.quaternion
    const focal=height*camera.projectionMatrix.elements[5]*.5
-   if(version===ib.version&&preset===fast&&origin.distanceToSquared(eye)<.16&&
+   if(previous===occlusion&&version===ib.version&&preset===fast&&origin.distanceToSquared(eye)<.16&&
        Math.abs(rot.dot(orientation))>.99955&&pixels===focal&&aspect===camera.aspect&&far===camera.far)return
-   preset=fast
+   previous=occlusion;preset=fast
+   // Shared across batches. Prepare only when the index list changes.
+   occlusion?.prepare(eye,camera.far)
+   const hidden=occlusion?.hidden,hiddenFace=occlusion?.hiddenFace
    origin.copy(eye);orientation.copy(rot);pixels=focal;aspect=camera.aspect;far=camera.far
    forward.set(0,0,-1).applyQuaternion(rot)
    right.set(1,0,0).applyQuaternion(rot);up.set(0,1,0).applyQuaternion(rot)
@@ -92,6 +95,7 @@ export function visibleFaces(mesh,detail){
      if(depth < -pad||depth>far+pad||
         Math.abs(right.x*x+right.y*y+right.z*z)>w*depth+sx*pad||
         Math.abs(up.x*x+up.y*y+up.z*z)>h*depth+sy*pad)continue
+     if(hidden&&hidden(x,y,z,r))continue
      for(let k=runs[i];k<end;src+=data[k+9],k+=10){
        const facing=eye.x*data[k+4]+eye.y*data[k+5]+eye.z*data[k+6]-data[k+7]+.41
        if(single&&facing<0)continue
@@ -110,6 +114,7 @@ export function visibleFaces(mesh,detail){
        // is reused. Bound each depth from below and retain long thin bars.
        const close=depth-pad
        if(single&&r<1.4&&close>0&&facing*data[k+8]<limit*.5*close*close*close)continue
+       if(hiddenFace&&hiddenFace(x,y,z,p,indices,src,data[k+9]))continue
        for(let j=0;j<data[k+9];j++)buffer[dst++]=indices[src+j]
      }
    }

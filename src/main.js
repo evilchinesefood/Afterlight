@@ -1,7 +1,7 @@
 import {loadSlot,forget,record} from './saves'
 import './style.css'
-import {createElement,Play,Settings,Keyboard,MapPin,Volume2,VolumeX,Maximize,Minimize,X,LogOut,Users,Skull,Clock,Plus,BriefcaseMedical,Diamond} from 'lucide'
-const icons={play:Play,settings:Settings,keys:Keyboard,pin:MapPin,expand:Maximize,close:X,exit:LogOut,credits:Users,skull:Skull,clock:Clock,cross:Plus,kit:BriefcaseMedical,target:Diamond}
+import {createElement,Play,Settings,Keyboard,MapPin,Volume2,VolumeX,Maximize,Minimize,X,LogOut,Users,Skull,Clock,Plus,BriefcaseMedical,Diamond,ArrowUpRight} from 'lucide'
+const icons={play:Play,settings:Settings,keys:Keyboard,pin:MapPin,expand:Maximize,close:X,exit:LogOut,credits:Users,skull:Skull,clock:Clock,cross:Plus,kit:BriefcaseMedical,target:Diamond,arrow:ArrowUpRight}
 export const $=id=>document.getElementById(id)
 for(const i of document.querySelectorAll('[data-i]')) i.replaceWith(createElement(icons[i.dataset.i]))
 const rnd=Math.random
@@ -29,7 +29,7 @@ for(let i=0;i<74;i++){
  b.style.cssText='left:'+rnd()*96+'%;top:'+(42+rnd()*87)+'%;width:'+s+'px;height:'+s*.65+'px;animation-duration:'+(6+rnd()*13)+'s;animation-delay:-'+rnd()*20+'s'
  $('sparks').append(b)
 }
-$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1 2 3 / Wheel'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Barricade / remove','B'],['Backpack / eat','I / Q'],['Rest at safehouse','G'],['Enter / exit truck','V'],['Drive / brake','WASD / Space'],['Save run','K'],['Dialogue','1 / 2 / 3'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
+$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1 2 3 / Wheel'],['Inspect','X'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Barricade / remove','B'],['Backpack / eat','I / Q'],['Rest at safehouse','G'],['Enter / exit truck','V'],['Drive / brake','WASD / Space'],['Save run','K'],['Dialogue','1 / 2 / 3'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
 let saved={}
 try{saved=JSON.parse(localStorage.afterlight||"{}")}catch{}
 const opts=Object.assign({volume:65,sens:80,quality:'auto',showfps:false,muted:false},saved)
@@ -60,6 +60,7 @@ $('fresh').onclick=()=>{
  forget(opts.mode);select(opts.mode);play()
 }
 if(profiling){
+ $('device-test').hidden=true
  opts.mode='extract'
  $('modes').hidden=$('controls').hidden=true
  $('tag').textContent='Greyhaven   /   Performance test'
@@ -114,6 +115,7 @@ function menu(stop,win=false){
  $('menu').className='session';$('menu').hidden=false;$('hud').hidden=true
  $('title').hidden=$('credits').hidden=true
  $('result').hidden=$('exit').hidden=false
+ $('device-test').hidden=true
  $('status').textContent=game.zone()
  const ending=win&&game.ending
  $('summary').textContent=ending?ending[0]:stop?(win?'Evacuated':'You died'):'Paused'
@@ -132,6 +134,7 @@ async function play(){
  if(!profiling)$('world').requestPointerLock?.()?.catch(()=>{})
  const firstLaunch=!game
  if(firstLaunch){
+  $('menu').hidden=true
   $('loading').hidden=false
   try{
    const [{makeAudio},{createGame}]=await Promise.all([import('./audio.js'),import('./game.js')])

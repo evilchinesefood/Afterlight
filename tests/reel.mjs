@@ -1,24 +1,26 @@
 // Scripted in-engine capture. Use a simulation clock so slow software WebGL
 // cannot stretch animation or move a transient away from its sound cue.
 import fs from 'node:fs'
+import assert from 'node:assert/strict'
 import {enter} from './play.mjs'
 const folder=process.env.OUT||'/tmp/afterlight-frames',draft=process.env.DRAFT==='1'
-const fps=30,seconds=20
+const fps=30,seconds=27
 fs.mkdirSync(folder,{recursive:true})
 const {page,browser}=await enter(draft?768:1280,draft?432:720)
 try{
 await page.evaluate(async({fps,seconds,draft})=>{
  const {audio,horde,camera,pressed,keys,trigger,look,tick,draw,reset,unlock,change}=lab
  await document.fonts.ready
- const rnd=Math.random
  let seed=8421
  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  let clock=0
+ // Advance wind on the capture clock as well.
+ performance.now=()=>clock*1000/60
  const events=[]
- for(const name of ['play','update']){
+ for(const name of ['play','update','cancelReload']){
    const method=audio[name]
    audio[name]=(...args)=>{
-     if(name==='play'||clock%4===0)events.push([clock/60,name,...args])
+     if(name!=='update'||clock%4===0)events.push([clock/60,name,...args])
      method(...args)
    }
  }
@@ -47,41 +49,61 @@ await page.evaluate(async({fps,seconds,draft})=>{
  }
  function playFrame(frame){
    clock=frame
-   const t=frame/60
-   if(frame===0)arrange(0,14,0,[[-.88,8,.86],[1.06,9.4,.99],[-.32,12.65,2.07],[1.5,19,1]])
-   if(frame===360){arrange(-18,4.5,PI,[[.06,7,.79],[1.12,11,1.24]]);change(1)}
-   if(frame===750){arrange(0,-87,0,[[-1.85,9,1.06],[1.41,10,1.38],[.09,14,1.2],[2.2,17,1.32],[-2.3,19,.93]]);change(2)}
-   let goal=[0,-.045]
-   if(t<6){
-    if(t>.48&&t<1.28)goal=[.49,-.135]
-    else if(t>=1.28&&t<2.23)goal=track(0,1.19)
-    else if(t>=2.23&&t<3.28)goal=track(1,1.22)
-    else if(t>=3.28)goal=[.045*sin(t*3),-.035]
-   }else if(t<12.5){
-    goal=[PI-.03*cos(t*2),-.055]
-    if(t>=7.4&&t<9.14)goal=track(0,1.21)
-    if(t>=9.14)goal=[PI+.066*sin(t*2),-.097]
-   }else{
-    goal=[-.20,-.017]
-    if(t>13.46&&t<14.67)goal=track(1,1.16)
-    if(t>=14.67&&t<15.71)goal=track(0,1.16)
-    if(t>=15.71&&t<18.25)goal=[-.17+.093*Math.sin(t*2),.01]
-    if(t>=18.25)goal=track(2,1.25)
+   const scene=Math.floor(frame/540),u=frame%540,t=u/60
+   if(!u){
+     lab.setAim(false)
+     if(scene===0)arrange(0,14,0,[[-1.08,9.5,.78],[1.24,10.9,.86],[-.32,16,1.21],[1.6,20,1]])
+     if(scene===1){
+       arrange(-18,4.5,PI,[[.24,9.5,.73],[-1.4,12,1.07],[1.73,15,1.08],[.34,18.4,1.61]])
+       lab.state.mag[1]=2
+       change(1)
+     }
+     if(scene===2){
+       arrange(0,-87,0,[[-1.68,10.7,.85],[1.41,12,.96],[.09,16,1.07],[2.2,18,1.13],[-2.3,19,.91]])
+       change(2)
+     }
    }
-   if([0,360,750].includes(frame)){a=goal[0];b=goal[1]}
-   let dx=Math.atan2(sin(goal[0]-a),cos(goal[0]-a))
+   if(u===49)pressed.add('KeyX')
+   let goal=[.064*sin(t*2),-.025]
+   if(scene===0){
+     if(t>=3&&t<4.1)goal=track(0,1.24)
+     else if(t>=4.1&&t<5.26)goal=track(1,1.27)
+     else if(t>=5.26&&t<7.5)goal=[.16*sin(t*1.67),-.085]
+     else if(t>=7.5)goal=track(2,1.23)
+   }else if(scene===1){
+     goal=[PI-.05*cos(t*2),-.046]
+     if(t>=3.1&&t<3.96)goal=track(0,1.21)
+     else if(t>=3.96&&t<4.73)goal=track(1,1.23)
+     else if(t>=4.73&&t<5.52)goal=[PI+.12*sin(t*2),-.089]
+     else if(t>=5.52&&t<6.43)goal=track(2,1.24)
+     else if(t>=6.43&&t<8.34)goal=[PI+.16*sin(t*2),-.086]
+     else if(t>=8.34)goal=track(3,1.26)
+   }else{
+     goal=[-.133+.064*sin(t*2),-.017]
+     if(t>=3&&t<4.22)goal=track(1,1.23)
+     else if(t>=4.22&&t<5.12)goal=track(0,1.24)
+     else if(t>=5.12&&t<7.19)goal=[-.133+.095*sin(t*2),-.04]
+     else if(t>=7.19)goal=track(2,1.21)
+     lab.setAim(t>=3.34&&t<5.04)
+   }
+   if(!u){a=goal[0];b=goal[1]}
+   const dx=Math.atan2(sin(goal[0]-a),cos(goal[0]-a))
    a+=dx*.16;b+=(goal[1]-b)*.16
    look(a,b)
-   if(frame===4||frame===769)keys.add('KeyW')
-   if(frame===24||frame===795)keys.clear()
-   trigger([65,104,125,157,181,203,429,502].includes(frame)||
-     (frame>=846&&frame<869)||(frame>=906&&frame<933)||(frame>=1120&&frame<1144))
-   if([543,949].includes(frame))pressed.add('KeyR')
+   if(!u)keys.add('KeyW')
+   if(u===31)keys.clear()
+   trigger(scene===0?[211,230,266,286,307,331,478,501].includes(u):
+     scene===1?[216,266,356,523].includes(u):
+     u>=221&&u<244||u>=274&&u<295||u>=451&&u<477)
+   if(scene===1&&(u===282||u===383)||scene===2&&u===312)pressed.add('KeyR')
    tick(1/60)
+   // Losing window focus pauses the game. Reject incomplete takes even
+   // when the captured audio includes the initial inspection cue.
+   if(u>=49&&u<200&&!(lab.state.inspect>0))throw Error('Interrupted inspection in scene '+scene+' at tick '+u)
  }
  let a=0,b=0
  function hud(t){
-   const {index,mag,loading,holster,swap}=lab.state
+   const {index,mag,loading,holster,swap,inspect,returning}=lab.state
    const color='#ffb13f',paper='#fff5e2'
    const title=(s,x,y,font,fill=paper,align='left')=>{
      g.font=font;g.fillStyle=fill;g.textAlign=align;g.fillText(s,x,y)
@@ -93,15 +115,16 @@ await page.evaluate(async({fps,seconds,draft})=>{
    g.save()
    g.shadowBlur=6;g.shadowColor='black';g.shadowOffsetY=1
    title('AFTERLIGHT',46,57,'26px Anton')
-   title(' /   '+['MAIN STREET','WESTERN ARMS','NORTH FOREST'][t<6?0:t<12.5?1:2],160,54,'500 15px "IBM Plex Mono"',color)
-   title('IN-ENGINE CAPTURE   /   FIREFIGHT',1234,54,'500 14px "IBM Plex Mono"',paper,'right')
+   title(' /   '+['MAIN STREET','WESTERN ARMS','NORTH FOREST'][Math.floor(t/9)],160,54,'500 15px "IBM Plex Mono"',color)
+   title('IN-ENGINE CAPTURE   /   CLOSE QUARTERS',1234,54,'500 14px "IBM Plex Mono"',paper,'right')
    title(['01    /    PISTOL','02    /    SHOTGUN','03    /    CARBINE'][index],46,608,'500 16px "IBM Plex Mono"',color)
    title(['V09 VALE','ROOK 12','NYX 4'][index],44,674,'56px Anton')
-   const amt=loading?'RELOADING':holster||swap?'DRAWING':index===2?'AUTO':''
+   const amt=inspect?'X   /   INSPECT':returning?'RETURN':loading?'RELOADING':holster||swap?'DRAWING':index===2?'AUTO':''
    title(amt,1234,611,'700 19px "Barlow Condensed"',color,'right')
    title(String(mag[index]).padStart(2,'0'),1234,675,'54px Anton',paper,'right')
    g.fillStyle=color;g.fillRect(1156,685,78*mag[index]/[12,6,30][index],3)
-   if(!(holster||swap||loading)){
+   if(!(holster||swap||loading||inspect)){
+     g.globalAlpha=+document.getElementById('crosshair').style.opacity
      g.fillStyle=paper
      const gap=parseFloat(document.getElementById('crosshair').style.getPropertyValue('--gap'))
      g.translate(640,360)
@@ -123,10 +146,11 @@ await page.evaluate(async({fps,seconds,draft})=>{
    }
    g.restore()
  }
+ let last=-1
  window.sample=(i,show)=>{
    for(let n=0;n<60/fps;n++)playFrame(i*(60/fps)+n)
    if(show){
-    draw(1/fps)
+    draw((i-last)/fps);last=i
     hud(i/fps)
     return c.toDataURL('image/jpeg',draft?.88:.955).split(',')[1]
    }
@@ -134,12 +158,16 @@ await page.evaluate(async({fps,seconds,draft})=>{
 }, {fps,seconds,draft})
 const start=Date.now()
 for(let i=0;i<seconds*fps;i++){
- const show=!draft||i%10===0||[33,34,53,215,216,217,220,252,425,426,428].includes(i)
+ const show=!draft||i%10===0||[106,133,154,378,401,432,436,450,458,581,597,616,631].includes(i)
  const jpg=await page.evaluate(([i,show])=>window.sample(i,show),[i,show])
  if(jpg)fs.writeFileSync(folder+'/'+String(i).padStart(4,'0')+'.jpg',Buffer.from(jpg,'base64'))
  if(i%30===0)console.log(i,((Date.now()-start)/1000).toFixed(1))
 }
-let log=await page.evaluate(()=>events)
+const log=await page.evaluate(()=>events)
+for(const action of ['shot','reload','inspect']){
+ for(const item of [0,1,2])assert.ok(log.some(e=>e[2]===action&&e[3]===item),action+' missing on '+item)
+}
+assert.ok(log.some(e=>e[1]==='cancelReload'&&e[0]>9&&e[0]<18),'Missing reload interruption')
 fs.writeFileSync(folder+'/events.json',JSON.stringify(log))
-console.log(log.filter(e=>e[1]==='play').map(e=>[e[0].toFixed(2),e[2],String(e[3]).slice(0,5)].join(' ')).join('\n'))
+console.log(log.filter(e=>e[1]!=='update').map(e=>[e[0].toFixed(2),e[2],String(e[3]).slice(0,5)].join(' ')).join('\n'))
 }finally{await browser.close()}

@@ -11,7 +11,7 @@ try{
  await page.goto(process.env.GAME_URL||'http://127.0.0.1:3000/')
  const file=await page.evaluate(async events=>{
   const {makeAudio}=await import('/src/audio.js')
-  const rate=48000,ctx=new OfflineAudioContext(2,rate*20,rate)
+  const rate=48000,ctx=new OfflineAudioContext(2,rate*27,rate)
   const audio=makeAudio(ctx)
   audio.start();await audio.ready;audio.volume(.98)
   const grouped=new Map()

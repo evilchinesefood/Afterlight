@@ -22,7 +22,8 @@ async function measure(api,scene,frame,progress){
  for(let i=0;i<10;i++){look(i*.02,-.044);draw(1/60,0);await frame()}
  look(0,-.044)
  const times=[],initialShots=api.state.fireId,pos=camera.position.clone()
- let t=0,calls=0,distance=0,low=Infinity,high=0,minSize,maxSize
+ let t=0,calls=0,triangles=0,distance=0,low=Infinity,high=0,minSize,maxSize
+ const initialActors=horde.list.length
  const start=await frame()
  let prev=start
  game.start()
@@ -32,7 +33,7 @@ async function measure(api,scene,frame,progress){
    if(fight)trigger(t%1<.6)
    const now=await frame()
    times.push(now-prev);prev=now;t=(now-start)/1000
-   calls+=renderer.info.render.calls
+   calls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles
    distance+=pos.distanceTo(camera.position);pos.copy(camera.position)
    const {width:w,height:h}=canvas
    if(w<low){low=w;minSize=w+'×'+h}
@@ -43,9 +44,12 @@ async function measure(api,scene,frame,progress){
  }
  game.pause()
  if(distance<.1||(fight&&api.state.fireId-initialShots<2))throw Error('The scene did not complete.')
+ const frameTimesMs=times.map(x=>+x.toFixed(3))
  times.sort((a,b)=>a-b)
  const n=times.length
- return {scene,fps:n/t,p95:times[Math.floor(.95*n)],calls:calls/n,minSize,maxSize}
+ return {scene,fps:n/t,p95:times[Math.floor(.95*n)],calls:calls/n,minSize,maxSize,
+   frames:n,seconds:t,meanMs:t*1000/n,triangles:triangles/n,initialActors,
+   shots:api.state.fireId-initialShots,distance,frameTimesMs}
 }
 
 export async function benchmark(api){
@@ -101,6 +105,18 @@ export async function benchmark(api){
  const back=new URL(location.href)
  back.searchParams.delete('benchmark')
  dialog.querySelector('a').href=back.href
+ if(!reason){
+   // A local file only. No account data, save slots or network requests.
+   const data={preset,viewport:[innerWidth,innerHeight],software:info?!!software:null,
+     audio:!api.opts.muted&&api.opts.volume>0,scenes:results}
+   const file=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'})
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(file)
+   link.download='Afterlight-benchmark.json'
+   link.textContent='Save results'
+   link.id='save-results'
+   dialog.querySelector('.bench-actions').insertBefore(link,dialog.querySelector('a'))
+ }
  dialog.oncancel=e=>e.preventDefault()
  document.body.append(dialog)
  dialog.showModal()

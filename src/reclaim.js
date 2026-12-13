@@ -5,7 +5,7 @@ import * as T from 'three'
 function vineAtlas(r){
   const c=document.createElement('canvas')
   c.width=512;c.height=1024
-  const g=c.getContext('2d')
+  const g=c.getContext('2d',{willReadFrequently:true})
   function leaf(x,y,angle,s,light){
     g.save()
     g.translate(x,y);g.rotate(angle);g.scale(s*r(.75,1.25),s)
@@ -49,7 +49,7 @@ function vineAtlas(r){
 function fractureAtlas(r){
   const c=document.createElement('canvas')
   c.width=c.height=512
-  const g=c.getContext('2d')
+  const g=c.getContext('2d',{willReadFrequently:true})
   function split(x,y,a,len,w){
     const pts=[[x,y]]
     for(let i=0;i<len;i++){

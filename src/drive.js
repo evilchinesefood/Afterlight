@@ -6,7 +6,7 @@ const {PI,sin,cos,abs}=Math,{clamp,damp}=T.MathUtils
 // unit numbers, grille, instrument dials, glass and the forestry insignia.
 function fleet(ctx){
  const c=document.createElement('canvas');c.width=c.height=1024
- const g=c.getContext('2d')
+ const g=c.getContext('2d',{willReadFrequently:true})
  let seed=1793
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const text=(str,x,y,size,color)=>{g.fillStyle=color;g.font='bold '+size+'px sans-serif';g.textAlign='center';g.fillText(str,x,y)}

@@ -1,12 +1,12 @@
 # Afterlight
 
-[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Trailer](media/trailer/Afterlight.mp4) · [Run benchmark](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Screenshots](reports/firefight/after/) · [Asset credits](public/ASSETS.txt)
+[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Watch Close Quarters](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Trailer](media/trailer/Afterlight.mp4) · [Run benchmark](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Screenshots](reports/close-quarters/after/) · [Asset credits](public/ASSETS.txt)
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
 ## Quick start
 
-Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. The [original standalone 1.6 build](releases/1.6/Afterlight-1.6.html) can be downloaded and opened locally. For development, install Node.js 22.12 or newer and run these commands from the checkout.
+Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. For offline play, [download Close Quarters](https://raw.githubusercontent.com/evilchinesefood/Afterlight/main/releases/close-quarters/Afterlight.zip), extract the ZIP and open Afterlight.html in a desktop browser. Offline progress stays separate from the web game. For development, install Node.js 22.12 or newer and run these commands from the checkout.
 
 ```sh
 npm ci
@@ -14,6 +14,12 @@ npm run dev
 ```
 
 Open the URL printed by Vite. Use `npm run build` to create the static site under `dist/`. The deployed game needs no backend. Browser saves are specific to the site and device.
+
+## Close Quarters
+
+Press **X** to inspect any of the three first-person models. Aiming, firing, sprinting or switching items takes priority. The Vale dial, Rook lamps and NYX display update with the magazine. The Rook adds up to two rounds on each audible pickup. You can fire to interrupt once it has ammo. Switching or shoving also preserves completed pickups.
+
+In the main menu, choose **Settings → Test this device** to run the city, forest and 17-infected fight on your own hardware. **Save results** downloads the measurements as JSON, including frame times and the range of internal render sizes. The benchmark leaves your saves in place.
 
 ## Renderer update
 
@@ -85,6 +91,7 @@ Start at Main Street with a V09 Vale pistol. Check the map for the Rook 12 shotg
 | Shift / Space | Sprint / jump |
 | E | Search, open or activate |
 | R / F | Reload / shove |
+| X | Inspect the equipped model. Tap again to lower it. |
 | 1, 2, 3 or wheel | Switch between recovered guns |
 | T / H | Flashlight / use medkit |
 | M or hold Tab | District map, live during play |
@@ -119,6 +126,20 @@ Run `node tests/renderer.mjs` for deterministic checks of resolution changes, ca
 ```sh
 PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
 ```
+
+### Close Quarters update
+
+[Watch with sound and compare frames](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Full report and screenshots](reports/close-quarters/) · [Six-page PDF](reports/close-quarters/Afterlight-Close-Quarters.pdf) · [Raw measurements](reports/close-quarters/metrics.json)· [Download the MP4](https://raw.githubusercontent.com/evilchinesefood/Afterlight/main/media/Afterlight-Close-Quarters.mp4)
+
+Compared with `f7411c0` in Chromium 156 on Mesa llvmpipe with a four-core CPU quota. Each build completed 12 six-second runs per scene, with audio enabled and a fixed 704 × 396 render size in a 1280 × 720 window. **The software renderer missed 60 FPS in all three scenes.** Startup took 15.7 s → 10.4 s on average.
+
+| Scene | Avg FPS | Mean frame time | P95 | Draw calls | Triangles |
+|---|---:|---:|---:|---:|---:|
+| City | 23.2 → 23.0 | 43.1 → 43.5 ms | 83.3 → 83.3 ms | 58.2 → 56.9 | 22,231 → 17,988 |
+| Forest | 32.1 → 31.2 | 31.1 → 32.0 ms | 58.3 → 66.6 ms | 35.8 → 35.8 | 9,716 → 9,200 |
+| Horde | 17.4 → 20.0 | 57.6 → 50.1 ms | 100.0 → 83.3 ms | 71.0 → 69.6 | 31,009 → 26,487 |
+
+The lighting and distance settings are unchanged. Wall culling and a separate count of camera-visible plants avoid drawing obscured geometry. Sound synthesis now runs alongside world creation, with a local fallback. Lighting programs and resident textures are warmed before play. The [asset register](public/ASSETS.txt) covers the new original models, motion, readouts and capture.
 
 ### Firefight update
 
@@ -225,6 +246,6 @@ The combat test includes brief movement and substantial stationary time. Continu
 - Run `npm run report` after the web build to generate dist/compare.html and the standalone interactive comparison in the parent directory. The comparison uses the measured runs saved in reports. Run `npm run compare` against the development server to save fresh screenshots under /tmp/afterlight-review or set SHOTS to another directory.
 - Run `npm run motion` with the development server up for two 7-second strafing and turning tests. The report goes to /tmp/afterlight-motion.json.
 - Run `npm run combat` with the development server up to measure real-time movement, firing, switching and reloading for 11.5 seconds. The report goes to `/tmp/afterlight-combat.json`. The test checks that all three guns fired and reloaded.
-- Run `npm run reel` after the benchmark with FFmpeg installed. This creates `../Afterlight-1.2.mp4`. It captures a scripted in-engine sequence on High, stepping the simulation at 60 Hz and saving 30 frames per second. The Web Audio engine replays the logged events in an offline stereo mix for synchronization. The end card shows the independent live combat result. The video playback rate does not measure browser performance.
+- Run `npm run reel` after the benchmark with FFmpeg installed. This creates `../Afterlight-Close-Quarters.mp4`. It captures a scripted in-engine sequence on High, stepping the simulation at 60 Hz and saving 30 frames per second. The Web Audio engine replays the logged events in an offline stereo mix for synchronization. The end card shows the independent live combat result. The video playback rate does not measure browser performance.
 - Set `GAME_URL` to override the development server URL, including its trailing slash. On a Linux desktop, `MESA=1` launches the benchmark and scene capture in headed Chromium with OpenGL. Check the renderer name in the report to see which device was used.
 - For a short production smoke test, build both versions, run `npm run static`, then `npm run bench`. This script opens the standalone file over HTTP on port 4173, checks firing, pause and resume, and measures 14 frames after warm-up.

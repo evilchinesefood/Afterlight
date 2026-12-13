@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1010">
+<title>Close Quarters · Afterlight</title>
+<meta name="description" content="Watch Afterlight in motion, compare the city and forest, and check the results of the 17-infected performance test.">
+<link rel="stylesheet" href="./src/watch.css">
+</head>
+<body>
+<header>
+ <a class="logo" href="./"><svg viewBox="0 0 56 46" aria-hidden="true"><defs><clipPath id="dawn"><circle cx="28" cy="27" r="23"/></clipPath></defs><path d="M2 0h52v23H2zM0 26h56v5H0zM0 35h56v3H0zM0 42h56v2H0z" clip-path="url(#dawn)" fill="currentColor"/><path d="M9 24 22 11l-5 9 10-4-6 9Z" fill="#0c1010"/></svg>Afterlight</a>
+ <a class="action" href="./">Play Afterlight <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+</header>
+<main>
+ <section class="screen" aria-labelledby="film-title">
+   <div class="player">
+     <video controls playsinline preload="metadata" aria-label="Close Quarters gameplay with game audio" aria-describedby="caption" poster="./reports/close-quarters/poster.jpg" src="./media/Afterlight-Close-Quarters.mp4"></video>
+     <button id="start" hidden aria-label="Play with sound"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 5l19 11L9 27z"/></svg></button>
+   </div>
+   <div class="intro">
+     <p class="label">Gameplay &nbsp; / &nbsp; Greyhaven</p>
+     <h1 id="film-title">Close <br>Quarters</h1>
+     <p id="caption">Three new inspections, an interrupted reload and a fight on the forest road. Listen for the glass breaking and the infected closing in.</p>
+     <a id="download" download="Afterlight-Close-Quarters.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Download MP4 <small>720p</small></a>
+   </div>
+ </section>
+ <section class="bench" aria-labelledby="performance">
+   <div>
+     <p class="label">Performance preset</p>
+     <h2 id="performance">Live benchmark</h2>
+     <p id="method"></p>
+     <a class="link" href="./?benchmark=1">Test this device <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+   </div>
+   <div class="table">
+     <table>
+      <thead><tr><th scope="col">Scene</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">P95</th></tr></thead>
+      <tbody></tbody>
+     </table>
+     <p class="fine">P95 is the median of the 12 runs’ 95th-percentile frame times. A frame at 60 FPS takes 16.7 ms.</p>
+   </div>
+ </section>
+ <section class="compare" aria-labelledby="frames">
+   <div class="row">
+     <h2 id="frames">Compare frames</h2>
+     <div class="controls" role="group" aria-label="Choose scene">
+       <button data-scene="city" aria-pressed="true">City</button>
+       <button data-scene="forest" aria-pressed="false">Forest</button>
+       <button data-scene="horde" aria-pressed="false">Horde</button>
+     </div>
+   </div>
+   <div class="show">
+     <img id="before" loading="lazy" alt="Previous build">
+     <img id="after" loading="lazy" alt="Updated build">
+     <div class="divider" aria-hidden="true"></div>
+     <span>Before</span><span>After</span>
+     <input type="range" min="0" max="100" value="50" aria-label="Percentage of the previous image to show">
+   </div>
+   <p class="fine">Drag the divider to compare High at the same camera position. The clip uses a fixed capture clock for sound sync. The frame rates above come from separate real-time runs.</p>
+ </section>
+</main>
+<footer>
+ <a href="https://github.com/evilchinesefood/Afterlight/tree/main/reports/close-quarters">Full results <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+ <a href="./ASSETS.txt">Asset credits</a>
+ <a href="https://github.com/evilchinesefood/Afterlight">GitHub <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+</footer>
+<script type="module" src="./src/watch.js"></script>
+</body>
+</html>

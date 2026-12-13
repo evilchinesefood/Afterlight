@@ -1,3 +1,4 @@
+import {contacts} from './contacts.js'
 import * as T from 'three';
 
 // Original articulated infected. Dimensions are meters, with +Z forward.
@@ -787,6 +788,8 @@ export function createInfected(seed=1,variant='walker') {
   root.scale.setScalar(height/1.733);
   root.boundingSphere=new T.Sphere(new T.Vector3(0,.82,0),1.49);
   root.userData.appearance={hairstyle,outfit,variant};
+  const contact=contacts(root,hips,spine,head,arms,legs,build);
+  root.userData.impact=0;
   let last=0, cycle=gait, pending=false;
   let ability=0,poseSpeed=0,poseAttack=0,poseFlinch=0,poseDeath=0;
   function animate(time,speed=0,attack=0,flinch=0,death=0,special=0) {
@@ -820,7 +823,7 @@ export function createInfected(seed=1,variant='walker') {
     const planted=cos(cycle), limp=clamp(planted*injured)*blend;
     const twitch=clamp((sin(time*1.77+gait)-.89)*10)*sin(18*time+gait);
     const reach=clamp((attack-.11)*2.65)*clamp((1-attack)*3.8);
-    const recoil=flinch*.69;
+    const recoil=flinch*.69,impact=recoil*root.userData.impact;
     const fall=clamp(death*1.32);
     const dead=fall*fall*(3-2*fall);
     const active=1-dead;
@@ -830,10 +833,10 @@ export function createInfected(seed=1,variant='walker') {
     hips.position.x=planted*.033*blend*active;
     hips.rotation.set(-dead*1.60,-sway*.133*blend*active,cos(cycle)*.043*blend*active);
     spine.rotation.set((lurch+.075*run+.027*breath+.05*blend*cos(2*cycle)+strike*.39-brace*.17-recoil*.67)*active-.05*dead,
-      (sway*.31*blend+injured*(strike*.51-brace*.28+recoil*.42))*active,(tilt*.34-.057*planted*blend-.066*limp*injured+recoil*.17)*active);
+      (sway*.31*blend+injured*(strike*.51-brace*.28+recoil*.42))*active,(tilt*.34-.057*planted*blend-.066*limp*injured+recoil*.17+impact*.22)*active);
     head.rotation.set((-.78*lurch-.031-.065*run-.045*limp+sin(time*2+gait)*.048+shake*.013-strike*.14-recoil*.42)*active+.15*dead,
       (-sway*.18*blend+.081*breath+.13*twitch-.34*strike*injured+recoil*.35)*active+.59*dead*injured,
-      (tilt+sin(time*3.8+gait)*.066+shake*.022+recoil*.29*injured)*active);
+      (tilt+sin(time*3.8+gait)*.066+shake*.022+recoil*.29*injured+impact*.31)*active);
     jaw.rotation.x=.036+hanging+(.043*sin(time*5+gait)+.056*twitch+.225*strike+.046*run)*active;
     jaw.rotation.z=.044*injured+.027*breath*active;
     if(siren&&ability>0){
@@ -873,5 +876,5 @@ export function createInfected(seed=1,variant='walker') {
   for(const data of [pos,stains,indices,joints,weights,colors,uv,near,mid,far,distant])data.length=0;
   cache.clear();
   animate(0);
-  return {root,height,animate,variant};
+  return {root,height,animate,variant,contact};
 }

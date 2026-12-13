@@ -1,4 +1,5 @@
 import {chromium} from 'playwright'
+import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 // Exercise the same public path users can run on a real GPU. Leave an
@@ -29,9 +30,22 @@ try{
  assert.deepEqual(await page.locator('#benchmark tbody th').allTextContents(),['City','Forest','Horde'])
  assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),previous)
  assert.equal(await page.evaluate(()=>!!window.lab),false)
- await page.click('#benchmark a')
+ const [download]=await Promise.all([page.waitForEvent('download'),page.click('#save-results')])
+ const data=JSON.parse(await readFile(await download.path(),'utf8'))
+ assert.equal(data.scenes.length,3)
+ for(const run of data.scenes){
+   assert.equal(run.frames,run.frameTimesMs.length)
+   assert.ok(run.fps>0&&run.calls>0&&run.triangles>0)
+   assert.ok(Math.abs(run.frameTimesMs.reduce((a,b)=>a+b,0)-run.seconds*1000)<1)
+ }
+ assert.equal(data.scenes[2].initialActors,17)
+ assert.ok(data.scenes[2].shots>1)
+ await page.click('#benchmark a:not([download])')
  await page.waitForSelector('#modes')
  assert.equal(await page.locator('[data-mode="story"]').getAttribute('aria-pressed'),'true')
+ await page.click('#settings')
+ await page.waitForSelector('#device-test')
+ assert.equal(await page.locator('#device-test').getAttribute('href'),'?benchmark=1')
  assert.deepEqual(errors,[])
  console.log('All three scenes completed. Settings, save and return link verified.')
 }finally{await browser.close()}

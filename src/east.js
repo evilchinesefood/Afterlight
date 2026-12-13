@@ -11,7 +11,7 @@ const names=[
 ]
 function enamel(rand){
  const c=document.createElement('canvas');c.width=2048;c.height=1024
- const g=c.getContext('2d')
+ const g=c.getContext('2d',{willReadFrequently:true})
  function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
  function label(x,y,size,text,w){
    g.font='900 '+size+'px sans-serif';g.textAlign='center';g.textBaseline='middle'
@@ -69,6 +69,8 @@ export function east(ctx){
    const fixed=group()
    function hit(x,z,w,d,h,bottom=0,kind='wall',hp=0,parent){
      const solid=ctx.solid(X+s*x,Z+s*z,w,d,h,kind,hp,bottom,parent)
+     // Only solid masonry with an exact visual depth is a safe blocker.
+     if(kind==='wall'&&!hp&&bottom===0&&h>=3.8&&Math.max(w,d)>3)solid.occluder=true
      if(kind==='wall'&&hp)solid.surface='stone'
      return solid
    }

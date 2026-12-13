@@ -31,7 +31,14 @@ const data=await page.evaluate(()=>{
  const gl=renderer.getContext()
  window.syncFrame=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
  syncFrame()
- const report={startMs:performance.now()-loadStart,renderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
+ const startMs=performance.now()-loadStart
+ // Verify a playable viewport, including the HTML above the WebGL canvas.
+ // A broken overlay can occlude the scene and distort compositor timings.
+ const score=document.querySelector('.score').getBoundingClientRect()
+ const ammo=document.querySelector('.ammo').getBoundingClientRect()
+ if(!score.width||!ammo.width||score.width>innerWidth*.45||ammo.height>innerHeight*.36)
+   throw Error('Unexpected HUD dimensions')
+ const report={startMs,renderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
    viewport:[innerWidth,innerHeight],resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],preset:'Performance',volume:80,
    bytes:performance.getEntriesByType('resource').reduce((s,t)=>s+t.encodedBodySize,0),runs:[]}
  window.setup=(scene,quality='low')=>{
@@ -117,6 +124,16 @@ for(const {page,data,output} of ((i+scenes.indexOf(scene))%2?[...builds].reverse
  for(const k in result)if(typeof result[k]==='number')result[k]=+result[k].toFixed(3)
  console.log(output,JSON.stringify(result));data.runs.push(result)
  fs.writeFileSync(output+'/metrics.json',JSON.stringify(data,null,2)+'\n')
+}
+if(env.CULL){
+ const {compareOcclusion}=await import('./occlusion.mjs')
+ const {page,output}=builds.at(-1)
+ await focus(page)
+ const rows=await page.evaluate(compareOcclusion,Number(env.CULL))
+ fs.writeFileSync(output+'/visibility.json',JSON.stringify(rows,null,2)+'\n')
+ const bad=rows.filter(r=>r.changed)
+ if(bad.length)throw Error('World visibility changed in '+bad.length+' views. First mismatch '+JSON.stringify(bad[0]))
+ console.log('Identical world color in',rows.length,'views')
 }
 if(capture)for(const {page,output} of builds){
  await focus(page)

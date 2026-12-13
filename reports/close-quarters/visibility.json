@@ -1,0 +1,3434 @@
+[
+  {
+    "area": "city",
+    "t": 0,
+    "triangles": [
+      18702,
+      14734
+    ],
+    "calls": [
+      50,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 1,
+    "triangles": [
+      17227,
+      14385
+    ],
+    "calls": [
+      52,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 2,
+    "triangles": [
+      17957,
+      13239
+    ],
+    "calls": [
+      65,
+      63
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 3,
+    "triangles": [
+      16689,
+      12047
+    ],
+    "calls": [
+      62,
+      60
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 4,
+    "triangles": [
+      16712,
+      12057
+    ],
+    "calls": [
+      62,
+      60
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 5,
+    "triangles": [
+      18122,
+      13529
+    ],
+    "calls": [
+      66,
+      64
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 6,
+    "triangles": [
+      16885,
+      13890
+    ],
+    "calls": [
+      52,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 7,
+    "triangles": [
+      18550,
+      14794
+    ],
+    "calls": [
+      52,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 8,
+    "triangles": [
+      17034,
+      13649
+    ],
+    "calls": [
+      61,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 9,
+    "triangles": [
+      15714,
+      10341
+    ],
+    "calls": [
+      55,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 10,
+    "triangles": [
+      16546,
+      11451
+    ],
+    "calls": [
+      56,
+      56
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 11,
+    "triangles": [
+      16542,
+      11340
+    ],
+    "calls": [
+      55,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 12,
+    "triangles": [
+      18156,
+      13521
+    ],
+    "calls": [
+      55,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 13,
+    "triangles": [
+      19415,
+      16798
+    ],
+    "calls": [
+      63,
+      61
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 14,
+    "triangles": [
+      19494,
+      14451
+    ],
+    "calls": [
+      51,
+      45
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 15,
+    "triangles": [
+      19076,
+      17041
+    ],
+    "calls": [
+      51,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 16,
+    "triangles": [
+      17997,
+      13609
+    ],
+    "calls": [
+      53,
+      49
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 17,
+    "triangles": [
+      20394,
+      15827
+    ],
+    "calls": [
+      61,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 18,
+    "triangles": [
+      20722,
+      15988
+    ],
+    "calls": [
+      61,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 19,
+    "triangles": [
+      17422,
+      13128
+    ],
+    "calls": [
+      55,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 20,
+    "triangles": [
+      18312,
+      16229
+    ],
+    "calls": [
+      45,
+      45
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 21,
+    "triangles": [
+      17885,
+      12668
+    ],
+    "calls": [
+      47,
+      42
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 22,
+    "triangles": [
+      19857,
+      17232
+    ],
+    "calls": [
+      71,
+      69
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 23,
+    "triangles": [
+      17893,
+      13123
+    ],
+    "calls": [
+      53,
+      49
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 24,
+    "triangles": [
+      16589,
+      11271
+    ],
+    "calls": [
+      57,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 25,
+    "triangles": [
+      16840,
+      11708
+    ],
+    "calls": [
+      57,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 26,
+    "triangles": [
+      15250,
+      10880
+    ],
+    "calls": [
+      57,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 27,
+    "triangles": [
+      17141,
+      14677
+    ],
+    "calls": [
+      71,
+      71
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 28,
+    "triangles": [
+      15980,
+      11119
+    ],
+    "calls": [
+      54,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 29,
+    "triangles": [
+      14382,
+      12180
+    ],
+    "calls": [
+      55,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 30,
+    "triangles": [
+      14108,
+      9730
+    ],
+    "calls": [
+      53,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 31,
+    "triangles": [
+      15860,
+      11222
+    ],
+    "calls": [
+      58,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 32,
+    "triangles": [
+      16301,
+      11875
+    ],
+    "calls": [
+      59,
+      58
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 33,
+    "triangles": [
+      15381,
+      11536
+    ],
+    "calls": [
+      51,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 34,
+    "triangles": [
+      16264,
+      14184
+    ],
+    "calls": [
+      58,
+      58
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 35,
+    "triangles": [
+      16690,
+      11805
+    ],
+    "calls": [
+      53,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 36,
+    "triangles": [
+      14290,
+      10673
+    ],
+    "calls": [
+      75,
+      67
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 37,
+    "triangles": [
+      14282,
+      9724
+    ],
+    "calls": [
+      55,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 38,
+    "triangles": [
+      15376,
+      9874
+    ],
+    "calls": [
+      56,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 39,
+    "triangles": [
+      15347,
+      9877
+    ],
+    "calls": [
+      54,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 40,
+    "triangles": [
+      13520,
+      9200
+    ],
+    "calls": [
+      55,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 41,
+    "triangles": [
+      16536,
+      12356
+    ],
+    "calls": [
+      76,
+      65
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 42,
+    "triangles": [
+      14316,
+      10610
+    ],
+    "calls": [
+      51,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 43,
+    "triangles": [
+      14211,
+      11432
+    ],
+    "calls": [
+      58,
+      58
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 44,
+    "triangles": [
+      14186,
+      10179
+    ],
+    "calls": [
+      51,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 45,
+    "triangles": [
+      14980,
+      9918
+    ],
+    "calls": [
+      53,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 46,
+    "triangles": [
+      15102,
+      10063
+    ],
+    "calls": [
+      52,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "city",
+    "t": 47,
+    "triangles": [
+      14350,
+      10671
+    ],
+    "calls": [
+      51,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 0,
+    "triangles": [
+      23266,
+      19298
+    ],
+    "calls": [
+      50,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 1,
+    "triangles": [
+      21826,
+      18984
+    ],
+    "calls": [
+      52,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 2,
+    "triangles": [
+      20292,
+      15574
+    ],
+    "calls": [
+      65,
+      63
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 3,
+    "triangles": [
+      16874,
+      12232
+    ],
+    "calls": [
+      62,
+      60
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 4,
+    "triangles": [
+      16900,
+      12245
+    ],
+    "calls": [
+      62,
+      60
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 5,
+    "triangles": [
+      20455,
+      15862
+    ],
+    "calls": [
+      66,
+      64
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 6,
+    "triangles": [
+      21332,
+      18337
+    ],
+    "calls": [
+      52,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 7,
+    "triangles": [
+      22732,
+      18976
+    ],
+    "calls": [
+      52,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 8,
+    "triangles": [
+      21242,
+      17857
+    ],
+    "calls": [
+      61,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 9,
+    "triangles": [
+      16974,
+      11601
+    ],
+    "calls": [
+      55,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 10,
+    "triangles": [
+      17000,
+      11905
+    ],
+    "calls": [
+      57,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 11,
+    "triangles": [
+      16995,
+      11793
+    ],
+    "calls": [
+      56,
+      56
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 12,
+    "triangles": [
+      28146,
+      23511
+    ],
+    "calls": [
+      55,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 13,
+    "triangles": [
+      29627,
+      27010
+    ],
+    "calls": [
+      63,
+      61
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 14,
+    "triangles": [
+      28124,
+      23047
+    ],
+    "calls": [
+      51,
+      45
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 15,
+    "triangles": [
+      29244,
+      27209
+    ],
+    "calls": [
+      51,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 16,
+    "triangles": [
+      28716,
+      24418
+    ],
+    "calls": [
+      53,
+      48
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 17,
+    "triangles": [
+      30466,
+      25817
+    ],
+    "calls": [
+      61,
+      58
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 18,
+    "triangles": [
+      29605,
+      24871
+    ],
+    "calls": [
+      61,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 19,
+    "triangles": [
+      27829,
+      23535
+    ],
+    "calls": [
+      55,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 20,
+    "triangles": [
+      27849,
+      25766
+    ],
+    "calls": [
+      45,
+      45
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 21,
+    "triangles": [
+      25433,
+      20136
+    ],
+    "calls": [
+      48,
+      43
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 22,
+    "triangles": [
+      29384,
+      26759
+    ],
+    "calls": [
+      71,
+      69
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 23,
+    "triangles": [
+      27112,
+      22280
+    ],
+    "calls": [
+      56,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 24,
+    "triangles": [
+      19521,
+      14203
+    ],
+    "calls": [
+      60,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 25,
+    "triangles": [
+      20918,
+      15786
+    ],
+    "calls": [
+      60,
+      58
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 26,
+    "triangles": [
+      18086,
+      13716
+    ],
+    "calls": [
+      60,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 27,
+    "triangles": [
+      17875,
+      15411
+    ],
+    "calls": [
+      74,
+      74
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 28,
+    "triangles": [
+      17052,
+      12191
+    ],
+    "calls": [
+      57,
+      53
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 29,
+    "triangles": [
+      15929,
+      13727
+    ],
+    "calls": [
+      59,
+      59
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 30,
+    "triangles": [
+      16340,
+      11962
+    ],
+    "calls": [
+      57,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 31,
+    "triangles": [
+      18418,
+      13780
+    ],
+    "calls": [
+      61,
+      60
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 32,
+    "triangles": [
+      19854,
+      15428
+    ],
+    "calls": [
+      62,
+      61
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 33,
+    "triangles": [
+      16344,
+      12499
+    ],
+    "calls": [
+      54,
+      53
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 34,
+    "triangles": [
+      15687,
+      13607
+    ],
+    "calls": [
+      61,
+      61
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 35,
+    "triangles": [
+      15046,
+      10161
+    ],
+    "calls": [
+      55,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 36,
+    "triangles": [
+      14450,
+      10833
+    ],
+    "calls": [
+      78,
+      70
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 37,
+    "triangles": [
+      13988,
+      9430
+    ],
+    "calls": [
+      57,
+      53
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 38,
+    "triangles": [
+      14689,
+      9187
+    ],
+    "calls": [
+      58,
+      53
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 39,
+    "triangles": [
+      14644,
+      9174
+    ],
+    "calls": [
+      56,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 40,
+    "triangles": [
+      13231,
+      8911
+    ],
+    "calls": [
+      57,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 41,
+    "triangles": [
+      16696,
+      12516
+    ],
+    "calls": [
+      79,
+      68
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 42,
+    "triangles": [
+      14474,
+      10768
+    ],
+    "calls": [
+      54,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 43,
+    "triangles": [
+      14369,
+      11590
+    ],
+    "calls": [
+      61,
+      61
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 44,
+    "triangles": [
+      14344,
+      10337
+    ],
+    "calls": [
+      54,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 45,
+    "triangles": [
+      16102,
+      11040
+    ],
+    "calls": [
+      56,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 46,
+    "triangles": [
+      16224,
+      11185
+    ],
+    "calls": [
+      55,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "horde",
+    "t": 47,
+    "triangles": [
+      15472,
+      11793
+    ],
+    "calls": [
+      54,
+      53
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 0,
+    "triangles": [
+      5235,
+      5235
+    ],
+    "calls": [
+      31,
+      31
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 1,
+    "triangles": [
+      5249,
+      5249
+    ],
+    "calls": [
+      28,
+      28
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 2,
+    "triangles": [
+      8785,
+      8297
+    ],
+    "calls": [
+      50,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 3,
+    "triangles": [
+      9609,
+      7497
+    ],
+    "calls": [
+      52,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 4,
+    "triangles": [
+      9591,
+      7523
+    ],
+    "calls": [
+      52,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 5,
+    "triangles": [
+      7797,
+      7309
+    ],
+    "calls": [
+      50,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 6,
+    "triangles": [
+      4901,
+      4901
+    ],
+    "calls": [
+      27,
+      27
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 7,
+    "triangles": [
+      5035,
+      5035
+    ],
+    "calls": [
+      30,
+      30
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 8,
+    "triangles": [
+      5197,
+      5197
+    ],
+    "calls": [
+      32,
+      32
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 9,
+    "triangles": [
+      8461,
+      7635
+    ],
+    "calls": [
+      56,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 10,
+    "triangles": [
+      9930,
+      7454
+    ],
+    "calls": [
+      54,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 11,
+    "triangles": [
+      9949,
+      7524
+    ],
+    "calls": [
+      55,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 12,
+    "triangles": [
+      7424,
+      7054
+    ],
+    "calls": [
+      51,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 13,
+    "triangles": [
+      4471,
+      4471
+    ],
+    "calls": [
+      29,
+      29
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 14,
+    "triangles": [
+      4797,
+      4797
+    ],
+    "calls": [
+      24,
+      24
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 15,
+    "triangles": [
+      5039,
+      5039
+    ],
+    "calls": [
+      24,
+      24
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 16,
+    "triangles": [
+      7961,
+      7809
+    ],
+    "calls": [
+      46,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 17,
+    "triangles": [
+      10363,
+      8651
+    ],
+    "calls": [
+      49,
+      49
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 18,
+    "triangles": [
+      10421,
+      8809
+    ],
+    "calls": [
+      49,
+      49
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 19,
+    "triangles": [
+      7027,
+      6921
+    ],
+    "calls": [
+      43,
+      43
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 20,
+    "triangles": [
+      4621,
+      4621
+    ],
+    "calls": [
+      22,
+      22
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 21,
+    "triangles": [
+      4687,
+      4687
+    ],
+    "calls": [
+      29,
+      29
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 22,
+    "triangles": [
+      5459,
+      5459
+    ],
+    "calls": [
+      30,
+      30
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 23,
+    "triangles": [
+      7880,
+      7472
+    ],
+    "calls": [
+      55,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 24,
+    "triangles": [
+      8860,
+      7540
+    ],
+    "calls": [
+      53,
+      49
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 25,
+    "triangles": [
+      8858,
+      7650
+    ],
+    "calls": [
+      51,
+      49
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 26,
+    "triangles": [
+      6237,
+      6049
+    ],
+    "calls": [
+      44,
+      44
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 27,
+    "triangles": [
+      4973,
+      4973
+    ],
+    "calls": [
+      27,
+      27
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 28,
+    "triangles": [
+      5949,
+      5949
+    ],
+    "calls": [
+      22,
+      22
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 29,
+    "triangles": [
+      6819,
+      6819
+    ],
+    "calls": [
+      21,
+      21
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 30,
+    "triangles": [
+      8649,
+      8471
+    ],
+    "calls": [
+      38,
+      38
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 31,
+    "triangles": [
+      9581,
+      8611
+    ],
+    "calls": [
+      46,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 32,
+    "triangles": [
+      9641,
+      8721
+    ],
+    "calls": [
+      46,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 33,
+    "triangles": [
+      7789,
+      7661
+    ],
+    "calls": [
+      36,
+      36
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 34,
+    "triangles": [
+      5807,
+      5807
+    ],
+    "calls": [
+      21,
+      21
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 35,
+    "triangles": [
+      5579,
+      5579
+    ],
+    "calls": [
+      23,
+      23
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 36,
+    "triangles": [
+      4959,
+      4959
+    ],
+    "calls": [
+      22,
+      22
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 37,
+    "triangles": [
+      6463,
+      6273
+    ],
+    "calls": [
+      45,
+      44
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 38,
+    "triangles": [
+      8447,
+      7749
+    ],
+    "calls": [
+      49,
+      47
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 39,
+    "triangles": [
+      8212,
+      7791
+    ],
+    "calls": [
+      48,
+      47
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 40,
+    "triangles": [
+      5803,
+      5763
+    ],
+    "calls": [
+      41,
+      41
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 41,
+    "triangles": [
+      6271,
+      6271
+    ],
+    "calls": [
+      22,
+      22
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 42,
+    "triangles": [
+      6853,
+      6853
+    ],
+    "calls": [
+      21,
+      21
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 43,
+    "triangles": [
+      6063,
+      6063
+    ],
+    "calls": [
+      21,
+      21
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 44,
+    "triangles": [
+      7713,
+      7559
+    ],
+    "calls": [
+      32,
+      31
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 45,
+    "triangles": [
+      9585,
+      9151
+    ],
+    "calls": [
+      43,
+      43
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 46,
+    "triangles": [
+      9289,
+      9081
+    ],
+    "calls": [
+      44,
+      44
+    ],
+    "changed": 0
+  },
+  {
+    "area": "forest",
+    "t": 47,
+    "triangles": [
+      6329,
+      6329
+    ],
+    "calls": [
+      24,
+      24
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 0,
+    "triangles": [
+      12653,
+      8127
+    ],
+    "calls": [
+      55,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 1,
+    "triangles": [
+      12821,
+      7145
+    ],
+    "calls": [
+      45,
+      43
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 2,
+    "triangles": [
+      11610,
+      7408
+    ],
+    "calls": [
+      50,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 3,
+    "triangles": [
+      16442,
+      13302
+    ],
+    "calls": [
+      71,
+      69
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 4,
+    "triangles": [
+      19748,
+      15952
+    ],
+    "calls": [
+      61,
+      60
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 5,
+    "triangles": [
+      20651,
+      16113
+    ],
+    "calls": [
+      61,
+      58
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 6,
+    "triangles": [
+      10649,
+      6601
+    ],
+    "calls": [
+      60,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 7,
+    "triangles": [
+      13075,
+      7163
+    ],
+    "calls": [
+      48,
+      45
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 8,
+    "triangles": [
+      15315,
+      10256
+    ],
+    "calls": [
+      62,
+      59
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 9,
+    "triangles": [
+      20185,
+      15665
+    ],
+    "calls": [
+      59,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 10,
+    "triangles": [
+      18737,
+      15259
+    ],
+    "calls": [
+      62,
+      58
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 11,
+    "triangles": [
+      16041,
+      12442
+    ],
+    "calls": [
+      51,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 12,
+    "triangles": [
+      11215,
+      7154
+    ],
+    "calls": [
+      57,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 13,
+    "triangles": [
+      13462,
+      7794
+    ],
+    "calls": [
+      50,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 14,
+    "triangles": [
+      14804,
+      9819
+    ],
+    "calls": [
+      53,
+      53
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 15,
+    "triangles": [
+      20520,
+      14035
+    ],
+    "calls": [
+      58,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 16,
+    "triangles": [
+      16131,
+      12574
+    ],
+    "calls": [
+      56,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 17,
+    "triangles": [
+      15954,
+      11436
+    ],
+    "calls": [
+      76,
+      70
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 18,
+    "triangles": [
+      13845,
+      8707
+    ],
+    "calls": [
+      59,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 19,
+    "triangles": [
+      13602,
+      7212
+    ],
+    "calls": [
+      48,
+      42
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 20,
+    "triangles": [
+      12002,
+      6889
+    ],
+    "calls": [
+      67,
+      59
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 21,
+    "triangles": [
+      15413,
+      10732
+    ],
+    "calls": [
+      59,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 22,
+    "triangles": [
+      15676,
+      12240
+    ],
+    "calls": [
+      54,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 23,
+    "triangles": [
+      20806,
+      15427
+    ],
+    "calls": [
+      56,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 24,
+    "triangles": [
+      5438,
+      3883
+    ],
+    "calls": [
+      44,
+      44
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 25,
+    "triangles": [
+      9254,
+      5357
+    ],
+    "calls": [
+      45,
+      44
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 26,
+    "triangles": [
+      16451,
+      12145
+    ],
+    "calls": [
+      58,
+      56
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 27,
+    "triangles": [
+      17716,
+      12374
+    ],
+    "calls": [
+      59,
+      56
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 28,
+    "triangles": [
+      12976,
+      10203
+    ],
+    "calls": [
+      53,
+      53
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 29,
+    "triangles": [
+      10415,
+      8357
+    ],
+    "calls": [
+      65,
+      62
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 30,
+    "triangles": [
+      14811,
+      10208
+    ],
+    "calls": [
+      48,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 31,
+    "triangles": [
+      10642,
+      6487
+    ],
+    "calls": [
+      49,
+      47
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 32,
+    "triangles": [
+      6577,
+      4693
+    ],
+    "calls": [
+      51,
+      48
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 33,
+    "triangles": [
+      9111,
+      7903
+    ],
+    "calls": [
+      55,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 34,
+    "triangles": [
+      11916,
+      9312
+    ],
+    "calls": [
+      57,
+      56
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 35,
+    "triangles": [
+      16980,
+      12357
+    ],
+    "calls": [
+      56,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 36,
+    "triangles": [
+      14595,
+      10309
+    ],
+    "calls": [
+      56,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 37,
+    "triangles": [
+      9358,
+      5305
+    ],
+    "calls": [
+      45,
+      44
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 38,
+    "triangles": [
+      5312,
+      3482
+    ],
+    "calls": [
+      46,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 39,
+    "triangles": [
+      8624,
+      7428
+    ],
+    "calls": [
+      61,
+      60
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 40,
+    "triangles": [
+      14401,
+      11302
+    ],
+    "calls": [
+      56,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 41,
+    "triangles": [
+      17647,
+      12093
+    ],
+    "calls": [
+      55,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 42,
+    "triangles": [
+      8027,
+      5961
+    ],
+    "calls": [
+      58,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 43,
+    "triangles": [
+      12966,
+      8425
+    ],
+    "calls": [
+      56,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 44,
+    "triangles": [
+      13238,
+      8509
+    ],
+    "calls": [
+      49,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 45,
+    "triangles": [
+      17719,
+      12199
+    ],
+    "calls": [
+      53,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 46,
+    "triangles": [
+      12241,
+      8823
+    ],
+    "calls": [
+      49,
+      49
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 47,
+    "triangles": [
+      7065,
+      5453
+    ],
+    "calls": [
+      47,
+      47
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 48,
+    "triangles": [
+      7325,
+      5693
+    ],
+    "calls": [
+      45,
+      45
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 49,
+    "triangles": [
+      4797,
+      3815
+    ],
+    "calls": [
+      46,
+      45
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 50,
+    "triangles": [
+      6835,
+      5365
+    ],
+    "calls": [
+      49,
+      48
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 51,
+    "triangles": [
+      16599,
+      10110
+    ],
+    "calls": [
+      52,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 52,
+    "triangles": [
+      18256,
+      11752
+    ],
+    "calls": [
+      53,
+      48
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 53,
+    "triangles": [
+      15867,
+      9994
+    ],
+    "calls": [
+      48,
+      45
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 54,
+    "triangles": [
+      6747,
+      3995
+    ],
+    "calls": [
+      57,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 55,
+    "triangles": [
+      5407,
+      3491
+    ],
+    "calls": [
+      53,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 56,
+    "triangles": [
+      9628,
+      6349
+    ],
+    "calls": [
+      59,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 57,
+    "triangles": [
+      15794,
+      9539
+    ],
+    "calls": [
+      45,
+      39
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 58,
+    "triangles": [
+      17265,
+      11248
+    ],
+    "calls": [
+      49,
+      47
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 59,
+    "triangles": [
+      17149,
+      11510
+    ],
+    "calls": [
+      51,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 60,
+    "triangles": [
+      5406,
+      4112
+    ],
+    "calls": [
+      44,
+      43
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 61,
+    "triangles": [
+      5621,
+      4551
+    ],
+    "calls": [
+      42,
+      42
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 62,
+    "triangles": [
+      9027,
+      7154
+    ],
+    "calls": [
+      47,
+      47
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 63,
+    "triangles": [
+      17689,
+      10834
+    ],
+    "calls": [
+      49,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 64,
+    "triangles": [
+      18987,
+      11089
+    ],
+    "calls": [
+      54,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 65,
+    "triangles": [
+      12502,
+      7566
+    ],
+    "calls": [
+      48,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 66,
+    "triangles": [
+      9389,
+      6271
+    ],
+    "calls": [
+      63,
+      62
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 67,
+    "triangles": [
+      6901,
+      4667
+    ],
+    "calls": [
+      59,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 68,
+    "triangles": [
+      8328,
+      5509
+    ],
+    "calls": [
+      63,
+      55
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 69,
+    "triangles": [
+      12184,
+      7187
+    ],
+    "calls": [
+      45,
+      43
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 70,
+    "triangles": [
+      19183,
+      11527
+    ],
+    "calls": [
+      54,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 71,
+    "triangles": [
+      14257,
+      7898
+    ],
+    "calls": [
+      47,
+      43
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 72,
+    "triangles": [
+      4496,
+      4210
+    ],
+    "calls": [
+      38,
+      38
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 73,
+    "triangles": [
+      5125,
+      4539
+    ],
+    "calls": [
+      40,
+      40
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 74,
+    "triangles": [
+      8688,
+      6698
+    ],
+    "calls": [
+      43,
+      42
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 75,
+    "triangles": [
+      12805,
+      6574
+    ],
+    "calls": [
+      42,
+      41
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 76,
+    "triangles": [
+      13026,
+      8184
+    ],
+    "calls": [
+      54,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 77,
+    "triangles": [
+      10330,
+      6533
+    ],
+    "calls": [
+      54,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 78,
+    "triangles": [
+      8666,
+      6197
+    ],
+    "calls": [
+      58,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 79,
+    "triangles": [
+      6381,
+      4515
+    ],
+    "calls": [
+      59,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 80,
+    "triangles": [
+      4753,
+      4481
+    ],
+    "calls": [
+      43,
+      42
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 81,
+    "triangles": [
+      9406,
+      5425
+    ],
+    "calls": [
+      49,
+      48
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 82,
+    "triangles": [
+      12295,
+      6930
+    ],
+    "calls": [
+      52,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 83,
+    "triangles": [
+      13713,
+      7122
+    ],
+    "calls": [
+      43,
+      39
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 84,
+    "triangles": [
+      8160,
+      6039
+    ],
+    "calls": [
+      43,
+      41
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 85,
+    "triangles": [
+      4403,
+      3425
+    ],
+    "calls": [
+      41,
+      40
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 86,
+    "triangles": [
+      4215,
+      3639
+    ],
+    "calls": [
+      42,
+      42
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 87,
+    "triangles": [
+      9009,
+      4549
+    ],
+    "calls": [
+      49,
+      48
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 88,
+    "triangles": [
+      14657,
+      8827
+    ],
+    "calls": [
+      48,
+      47
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 89,
+    "triangles": [
+      16729,
+      8930
+    ],
+    "calls": [
+      47,
+      45
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 90,
+    "triangles": [
+      3405,
+      2945
+    ],
+    "calls": [
+      42,
+      41
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 91,
+    "triangles": [
+      6322,
+      4203
+    ],
+    "calls": [
+      59,
+      56
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 92,
+    "triangles": [
+      9469,
+      6767
+    ],
+    "calls": [
+      60,
+      56
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 93,
+    "triangles": [
+      14126,
+      6602
+    ],
+    "calls": [
+      45,
+      41
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 94,
+    "triangles": [
+      14574,
+      9217
+    ],
+    "calls": [
+      56,
+      53
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 95,
+    "triangles": [
+      11874,
+      7229
+    ],
+    "calls": [
+      54,
+      52
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 96,
+    "triangles": [
+      3475,
+      2915
+    ],
+    "calls": [
+      36,
+      35
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 97,
+    "triangles": [
+      6830,
+      4160
+    ],
+    "calls": [
+      53,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 98,
+    "triangles": [
+      9429,
+      7093
+    ],
+    "calls": [
+      58,
+      58
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 99,
+    "triangles": [
+      9047,
+      4752
+    ],
+    "calls": [
+      54,
+      50
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 100,
+    "triangles": [
+      7400,
+      5555
+    ],
+    "calls": [
+      48,
+      44
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 101,
+    "triangles": [
+      3930,
+      3378
+    ],
+    "calls": [
+      29,
+      29
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 102,
+    "triangles": [
+      3047,
+      2983
+    ],
+    "calls": [
+      35,
+      35
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 103,
+    "triangles": [
+      4015,
+      3229
+    ],
+    "calls": [
+      43,
+      38
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 104,
+    "triangles": [
+      5624,
+      4468
+    ],
+    "calls": [
+      55,
+      54
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 105,
+    "triangles": [
+      7021,
+      4773
+    ],
+    "calls": [
+      53,
+      44
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 106,
+    "triangles": [
+      5249,
+      4899
+    ],
+    "calls": [
+      47,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 107,
+    "triangles": [
+      4222,
+      4090
+    ],
+    "calls": [
+      34,
+      33
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 108,
+    "triangles": [
+      7850,
+      5237
+    ],
+    "calls": [
+      59,
+      57
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 109,
+    "triangles": [
+      5789,
+      3719
+    ],
+    "calls": [
+      50,
+      46
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 110,
+    "triangles": [
+      4030,
+      3248
+    ],
+    "calls": [
+      37,
+      36
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 111,
+    "triangles": [
+      4065,
+      3231
+    ],
+    "calls": [
+      32,
+      31
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 112,
+    "triangles": [
+      8007,
+      5860
+    ],
+    "calls": [
+      53,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 113,
+    "triangles": [
+      8854,
+      5258
+    ],
+    "calls": [
+      52,
+      51
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 114,
+    "triangles": [
+      7030,
+      6344
+    ],
+    "calls": [
+      54,
+      53
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 115,
+    "triangles": [
+      5497,
+      4765
+    ],
+    "calls": [
+      42,
+      35
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 116,
+    "triangles": [
+      4787,
+      4511
+    ],
+    "calls": [
+      38,
+      37
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 117,
+    "triangles": [
+      3115,
+      3063
+    ],
+    "calls": [
+      31,
+      31
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 118,
+    "triangles": [
+      5147,
+      4697
+    ],
+    "calls": [
+      45,
+      44
+    ],
+    "changed": 0
+  },
+  {
+    "area": "interiors",
+    "t": 119,
+    "triangles": [
+      6984,
+      4714
+    ],
+    "calls": [
+      48,
+      41
+    ],
+    "changed": 0
+  }
+]

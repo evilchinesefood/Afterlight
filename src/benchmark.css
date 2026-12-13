@@ -9,7 +9,7 @@
 #benchmark th,#benchmark td{border-bottom:1px solid #fff3;padding:.75em 0}
 #benchmark td:first-of-type{color:var(--gold);font-size:1.3em}
 #benchmark p{font-size:14px}
-.bench-actions{display:flex;align-items:center;gap:1.4em;margin-top:1.4em;letter-spacing:.04em;text-transform:uppercase}
+.bench-actions{display:flex;flex-wrap:wrap;align-items:center;gap:1.4em;margin-top:1.4em;letter-spacing:.04em;text-transform:uppercase}
 .bench-actions button{background:var(--gold);color:#131512;padding:.6em 1.4em;font-weight:700}
 .bench-actions button:hover,.bench-actions button:focus-visible{background:#ffbf58}
 .bench-actions a{color:var(--ivory);text-decoration:none;border-bottom:1px solid currentColor}

@@ -27,7 +27,7 @@ export function makeHorde(ctx) {
   // The city shadow map is cached. Project soft moving silhouettes separately.
   const canvas=document.createElement('canvas')
   canvas.width=128;canvas.height=256
-  const pen=canvas.getContext('2d')
+  const pen=canvas.getContext('2d',{willReadFrequently:true})
   pen.filter='blur(4px)';pen.lineCap='round'
   pen.lineWidth=17
   for(const side of [-1,1]){
@@ -117,14 +117,16 @@ export function makeHorde(ctx) {
     root.rotation.y=yaw
     ctx.scene.add(root)
     const zed={
-      root,height,speed,variant,seed:actor.seed,
+      root,height,speed,variant,seed:actor.seed,contact:actor.contact,
       ability:0,rest:0,
       hp:Math.round((brute?154:siren?66:stalker?60:81)+52*(height-1.7)+random(-9,11)),
       alert, attack:0, cooldown:0, age:0, corpse:0, pain:0, stagger:0,
       growl:random(.75,3.3), wander:random(0,TAU),
       pushX:0, pushZ:0, animate:actor.animate, nextCheck:0,
-      damage(amount,dir) {
+      damage(amount,dir,point) {
         if (zed.hp<=0) return
+        const side=point?(point.x-root.position.x)*Math.cos(root.rotation.y)-(point.z-root.position.z)*Math.sin(root.rotation.y):0
+        root.userData.impact=clamp(side*4,-1,1)
         zed.hp-=amount
         zed.alert=12
         zed.pain=.27
