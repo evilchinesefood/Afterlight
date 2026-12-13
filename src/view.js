@@ -11,7 +11,7 @@ const rnd=()=> (seed=Math.imul(1664525,seed)+1013904223 >>> 0)/4294967296
 function paint(w,h,draw) {
   const canvas=document.createElement('canvas')
   canvas.width=w; canvas.height=h
-  draw(canvas.getContext('2d'),w,h)
+  draw(canvas.getContext('2d',{willReadFrequently:true}),w,h)
   const map=new T.CanvasTexture(canvas)
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.anisotropy=4
@@ -24,8 +24,12 @@ function paint(w,h,draw) {
 function finish(cloth) {
   return paint(1024,1024,(ctx,w,h)=>{
     const im=ctx.createImageData(w,h)
+    const wave=Float64Array.from({length:w+h},(_,i)=>cloth?25*Math.sin(i*1.57):8*Math.sin(i*7))
     for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4) {
-      let v=cloth? 192+30*Math.sin((x+y)*1.57)+56*rnd():172+61*rnd()+7*Math.sin(y*7)
+      // Raised warp threads alternate in pairs. The larger repeat survives
+      // the first two mip levels and breaks up flat highlights on the gloves.
+      const rib=cloth?((x+y*2)&15):0
+      let v=cloth?177+(rib<5?25:rib>12?-26:6)+wave[x+y]+61*rnd():174+57*rnd()+wave[y]
       im.data[i]=im.data[i+1]=im.data[i+2]=v
       im.data[i+3]=255
     }
@@ -138,7 +142,14 @@ function fastFinish(brushed,twill,wood,flash,ambient){
   layers.wrapS=layers.wrapT=T.RepeatWrapping
   layers.magFilter=T.LinearFilter
   layers.minFilter=T.LinearMipmapLinearFilter
-  layers.colorSpace=T.SRGBColorSpace
+  // Store the linear data once. The shader reads the same values as a
+  // filtered sRGB lookup, without decoding each tap on low-power devices.
+  const linear=Uint8Array.from({length:256},(_,v)=>Math.round(255*new T.Color().setRGB(v/255,0,0,T.SRGBColorSpace).r))
+  for(let i=0;i<data.length;i+=4){
+    data[i]=linear[data[i]]
+    data[i+1]=linear[data[i+1]]
+    data[i+2]=linear[data[i+2]]
+  }
   layers.generateMipmaps=layers.needsUpdate=true
   return new T.ShaderMaterial({
     uniforms:{layers:{value:layers},pulse:flash,ambientTint:ambient},
@@ -157,14 +168,18 @@ function fastFinish(brushed,twill,wood,flash,ambient){
       vec3 n=normalize(normalMatrix*normal);
       float key=max(0.,dot(n,vec3(-.705,.617,-.353)));
       float fill=max(0.,dot(n,vec3(.515,.441,.735)));
-      vec3 light=vec3(.48,.41,.36)+vec3(.06,.16,.27)*n.y
+      vec3 light=vec3(.55,.49,.43)+vec3(.065,.16,.27)*n.y
         +vec3(.76,.56,.40)*key+vec3(.16,.19,.25)*fill;
       float edge=1.-max(0., dot(n,normalize(-p.xyz)));
       float shine=max(0.,dot(n,vec3(-.633,.583,.509)));
       shine*=shine; shine*=shine; shine*=shine;
       float warm=pulse*(.15+max(0.,-n.z));
       base=finishID<0.?color:color*(light*ambientTint+vec3(1.,.41,.06)*warm*1.8);
-      glint=rim*(vec3(.61,.75,1.)*(edge*edge*edge+.18*patina)*ambientTint
+      // Two-tone environment reflection integrated into the existing
+      // vertex lighting. Large facets also show the sky on roll.
+      float horizon=clamp(.45+n.y*1.2,0.,1.);
+      vec3 env=mix(vec3(.066,.037,.019),vec3(.20,.31,.39),horizon);
+      glint=rim*((env+vec3(.61,.75,1.)*(edge*edge*edge+.18*patina))*ambientTint
         +vec3(.94,.68,.43)*(shine*shine+warm));
       // Raw array layers have their first row at the bottom in WebGL.
       atlas=vec2(uv.x,-uv.y);
@@ -185,10 +200,16 @@ function surfaces() {
   const smallBatches=new WeakMap(), pulse={value:0}
   const ambient={value:vec(1,1,1)}
   const brushed=finish(false), twill=finish(true), wood=woodGrain()
-  const normals=new Map([[brushed,relief(brushed,.0016)],[wood,relief(wood,.0022)],[twill,relief(twill,.006)]])
+  // Keep 10 MiB of tangent-space maps out of memory until High is used.
+  const normals=new Map()
+  function prepareHigh(material){
+    const map=material.map
+    if(!map||material.normalMap)return
+    if(!normals.has(map))normals.set(map,relief(map,map===brushed?.0016:map===wood?.0022:.006))
+    material.normalMap=normals.get(map)
+  }
   function mat(map,shine,gloss,rim) {
     const m = new T.MeshPhongMaterial({map,vertexColors:true,shininess:gloss,specular:shine})
-    m.normalMap=normals.get(map)
     // Cool reflected sky line along the bevels, independent of world lights.
     m.onBeforeCompile=shader=>{
       shader.vertexShader='attribute float patina; varying float wear;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n wear=patina;')
@@ -202,12 +223,12 @@ function surfaces() {
         float edgeLight = pow(1.0-max(0.,dot(normal,normalize(vViewPosition))), 3.0);
         outgoingLight += vec3(0.64,0.77,1.)*edgeLight*${rim}*(0.62+0.38*normal.y);
         vec3 reflected = reflect(-normalize(vViewPosition),normal);
-        vec3 skyTint = mix(vec3(.041,.025,.018),vec3(.27,.35,.46),smoothstep(-.12,.42, reflected.y));
+        vec3 skyTint = mix(vec3(.084,.055,.035),vec3(.29,.46,.59),smoothstep(-.12,.42, reflected.y));
         float glint = pow(max(0.,dot(reflected,normalize(vec3(-1.,.40,-.19)))),9.);
-        float chip = smoothstep(.51,.9,grain+wear*.34);
+        float chip = smoothstep(.64,.96,grain+wear*.39);
         outgoingLight += ${rim}*(.31+.78*edgeLight)*skyTint*(grain+.14);
         outgoingLight += ${rim}*glint*vec3(.94,.69,.41)*(.22+.79*grain);
-        outgoingLight += ${rim}*chip*vec3(.79,.74,.67);
+        outgoingLight += ${rim}*chip*vec3(.87,.81,.73);
         outgoingLight *= ambientTint;
         outgoingLight += vec3(.003,.003,.004)*max(0., 1.+normal.y);
         #include <opaque_fragment>
@@ -219,11 +240,11 @@ function surfaces() {
     return m
   }
   return {
-    fast:fastFinish(brushed,twill,wood,pulse,ambient),smallBatches,pulse,ambient,
-    steel:mat(brushed,0x96a2ad,54,.224),
+    fast:fastFinish(brushed,twill,wood,pulse,ambient),smallBatches,prepareHigh,pulse,ambient,
+    steel:mat(brushed,0x9cabb3,64,.205),
     polymer:mat(brushed,0x535259,24,.047),
     wood:mat(wood,0x847063,30,.09),
-    fabric:mat(twill,0x303338,13,.023),
+    fabric:mat(twill,0x42403b,16,.039),
     glow:new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
   }
 }
@@ -259,6 +280,15 @@ const bevel=[
 function simpleIndices(geometry) {
   if(geometry.type==='RoundedBoxGeometry')return bevel
   const out=[]
+  // Keep the wrinkle profile and use alternating segments around each ring.
+  if(geometry.userData.ring){
+    const n=geometry.userData.ring
+    for(let i=0;i<geometry.index.count;i+=12){
+      const a=geometry.index.array[i]
+      out.push(a,a+2,a+n,a+2,a+n+2,a+n)
+    }
+    return out
+  }
   if(geometry.type==='SphereGeometry'){
     const {widthSegments:w,heightSegments:h}=geometry.parameters
     for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
@@ -268,12 +298,15 @@ function simpleIndices(geometry) {
     }
     return out
   }
-  if(geometry.type==='CylinderGeometry'&&geometry.parameters.radialSegments>=10){
+  if(geometry.type==='CylinderGeometry'){
     const n=geometry.parameters.radialSegments,s=n+1
     const top=2*s+n,bottom=top+2*n+1
-    for(let i=0;i<n;i+=2){
-      const j=Math.min(i+2,n)
-      out.push(i,i+s,j,i+s,j+s,j, top+i,top+j,top-n, bottom+j,bottom+i,bottom-n)
+    const stride=n>=10?2:1
+    for(let i=0;i<n;i+=stride){
+      const j=Math.min(i+stride,n)
+      out.push(i,i+s,j,i+s,j+s,j)
+      // Shared fan around the first rim vertex, omitting degenerate ends.
+      if(i&&j<n&&!geometry.userData.sleeveBand)out.push(top+i,top+j,top,bottom+j,bottom+i,bottom)
     }
     return out
   }
@@ -286,7 +319,9 @@ function lightweight(sets,mats){
   const indices=[],attributes={position:[],normal:[],uv:[],color:[]},finish=[]
   for(const [name,parts] of Object.entries(sets)){
     const {rim=0,finishID=-1}=mats[name].userData
-    for(const part of parts){
+    for(const full of parts){
+      const part=full.userData.coarse??full
+      if(part.userData.microThread)continue
       const remap=new Int32Array(part.attributes.position.count).fill(-1)
       for(const i of simpleIndices(part)){
         if(remap[i]===-1){
@@ -330,10 +365,29 @@ function batch(parent,mats) {
     geo.setAttribute('patina',new T.BufferAttribute(wear,1))
     geo.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz)))
     geo.translate(x,y,z)
+    // Subpixel edge rounds on narrow trim resolve to the same silhouette
+    // as a hard edge, and need only twelve triangles in the fast mesh.
+    if(geo.userData.hardEdge){
+      const {width,height,depth}=geo.parameters
+      const simple=new T.BoxGeometry(width,height,depth)
+      simple.applyMatrix4(new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz)))
+      simple.translate(x,y,z)
+      const coords=simple.attributes.uv
+      const shade=new Float32Array(24*3)
+      for(let k=0;k<24;k++){
+        const id=Math.floor(k/4)*16+5
+        coords.setXY(k,offset+coords.getX(k)*scaleU,offset+coords.getY(k)*scaleV)
+        shade.set(rgb.subarray(id*3,id*3+3),k*3)
+      }
+      simple.setAttribute('color',new T.BufferAttribute(shade,3))
+      simple.setAttribute('patina',new T.BufferAttribute(new Float32Array(24),1))
+      geo.userData.coarse=simple
+    }
     ;(sets[type]??=[]).push(geo)
   }
   const box=(type,c,x,y,z,w,h,d,r=0,rx=0,ry=0,rz=0)=>{
     const g=r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d)
+    if(r&&g.parameters.radius<=.16)g.userData.hardEdge=true
     if(type===wood){
       const {normal:n,position:p,uv}=g.attributes
       for(let i=0;i<p.count;i++)uv.setXY(i,p.getZ(i)/32,(Math.abs(n.getX(i))>.64?p.getY(i):p.getX(i))/20)
@@ -367,7 +421,7 @@ function batch(parent,mats) {
 
 const steel='steel', polymer='polymer', fabric='fabric', wood='wood', glow='glow'
 const ink=0x151819, black=0x242930, blue=0x404c56, ash=0x626b70, edge=0x929da0,
-      brass=0xb88448, orange=0xff741d, white=0xede5cf, mint=0x88ffdc, sage=0x6d755f
+      brass=0xd29755, orange=0xff741d, white=0xede5cf, mint=0x88ffdc, sage=0x6d755f
 
 // A small pad-printed logo with broken paint, unique to each fictional prop.
 function decal(parent,text,sub,w,h,x,y,z,angle=-PI/2,color='#f9e9c9') {
@@ -418,16 +472,21 @@ function pistol(body,anim,mats){
   // A compact navy enamel casting with weathered nickel crown and
   // diagonal copper inlays. The profile steps down toward the front.
   const base=[[-2.52,.47],[2.52,.47],[3.07,.95],[3.07,3.93],[2.22,5.19],[1.46,5.51],[-1.46,5.51],[-2.22,5.19],[-3.07,3.93],[-3.07,.95]]
-  s.plate(steel,0x283341,base,0,0,-8.47,30.09,.15)
-  s.plate(steel,0x6f7476,[[-2.66,4.72],[-1.93,5.51],[-1.28,5.65],[1.28,5.65],[1.93,5.51],[2.66,4.72],[2.54,4.3],[-2.54,4.3]],0,0,-8.01,26.96,.12)
+  s.plate(steel,0x24353b,base,0,0,-8.47,30.09,.15)
+  s.plate(steel,0x577176,[[-2.66,4.72],[-1.93,5.51],[-1.28,5.65],[1.28,5.65],[1.93,5.51],[2.66,4.72],[2.54,4.3],[-2.54,4.3]],0,0,-8.01,26.96,.12)
   s.box(steel,ink,0,5.74,-7.71,2.79,.15,25.34)
   for(let j=0;j<5;j++) s.box(steel,ash,0,5.76,-18.21+j*1.68,2.94,.21,.68,.08)
   s.box(steel,ink,-.56,5.69,-5.4,3.72,.32,8.14,.15)
   s.box(steel,0xad8958,-.62,5.72,-5.36,3.24,.32,7.75,.12)
   for(let j=0;j<3;j++) s.box(polymer,ink,0,5.91,-7.3+j*.77,1.42,.06,.26)
-  s.plate(steel,0x515c68,[[-23.65,1.13],[-23.65,3.21],[-21.49,4.64],[-15.6,4.64],[-14.9,4.13],[-4.14,4.13],[-2.87,3.81],[-2.03,.93],[-6.14,.93],[-7.15,1.31]],-3.13,0,0,.29,.09,-PI/2)
-  s.box(steel,edge,-3.35,1.42,-14.91,.14,.08,15.53)
-  s.plate(steel,0x384353,[[-1.56,.81],[-.27,4.49],[5.16,4.49],[6.35,3.72],[6.35,1.28],[5.28,.81]],-3.19,0,0,.38,.12,-PI/2)
+  s.plate(steel,0x1c5a64,[[-23.65,1.13],[-23.65,3.21],[-21.49,4.64],[-15.6,4.64],[-14.9,4.13],[-4.14,4.13],[-2.87,3.81],[-2.03,.93],[-6.14,.93],[-7.15,1.31]],-3.13,0,0,.29,.09,-PI/2)
+  // Recessed vitreous enamel with a brass hairline and split stripes.
+  s.box(steel,brass,-3.35,1.42,-14.91,.14,.138,15.53)
+  s.box(steel,0xb8814e,-3.36,4.04,-9.68,.13,.112,10.58)
+  s.box(polymer,0xe6d6ab,-3.53,2.87,-19.67,.13,2.86,.28,0,-.32)
+  s.box(steel,0x342c21,-2.06,5.38,-8.07,.34,.16,23.22,0,0,.65)
+  s.box(steel,0xd8944d,-2.10,5.48,-8.07,.16,.07,22.96,0,0,.65)
+  s.plate(steel,0x27464e,[[-1.56,.81],[-.27,4.49],[5.16,4.49],[6.35,3.72],[6.35,1.28],[5.28,.81]],-3.19,0,0,.38,.12,-PI/2)
   for(let i=0;i<7;i++) {
     const z=4.66-i*.91
     s.box(polymer,ink,-3.51,2.72,z,.16,3.16,.56,.06,-.33)
@@ -438,12 +497,23 @@ function pistol(body,anim,mats){
     s.box(steel,brass,-3.53,2.78,-22.64+i*1.12,.12,1.87,.35,.04,-.23)
   }
   const cap=[[-2.34,1.06],[-2.34,3.53],[-1.34,4.84],[1.34,4.84],[2.34,3.53],[2.34,1.06],[1.74,.77],[-1.74,.77]]
-  s.plate(steel,0x181b22,cap,0,0,6.79,.39,.13)
-  s.plate(steel,0x4f5863,[[-1.89,1.48],[-1.89,3.45],[-1.29,4.41],[1.29,4.41],[1.89,3.45],[1.89,1.48]],0,0,7.03,.21,.12)
+  s.plate(steel,0x815939,cap,0,0,6.79,.39,.13)
+  s.plate(steel,0x214650,[[-1.89,1.48],[-1.89,3.45],[-1.29,4.41],[1.29,4.41],[1.89,3.45],[1.89,1.48]],0,0,7.03,.21,.12)
   s.drum(steel,ink,0,2.96,7.2,1.45,.42)
-  s.drum(steel,0xb08a54,0,2.96,7.44,1.22,.17,'z',12)
+  s.drum(steel,0xe89d46,0,2.96,7.44,1.22,.17,'z',16)
   s.drum(steel,black,0,2.96,7.58,.91,.28)
-  screw(s,0,2.96,7.75,'z',.68)
+  // The Vale compass rose is part of the moving mesh. Its copper
+  // ticks and enameled emblem share the existing batches.
+  s.drum(steel,0x1a4b54,0,2.96,7.75,.76,.14,'z',16)
+  s.drum(polymer,ink,0,2.96,7.85,.63,.12,'z',16)
+  for(let k=0;k<8;k++){
+    const a=k*PI/4
+    s.box(steel,k%2?ink:0xf6cb7f,1.07*Math.sin(a),2.96+1.07*Math.cos(a),7.56,.12,.23,.095,0,0,-a)
+  }
+  for(let side of [-1,1]){
+    s.box(glow,0x7ad6bf,.198*side,2.94,7.927,.146,.78,.06,0,0,-.55*side)
+    s.box(steel,brass,side*2.23,2.34,7.14,.12,1.94,.129)
+  }
   for(let side of [-1,1]){
     for(let i=0;i<4;i++)s.box(steel,edge,side*1.67,2.15+i*.39,7.31,.44,.107,.14)
     s.box(steel,black,side*2.62,2.4,6.73,.32,2.58,.26,.08)
@@ -452,7 +522,8 @@ function pistol(body,anim,mats){
   }
   b.box(polymer,ink,0,-.64,5.85,5.22,1.71,2.31,.48,.17)
   for(let k=0;k<5;k++)b.box(steel,blue,-1.47+k*.72,-.66,7.04,.48,.86,.21,.07,.17)
-  s.box(polymer,orange,0,1.17,7.16,1.77,.38,.53,.15)
+  s.box(polymer,ink,0,1.17,7.16,1.97,.47,.53,.15)
+  for(let j=-1;j<=1;j++)s.box(polymer,orange,j*.54,1.17,7.47,.41,.26,.091)
   s.box(steel,edge,0,.73,6.81,4.36,.13,.23)
   s.box(polymer,orange,-3.49,2.9,-17.46,.18,3.06,.35,0,-.32)
   s.box(polymer,orange,-3.49,2.9,-18.56,.18,3.06,.85,0,-.32)
@@ -464,7 +535,7 @@ function pistol(body,anim,mats){
   b.box(steel,black,-3.09,-.91,-2.71,.99,1.05,6.27,.23)
   for(let j=0;j<5;j++)b.box(steel,ash,-3.64,-1.01,-3.46-j*.41,.16,.83,.14,0,.23)
   posts(s,-21.65,5.37,6.68,1.63)
-  decal(anim,'V09 // VALE','▶  AFTERLIGHT   3309',10.31,2.07,-3.39,2.82,-11.25)
+  decal(anim,'VALE  /  09','▲   GREYHAVEN   –  3309',10.37,2.07,-3.39,2.82,-11.47,-PI/2,'#fff3c7')
   s.bake();return b
 }
 
@@ -475,7 +546,13 @@ function shotgun(body,pump,mats) {
   b.box(wood,0x7e4326,0,-4.68,8.45,7.42,9.53,26,1.98,.28)
   b.box(fabric,0x352e27,0,-6.19,14.46,7.81,10.02,4.91,1.47,.28)
   for(let i=0;i<2;i++) b.box(fabric,0x836e4b,0,-5.79-i*.62,12.96+i*2.31,7.95,10.18,.85,.41,.28)
-  b.box(steel,0x414240,0,.9,-6,8.4,9.65,25.25,1.46)
+  b.box(steel,0x394144,0,.9,-6,8.4,9.65,25.25,1.46)
+  // A lacquer border, small fretwork lozenges and worn brass at the crest.
+  for(const side of [-1,1]){
+    b.box(steel,brass,side*2.63,5.79,-6.6,.23,.14,21.4)
+    b.box(wood,0xc36731,side*4.18,2.49,-6.6,.22,1.94,21.4)
+    for(let i=0;i<4;i++)b.box(steel,0xc99957,side*2.68,4.51-i*.59,7.31,.31,.31,.24,0,0,PI/4)
+  }
   b.plate(steel,0x464746,[[-2.66,-1.86],[-3.86,-.64],[-3.86,2.47],[-2.65,4.52],[-1.63,4.92],[1.63,4.92],[2.65,4.52],[3.86,2.47],[3.86,-.64],[2.66,-1.86]],0,.98,6.34,1.22,.21)
   b.box(steel,ink,0,5.27,4.16,5.18,1.74,5.01,.56)
   b.box(steel,0x70604e,0,5.49,4.75,4.88,1.61,3.47,.49)
@@ -522,7 +599,7 @@ function shotgun(body,pump,mats) {
     b.drum(steel,0x593018,-5.83,6.55,z,.89,.18,'y')
     b.drum(steel,edge,-5.83,6.64,z,.72,.23,'y')
     b.box(polymer,ink,-6,.35,z,3.89,3.71,3.91,.31)
-    b.box(fabric,0x65432b,-6.36,.35,z,4.54,3.81,3.64,.41)
+    b.box(fabric,0x77472c,-6.36,.35,z,4.54,3.81,3.64,.41)
     for(let k=0;k<2;k++)for(let j=0;j<5;j++) b.box(fabric,0xb39164,-8.67,-1.05+k*2.79,z-1.31+j*.66,.14,.16,.47)
     b.drum(steel,brass,-8.68,.36,z,.49,.26,'x',14)
     b.drum(steel,0x663916,-8.82,.36,z,.29,.12,'x',12)
@@ -638,7 +715,13 @@ function carbine(body,mag,mats) {
     b.box(steel,black,side*4.05,10.36,-4.37,1.58,2.87,4.51,.33)
     screw(b,side*4.05,10.41,-2.06,'z',.58)
   }
-  b.box(steel,0x535e51,0,19.13,-8.94,6.67,1.61,8.19,.44)
+  b.box(steel,0x505c49,0,19.13,-8.94,6.67,1.61,8.19,.44)
+  // Framed ceramic inset, warm indexing marks and matte fabric binding.
+  for(const side of [-1,1]){
+    b.box(steel,0xd5954c,side*3.49,18.16,-4.64,.14,1.79,.13,0,0,side*.78)
+    b.box(fabric,0x966342,side*4.73,1.48,-11.26,.24,1.63,11.87)
+    for(let i=0;i<3;i++)b.box(polymer,0xe2b86a,side*4.62,15.09-i*.47,-4.2,.51,.18,.12)
+  }
   b.box(steel,ink,0,19.21,-4.79,4.11,.71,.36,.15)
   b.box(steel,0x90967c,0,19.22,-4.58,2.82,.23,.07)
   b.drum(steel,ink,-7.04,12.74,-9.38,2.67,.43,'x',24)
@@ -701,9 +784,12 @@ function sleeve(b,from,to,left){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(idx);g.computeVertexNormals()
+  g.userData.ring=N+1
   place(g,0x70624b)
   function band(z,r,d,c,t=polymer){
-    place(new T.CylinderGeometry(r,r,d,28).rotateX(PI/2).translate(0,0,z),c,t)
+    const band=new T.CylinderGeometry(r,r,d,28).rotateX(PI/2).translate(0,0,z)
+    band.userData.sleeveBand=d<.5
+    place(band,c,t)
   }
   band(3.64,5.57,3.7,ink)
   band(3.64,5.68,2.98,0x494639,fabric)
@@ -734,14 +820,15 @@ function sleeve(b,from,to,left){
 
 function hand(parent,mats,left,index,b=batch(parent,mats)) {
   const tight=index===0
-  const tan=0x806844, dark=0x302e29, suede=0x594e3e
-  function seam(points,width=.065,thread=0x6c5a40){
+  const tan=0xa7895b, dark=0x383632, suede=0x876447
+  function seam(points,width=.065,thread=0xc2986b){
     let c=new T.CatmullRomCurve3(points.map(v=>vec(...v)))
     b.piece(new T.TubeGeometry(c,15,width*2.4,6),fabric,0x241e18,0,0,0,0,0,0,1,.046)
     for(let i=0;i<17;i++){
       let a=c.getPoint(i/17),h=c.getPoint((i+.62)/17),d=h.clone().sub(a)
       let g=new T.CylinderGeometry(width*2.63,width*2.63,d.length(),5)
       g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),d.normalize()))
+      g.userData.microThread=true
       b.piece(g,fabric,thread,...a.lerp(h,.5).toArray())
     }
   }
@@ -770,7 +857,7 @@ function hand(parent,mats,left,index,b=batch(parent,mats)) {
 
 
     b.box(polymer,dark,1.62,-6.64,8.31,6.7,4.23,1.66,.71,.18,-.23,-.34)
-    for(let j=0;j<3;j++)b.box(polymer,0x433d36,1.89,-5.51-j*1.12,9.32,4.26,.71,.71,.31,.13,-.24,-.34)
+    for(let j=0;j<3;j++)b.box(polymer,j===0?0x9b6a3d:0x5b4b38,1.89,-5.51-j*1.12,9.32,4.26,.71,.71,.31,.13,-.24,-.34)
     b.box(polymer,dark,5.54,-7.74,2.25,2.97,8.56,7,.99,-.19,-.26,-.21)
   } else if(tight) {
     sleeve(b,vec(-5.13,-11.18,4.32),vec(-37,-26,51),true)
@@ -785,8 +872,13 @@ function hand(parent,mats,left,index,b=batch(parent,mats)) {
     b.pad(fabric,0x544537,-6.44,-4.42,-3.26,1.27,1.13,2.04,.28,.15)
     b.pad(fabric,dark,-5.93,-5.91,1.16,2.61,2.48,3.91,.65,-.16,.38)
     b.pad(fabric,dark,-6.73,-5.92,1.28,2.42,2.41,3.37,.55,-.15,.38)
-    b.box(polymer,0x37332c,-6.64,-4.71,3.21,3.62,1.48,3.57,.55,.69,-.11,.38)
-    for(let i=0;i<4;i++)b.box(polymer,0x75664e,-6.89-i*.05,-3.37-i*.49,2.74+i*.61,2.62,.26,.38,.11,.69,-.11,.38)
+    b.box(polymer,0x2c302e,-6.64,-4.71,3.21,3.62,1.48,3.57,.55,.69,-.11,.38)
+    // Ridged leather knuckle panel and a narrow reflective border.
+    for(let side of [-1,1]){
+      b.box(fabric,0xceb074,-6.96+side*1.47,-4.04+.42*side,3.71,.132,.29,2.91,0,.69,-.11,.38)
+      b.box(fabric,0xab7249,-7.77+.31*side,-6.29,5.43,.173,.35,1.89,0,.9,.11,.35)
+    }
+    for(let i=0;i<4;i++)b.box(polymer,i===0?0xc48b50:0x74644c,-6.89-i*.05,-3.37-i*.49,2.74+i*.61,2.62,.26,.38,.11,.69,-.11,.38)
     b.box(polymer,orange,-7.06,-5.61,5.42,1.53,.26,.37,.08,.69,-.11,.38)
     seam([[-7.71,-5.77,-5.22],[-7.15,-3.58,-3.12],[-7.46,-3.79,.31],[-7.94,-4.85,2.5],[-7.64,-6.73,4.86]],.061)
     seam([[-5.32,-4.59,-1.61],[-4.38,-3.92,1.47],[-4.18,-5.56,3.66],[-4.41,-7.76,5.61]],.055)
@@ -811,7 +903,7 @@ function hand(parent,mats,left,index,b=batch(parent,mats)) {
     b.pad(polymer,dark,-6.05,y+1.95,z-4.64,1.54,1.56,2.85,.37,-.14)
     seam([[-7.74,y+.48,z-5.86],[-8.61,y+.61,z-1.01],[-8.43,y-1.28,z+2.18],[-7.06,y-3.81,z+6.22]],.064)
     b.box(polymer,0x3d3b32,-7.83,y-3.77,z+3.81,2.41,4.86,6.41,.93,.28,-.14,.51)
-    for(let i=0;i<4;i++)b.box(polymer,0x73624c,-8.87,y-2.07-i*.64,z+2.23+i*1.17,1.26,.57,.84,.19,.27,-.13,.51)
+    for(let i=0;i<4;i++)b.box(polymer,i===0?0xd39a57:0x8c7454,-8.87,y-2.07-i*.64,z+2.23+i*1.17,1.26,.57,.84,.19,.27,-.13,.51)
     b.box(polymer,dark,-7.64,y-5.62,z+4.15,2,5.26,6.14,.96,.52,-.08,.61)
   }
   b.bake()
@@ -1014,7 +1106,7 @@ function viewRanges(g){
 
   const local=new T.Matrix4(),eye=vec(),origin=vec(Infinity,0,0)
   const bottom=vec(),left=vec(),right=vec()
-  const margin=1.45,turn=.028
+  const margin=.82,turn=.016
   return function(renderer,scene,camera,geometry){
     if(geometry!==g)return
     local.copy(this.matrixWorld).invert().multiply(camera.matrixWorld)
@@ -1145,7 +1237,7 @@ export function makeView(camera) {
     const small=mats.smallBatches.get(o.geometry)
     if(small!==undefined)batches.push({obj:o,detail:o.geometry,small,finish:o.material})
   })
-  let fast=false
+  let fast
   let mx=0,my=0,phase=0,prevKick=0,prevId,age=2,previous=-1,lastTime=-1,side=0
   let lateral=0,forward=0,followX=0,followZ=0,air=0,breath=0,exertion=0,sprint=0
   const damp=T.MathUtils.damp
@@ -1155,6 +1247,7 @@ export function makeView(camera) {
     if(fast!==low){
       fast=low
       for(const b of batches){
+        if(!fast)mats.prepareHigh(b.finish)
         b.obj.visible=!fast||!!b.small
         b.obj.geometry=fast&&b.small?b.small:b.detail
         b.obj.material=fast&&b.small?mats.fast:b.finish

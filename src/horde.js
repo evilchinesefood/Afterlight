@@ -146,8 +146,15 @@ export function makeHorde(ctx) {
     return zed
   }
   function reset() {
-    for (const z of list) dispose(z)
-    for (const z of spares) dispose(z)
+    // A restart can reuse the entire resident cast. Reapply the opening
+    // seeds first, then fill each reserve slot with a matching variant.
+    // If a restored game has different models, retire only its leftovers.
+    const pool=[...list,...spares]
+    for(const z of list)ctx.scene.remove(z.root)
+    function reuse(type,seed){
+      const i=pool.findIndex(o=>o.variant===type&&(seed===undefined||o.seed===seed))
+      return i<0?null:pool.splice(i,1)[0]
+    }
     list.length=spares.length=0
     wasSiege=false
     nextCall=replyTime=0
@@ -163,12 +170,16 @@ export function makeHorde(ctx) {
       [-8,21,7,1.03,2.1,0,'siren'],
       [9,-4,15,1.37,-1.3,0,'brute'],
     ]) {
-      if(ctx.clear(x,z,.34)&&!nearPerson(ctx,x,z))spawn(x,z,seed,v,yaw,alert,type)
+      if(ctx.clear(x,z,.34)&&!nearPerson(ctx,x,z))spawn(x,z,seed,v,yaw,alert,type,reuse(type||'walker',seed))
     }
     // Prebuild the remaining cast at load time. A FIFO rotation keeps each
     // visible actor unique without generating mesh data during combat.
     const base=Math.floor(Math.random()*0xffff)+200
-    while(spares.length+list.length<17)spares.push(makeActor(base+spares.length,cast[spares.length%cast.length]))
+    while(spares.length+list.length<17){
+      const type=cast[spares.length%cast.length]
+      spares.push(reuse(type)||makeActor(base+spares.length,type))
+    }
+    for(const z of pool)dispose(z)
     groundShadows()
   }
   function replenish(player,difficulty,siege,pressure) {

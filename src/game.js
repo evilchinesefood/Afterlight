@@ -7,7 +7,7 @@ import {climateAt,thresholds} from './night'
 import {districtMap} from './map'
 import * as T from 'three'
 import {createWorld} from './world'
-import {display} from './render'
+import {display,loadNormals} from './render'
 import {makeHorde} from './horde'
 import {effects,caches} from './effects'
 const V=T.Vector3, {damp,clamp}=T.MathUtils, PI=Math.PI,rand=Math.random
@@ -614,6 +614,7 @@ export async function createGame(opts,audio,end){
   start(){if(!time)audio.play('draw',index);active=true;frames=elapsed=0;last=performance.now();request=requestAnimationFrame(loop)},
   pause(){drive.stopSound();active=false;mapping=false;supplies.toggle(false);cancelAnimationFrame(request);clearInput()}
  }
+ if(opts.quality==='high')loadNormals(scene)
  reset();await Promise.all([ready,audio.ready])
  $('loadtext').textContent='Preparing the district…'
  draw(0)

@@ -56,7 +56,7 @@ export function wetRoad(ctx,asphalt,pavement){
       shader.fragmentShader=`
         varying vec3 roadPos;
         uniform sampler2D ruts;
-        uniform float moisture,darkness,duskLight,showers,streetTime,runoff;
+        uniform float moisture,darkness,duskLight,showers,streetTime,runoff,circuits;
       `+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         float depth=moisture*runoff;
@@ -84,13 +84,19 @@ export function wetRoad(ctx,asphalt,pavement){
           float facade=(1.-smoothstep(roof-1.,roof+1.,coords.y))*
                        (1.-smoothstep(27.,48.,dist))*
                        (1.-smoothstep(63.,65.,max(abs(hit.x),abs(hit.y))));
-          vec2 windowUv=abs(fract(coords*vec2(.335,.31))-.5);
+          // Warm lit rooms interrupt the cold reflected skyline. Keep
+          // divisions stable in facade coordinates as the eye moves.
+          vec2 cell=coords*vec2(.335,.31);
+          vec2 windowUv=abs(fract(cell)-.5);
           float windowPane=1.-smoothstep(.21,.36,max(windowUv.x,windowUv.y));
           vec3 skyWet=mix(mix(vec3(.42,.57,.68),vec3(1.2,.57,.28),duskLight),vec3(.016,.045,.095),darkness);
           vec3 returned=mix(skyWet,skyWet*(.065+windowPane*.31),facade);
-          float fresnel=pow(max(0.,1.+eye.y),3.);
+          float windowLight=step(.82,fract(dot(floor(cell),vec2(.743,.219))));
+          returned+=vec3(.71,.32,.10)*windowPane*windowLight*facade*(darkness+.48*duskLight)*(1.-circuits);
+          float grazing=max(0.,1.+eye.y);
+          float fresnel=grazing*grazing*grazing;
           float frac=clamp((.12*depth+puddle)*(.15+.65*fresnel),0.,.82);
-          outgoingLight+=returned*frac*(.7+.6*roadNoise.g);
+          outgoingLight+=returned*frac*(.78+.54*roadNoise.g);
           outgoingLight+=skyWet*showers*puddle*.25*smoothstep(.9,1.,sampleNoise.b);
         }
         #include <opaque_fragment>
@@ -116,6 +122,7 @@ export function streetLights(ctx,lamps){
   }
   const geometry=new T.BufferGeometry()
   geometry.setIndex(indices)
+  geometry.index.setUsage(T.DynamicDrawUsage)
   for(const [key,data,size] of [['position',coords,3],['uv',uvs,2],['emitter',types,2],['hue',colors,3]]){
     geometry.setAttribute(key,new T.Float32BufferAttribute(data,size))
   }
@@ -205,7 +212,31 @@ export function streetLights(ctx,lamps){
   const bulbs=new T.Mesh(geometry,material)
   bulbs.frustumCulled=false;bulbs.renderOrder=1
   ctx.scene.add(bulbs)
-  return (time,c)=>{
+  // The vertex shader fades to zero at 52 m. Only rebuild the compact
+  // index list when the player walks two metres or the circuit state
+  // changes. Keep nearby lights behind the eye for reflected streaks.
+  let lastX=1e4,lastZ=1e4,lastWeather
+  return (time,c,eye)=>{
+    const lampsOn=c.night+.72*c.dusk>.02
+    const wet=c.rain+c.dusk+c.night>0
+    const weather=Number(lampsOn)*2+Number(wet)
+    if(eye&&(weather!==lastWeather||(eye.x-lastX)**2+(eye.z-lastZ)**2>4)){
+      lastX=eye.x;lastZ=eye.z;lastWeather=weather
+      let n=0
+      for(let j=0;j<indices.length;j+=6){
+        const i=indices[j]
+        if((!lampsOn&&types[2*i+1]>=0)||(!wet&&types[2*i]===2))continue
+        if((coords[3*i]-lastX)**2+(coords[3*i+2]-lastZ)**2>54*54)continue
+        for(let k=0;k<6;k++)geometry.index.array[n++]=indices[j+k]
+      }
+      bulbs.visible=n>0
+      geometry.setDrawRange(0,n)
+      if(n){
+        geometry.index.clearUpdateRanges()
+        geometry.index.addUpdateRange(0,n)
+        geometry.index.needsUpdate=true
+      }
+    }
     uniforms.streetTime.value=time
     uniforms.darkness.value=c.night
     uniforms.duskLight.value=c.dusk

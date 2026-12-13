@@ -214,13 +214,14 @@ const groundLighting=`
 function ground(ctx){
  const load=new T.TextureLoader()
  function surface(name,scale,tint,roughness){
-  function map(s){
-   let t=load.load('world/'+name+'_'+s+'.jpg')
+  function map(s,ready){
+   let t=load.load('world/'+name+'_'+s+(s==='diff'?'.webp':'.jpg'),ready)
    t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1/scale,1/scale)
    t.anisotropy=4;if(s==='diff')t.colorSpace=T.SRGBColorSpace
    return t
   }
-  const material=new T.MeshStandardMaterial({map:map('diff'),normalMap:map('nor_gl'),roughnessMap:map('rough'),color:tint,roughness})
+  const material=new T.MeshStandardMaterial({map:map('diff'),roughnessMap:map('rough'),color:tint,roughness})
+  material.userData.loadNormal=done=>map('nor_gl',done)
   // The ground fills the lower half of the screen. Interpolate four depth
   // comparisons here to keep long tree and car shadows soft in Basic mode.
   material.onBeforeCompile=shader=>{

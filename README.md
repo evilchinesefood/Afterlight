@@ -1,6 +1,6 @@
 # Afterlight
 
-[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Trailer](media/trailer/Afterlight.mp4) · [Screenshots](releases/1.6/) · [Asset credits](public/ASSETS.txt)
+[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Trailer](media/trailer/Afterlight.mp4) · [Screenshots](reports/potato/after/) · [Asset credits](public/ASSETS.txt)
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
@@ -118,6 +118,31 @@ Run `node tests/renderer.mjs` for deterministic checks of resolution changes, ca
 
 ```sh
 PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
+```
+
+### Potato graphics and performance pass
+
+[Raw measurements and experiments](reports/potato/metrics.json) · [Before screenshots](reports/potato/before/) · [After screenshots](reports/potato/after/) · [Credits](public/ASSETS.txt)
+
+The same Chromium browser ran the previous build at `5c2807a` and this pass on Mesa llvmpipe. The four-core CPU renderer missed the 60 FPS target in every scene. Hardware GPU performance remains unmeasured. Both builds used a 1280 × 720 viewport, the Performance preset at 704 × 396 and volume at 80%.
+
+| Scene | Average FPS | Frame time | 95th percentile | Draw calls | Triangles | JS heap | Scene entry |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Main Street | 18.5 → 20.9 | 54.2 → 47.9 ms | 91.7 → 83.4 ms | 62.2 → 61.6 | 31,431 → 22,186 | 172 → 110 MiB | 382 → 148 ms |
+| Forest | 27.7 → 29.9 | 36.0 → 33.4 ms | 58.4 → 58.4 ms | 35.0 → 36.0 | 14,748 → 9,726 | 155 → 107 MiB | 355 → 135 ms |
+| Horde | 15.6 → 16.9 | 64.0 → 59.2 ms | 100 → 100 ms | 85.3 → 85.0 | 47,140 → 30,489 | 178 → 112 MiB | 372 → 233 ms |
+
+The arrows run from the previous build to the update. Each route ran for six seconds per build, with four pairs and alternating order. The horde starts with 17 infected and uses continuous movement and bursts of fire. Enemy reactions and reserve outfits can vary. FPS and mean frame time use total frames and duration. Draw calls and triangles are per frame. The remaining columns are medians across the four runs. Heap measures the largest sample of used JavaScript heap in each run, excluding GPU and native memory. Scene entry includes resetting, setting up, simulating 54 ticks and waiting for the first rendered frame in the loaded game.
+
+Play to the first synchronized frame on the local development server took 17.73 s before and 16.41 s after in a single startup per build. Encoded resources fell from 23.0 to 18.6 MB. Distant trees add one forest draw call. The first switch to High may briefly show surfaces while six normal maps load. The screenshots ending in `-low` show Performance. High captures use their own 1280 × 720 render. The horde stands closer for the still images.
+
+In the original pass isolation test, actors and effects in the fight added about 11.3 ms above CPU submission. Scenery added 9.5 ms downtown. The full-screen color pass, vegetation and first-person models each added roughly 2–4 ms depending on the scene. Shadow updates were intermittent spikes. Isolated pass timings overlap. The final build filters fine geometry and shadow casters, pools reusable rigs, packs vegetation placements, optimizes the screen shader, and uses compressed 2K ground textures. Alternatives tested and dropped include packed HDR targets, a different shadow filter and simplified Lambert shading.
+
+For the paired benchmark, serve the baseline and updated checkouts with Vite on separate ports. Set the URLs below to the two servers and use the current test script. The test runs in headed Chromium on a Linux display with Mesa. Omit `MESA=1` for the headless SwiftShader fallback. Use `COSTS=1 RUNS=0` for the isolated diagnostic. Run diagnostics separately because they warm the renderer and change memory use. The raw file includes exploratory tests, which are separate from the paired results.
+
+```sh
+MESA=1 BEFORE=http://127.0.0.1:3012/ GAME_URL=http://127.0.0.1:3013/ \
+  RUNS=4 SHOTS=1 OUT=/tmp/afterlight-pair node tests/potato.mjs
 ```
 
 ### Second performance pass

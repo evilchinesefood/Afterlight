@@ -27,19 +27,21 @@ function builder() {
     colors.push(color.r*shade,color.g*shade,color.b*shade)
     uv.push(u,t)
   }
-  function card(type,base,tip,side,shade,normal,rootTint=.4) {
+  function card(type,base,tip,side,shade,normal,rootTint=.4,tipColor=white) {
     const [x0,y0,x1,y1,left,right,topLeft,topRight,h] = sprites[type]
     const a=x0+.004,b=y0+.004,c=x1-.004,d=y1-.004
     const i = pos.length/3
     function corner(x,y){
       const p=base.clone().lerp(tip,y).addScaledVector(side,2*x-1)
-      vert(p,normal,a+x*(c-a),b+y*(d-b),shade*(rootTint+y*(1-rootTint)))
+      vert(p,normal,a+x*(c-a),b+y*(d-b),shade*(rootTint+y*(1-rootTint)),y?tipColor:white)
     }
     corner(left,0);corner(right,0)
     corner(topRight,h);corner(topLeft,h)
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   // Rings of tapered bark wrap over each bend. Darken around roots.
+  // Damp moss around the root flare and a sun-bleached trunk higher up.
+  const moss=new T.Color(.42,.58,.27),larch=new T.Color(1.09,.95,.84)
   function limb(path,radii,sides) {
     let t=0
     for(let j=0;j<path.length;j++){
@@ -49,7 +51,7 @@ function builder() {
       const tang=v(1,0,0).cross(up).normalize(), bit=up.clone().cross(tang)
       for(let k=0;k<=sides;k++){
         const a=tau*k/sides,normal=tang.clone().multiplyScalar(cos(a)).addScaledVector(bit,sin(a))
-        vert(p.clone().addScaledVector(normal,radii[j]),normal,k/sides,t,p.y<.2?.31:p.y<.7?.64:1)
+        vert(p.clone().addScaledVector(normal,radii[j]),normal,k/sides,t,p.y<.2?.38:p.y<.7?.64:1,p.y<.56?moss:larch)
         if(j && k<sides) {
           const h=i+k,g=h-sides-1
           indices.push(g,g+1,h+1,g,h+1,h)
@@ -78,16 +80,25 @@ function treeMesh(r,fir) {
     wood.limb([p.clone().multiplyScalar(.13).setY(.31),p.multiplyScalar(r(.43,.76)).setY(-.1)],[.12,.062],3)
   }
   if(fir) {
+    // The tight vertical shoots around the trunk are a darker mass.
+    // Keep this core aligned across every LOD, including its shadows.
+    for(const a of [0,tau/4]){
+      crown.card('pine',center(-.01),center(.99),axis(a).multiplyScalar(1.86),
+                 .82,v(0,1,0),.26)
+    }
+    const frost=new T.Color(1.45,1.32,.83),rust=new T.Color(2.64,1.12,.38)
     for(let i=0;i<56;i++){
-      const a=i*2.4, f=i/56, q=.20+.77*f+r(-.024,.024)
-      const base=center(q),dir=axis(a,r(-.44,.13)+Math.pow(f,3)*1.21)
-      const length=r(2.31,4.37)*(1-f*.73)
+      // Whorls droop below the crown, then curl upward toward the leader.
+      const a=i*2.4, f=i/56, q=.225+.72*f+r(-.023,.023)+.014*cos(i*1.28)
+      const base=center(q),dir=axis(a,r(-.56,-.05)+Math.pow(f,2)*1.21)
+      const length=r(2.5,4.29)*(1-f*.76)
       const tip=base.clone().addScaledVector(dir,length)
       const normal=axis(a,1.18)
-      const side=axis(a+tau/4).multiplyScalar(.39*length)
-      const shade=r(.62,1.27)*(.91+.86*f)
-      crown.card('fir',base,tip,side,shade,normal)
-      crown.card('fir',base,tip,dir.clone().cross(side).multiplyScalar(.47),shade,normal)
+      const side=axis(a+tau/4,.42*sin(i*5.3)).multiplyScalar(.41*length)
+      const shade=r(.76,1.42)*(.91+.91*f)
+      const needles=i<12 && i%3===0?rust:frost
+      crown.card('fir',base,tip,side,shade,normal,.3,needles)
+      crown.card('fir',base,tip,dir.clone().cross(side).multiplyScalar(.6),shade,normal,.27,needles)
     }
     for(let i=0;i<7;i++){
       const a=i*2.4, p=center(.080+i*.018)
@@ -119,18 +130,25 @@ function treeMesh(r,fir) {
 
 function plantMesh(r,bush) {
   const grass=builder()
+  // Fern fronds grow out of the same crown as the broad leaves. Blonde
+  // seed heads catch the light over the darker base of each grass clump.
+  const straw=new T.Color(1.94,1.41,.65),fern=new T.Color(1.74,1.6,1.28)
   for(let i=0;i<(bush?8:3);i++){
     const a=i*2.4
     const dir=axis(a,bush?r(.53,2.61):r(2.5,7.1)).multiplyScalar(r(.62,1.27))
     const base=axis(a).multiplyScalar(bush?.06:.18).setY(-.05)
-    grass.card(bush?'oak':i===0?'seed':'weed',base,base.clone().add(dir),axis(a+tau/4).multiplyScalar(bush?.49:1),r(.99,1.68),axis(a,2.2),.28)
+    const frond=bush && i%3===1,ear=!bush && i===0
+    if(frond)dir.y*=.58
+    if(ear)dir.y*=1.46
+    grass.card(bush?(frond?'fir':'oak'):ear?'seed':'weed',base,base.clone().add(dir),
+      axis(a+tau/4).multiplyScalar(bush?.51:.97),r(1,1.83),axis(a,2.2),.21,ear?straw:frond?fern:white)
   }
   return grass.finish()
 }
 function distantMesh(){
   const tree=builder()
   for(const a of [0,tau/4])
-    tree.card('pine',v(0,-.15,0),v(0,15,0),axis(a).multiplyScalar(3.65),1,v(0,1,0),.38)
+    tree.card('pine',v(0,-.15,0),v(0,14.5,0),axis(a).multiplyScalar(3.28),1,v(0,1,0),.38)
   return tree.finish()
 }
 
@@ -146,11 +164,29 @@ function batch(scene,geometry,material,entries,radius,shadow,
   // their transformed boxes as well, keeping a shared bound across LODs.
   const tall=geometry.boundingSphere.radius>3.5,box=new T.Box3()
   if(tall)geometry.computeBoundingBox()
+  // Keep compact placement parameters until an instance enters the draw
+  // list. A matrix and a Sphere per tuft otherwise stay live for the
+  // entire map, including all the plants outside the loaded cells.
+  const matrix=new T.Matrix4()
+  function placement(e){
+    const {x,y,z,w,h,d,c,s}=e
+    return matrix.set(c*w,0,s*d,x, 0,h,0,y, -s*w,0,c*d,z, 0,0,0,1)
+  }
   const cellKey=(x,z)=>x+z*2048
   for(const entry of entries){
-    if(!entry.bounds)entry.bounds=geometry.boundingSphere.clone().applyMatrix4(entry.matrix)
+    if(!entry.radius||tall){
+      sphere.copy(geometry.boundingSphere).applyMatrix4(placement(entry))
+      if(entry.radius){
+        // Different LODs share the same culling data.
+        const dx=sphere.center.x-entry.bx,dy=sphere.center.y-entry.by,dz=sphere.center.z-entry.bz
+        entry.radius=Math.max(entry.radius,sphere.radius+Math.hypot(dx,dy,dz))
+      }else{
+        entry.bx=sphere.center.x;entry.by=sphere.center.y;entry.bz=sphere.center.z
+        entry.radius=sphere.radius
+      }
+    }
     if(tall){
-      box.copy(geometry.boundingBox).applyMatrix4(entry.matrix)
+      box.copy(geometry.boundingBox).applyMatrix4(placement(entry))
       if(entry.box)entry.box.union(box)
       else entry.box=box.clone()
     }
@@ -184,7 +220,7 @@ function batch(scene,geometry,material,entries,radius,shadow,
       for(const entry of list){
         const dx=entry.x-x,dz=entry.z-z,dd=dx*dx+dz*dz
         if(dd>r2||min2>0&&dd<=min2)continue
-        if(fast&&minSize&&dd>100&&entry.bounds.radius**2<dd*minSize**2)continue
+        if(fast&&minSize&&dd>100&&entry.radius**2<dd*minSize**2)continue
         if(downtown){
           if(Math.abs(entry.x)>72 && Math.abs(dz)>17)continue
           if(Math.abs(entry.z)>72 && Math.abs(dx)>17)continue
@@ -207,17 +243,17 @@ function batch(scene,geometry,material,entries,radius,shadow,
     let count=0,first=capacity,last=-1
     for(const entry of nearby){
       if(frustum){
-        sphere.copy(entry.bounds)
+        sphere.center.set(entry.bx,entry.by,entry.bz)
         // Cover small camera changes, lateral steps, and moving foliage.
         const pad=.7+.05*eye.distanceTo(sphere.center)
-        sphere.radius+=pad
+        sphere.radius=entry.radius+pad
         if(!frustum.intersectsSphere(sphere))continue
-        if(tall&&!frustum.intersectsBox(box.copy(entry.box).expandByScalar(pad+.05*entry.bounds.radius)))continue
+        if(tall&&!frustum.intersectsBox(box.copy(entry.box).expandByScalar(pad+.05*entry.radius)))continue
       }
       if(uploaded[count]!==entry){
         first=Math.min(first,count);last=count
         uploaded[count]=entry
-        mesh.setMatrixAt(count,entry.matrix)
+        mesh.setMatrixAt(count,placement(entry))
         mesh.setColorAt(count,entry.color)
       }
       count++
@@ -256,17 +292,21 @@ export function forest(ctx) {
     shader.uniforms.wind=wind
     shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      vec2 wp=(instanceMatrix*vec4(position,1.)).xz;
-      float wave=sin(wp.x*.64+wp.y*.53+wind*2.)+.4*sin(wp.x*1.71+wp.y*.83+wind*3.6);
+      vec4 placed=instanceMatrix*vec4(position,1.);
+      float wave=sin(dot(placed.xz,vec2(.64,.53))+wind*2.);
       float strength=uv.y>.5 ? (uv.y-.5)*.108 : (uv.x>.5 ? 0. : mod(uv.y,.25)*.47);
-      transformed.xz+=vec2(.85,.31)*wave*strength;
-    `)
+      placed.xz+=(instanceMatrix[0].xz*.96+instanceMatrix[2].xz*.35)*wave*strength;
+    `).replace('#include <project_vertex>', `
+      vec4 mvPosition=viewMatrix*placed;
+      gl_Position=projectionMatrix*mvPosition;
+    `).replace('#include <worldpos_vertex>', 'vec4 worldPosition=placed;')
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',
       T.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
   }
   const sets=[], litter=[], oak=[],fir=[], oakWood=[],firWood=[],tufts=[],shrubs=[],boulders=[],distant=[]
   function put(list,x,z,size,height,color,angle=r(0,tau),depth=size,y=0) {
-    list.push({x,z,matrix:new T.Matrix4().makeRotationY(angle).scale(v(size,height,depth)).setPosition(x,y,z),color})
+    list.push({x,y,z,w:size,h:height,d:depth,s:sin(angle),c:cos(angle),color,
+      bx:x,by:y,bz:z,radius:0,distance:0})
   }
   // Reserve the eastern district, both road corridors and the Pine Watch
   // clearing. Keep the original random stream so old routes stay familiar.
@@ -285,7 +325,9 @@ export function forest(ctx) {
     const height=s*r(.87,1.24)
     const tint=conifer?new T.Color(choice([0xaecfbb,0xb4c9bf,0xccd99b,0x9eb489])).multiplyScalar(r(.84,1.38)):
       new T.Color(choice(gold)).multiplyScalar(r(1.1,1.86))
-    put(conifer?fir:oak,x,z,s,height,tint,angle)
+    // Sunlit verge trees open wider and show more of the irregular skirt.
+    const spread=conifer?s*(1.07+.18*sin(x*.81+z*.18)):s
+    put(conifer?fir:oak,x,z,spread,height,tint,angle,s)
     put(conifer?firWood:oakWood,x,z,s,height,new T.Color(0xcecbc7).multiplyScalar(r(.73,1.39)),angle)
     if(available(x,z,.55)){
       ctx.shadow(x,z,3.86*s,3.86*s,.81)
@@ -299,11 +341,13 @@ export function forest(ctx) {
   }
   function grass(x,z,s){
     const c=new T.Color(choice([0x93a250,0xb9b475,0xc5a362,0x84945b,0xe7ce86])).multiplyScalar(r(.83,1.36))
-    put(tufts,x,z,s*r(.91,1.6),s,c)
+    const verge=Math.abs(x)<10&&Math.abs(z)>72
+    put(tufts,x,z,s*r(.91,1.6),verge?s*1.38:s,c)
   }
   function bush(x,z){
     const s=r(.52,1.64)
-    put(shrubs,x,z,s*r(.87,1.54),s,new T.Color(choice(r()<.23?gold:green)).multiplyScalar(r(.68,1.16)))
+    const verge=Math.abs(x)<22&&Math.abs(z)>72
+    put(shrubs,x,z,s*r(.87,1.54),verge?s*1.58:s,new T.Color(choice(r()<.23?gold:green)).multiplyScalar(r(.68,1.16)))
   }
   function rocks(x,z) {
     const s=r(.38,1.11)
@@ -482,20 +526,36 @@ export function forest(ctx) {
     // drops the roots, small branches and one of each pair of crossed cards.
     const stem=builder()
     const points=[],trunkPos=trunk.attributes.position
-    for(const i of [0,2,4,6]){
+    for(const i of [0,2,6]){
       points.push(v(0,0,0).fromBufferAttribute(trunkPos,i*9).lerp(v(0,0,0).fromBufferAttribute(trunkPos,i*9+4),.5))
     }
-    stem.limb(points,[.32,.2,.12,.024],5)
+    stem.limb(points,[.32,.205,.024],4)
     const canopy=new T.BufferGeometry(),tri=[]
     canopy.attributes={...leaves.attributes}
-    for(let i=0;i<leaves.index.count;i+=12){
-      const start=i+(i%36===0?6:0)
+    if(needles)tri.push(...leaves.index.array.subarray(0,12))
+    for(let i=needles?12:0;i<leaves.index.count;i+=12){
+      // The fir core stays intact while the inner sprays thin out.
+      if(needles&&i%24===0)continue
+      const upright=needles?i%48===12:i%36===0
+      const start=i+(upright?6:0)
       for(let j=start;j<start+6;j++)tri.push(leaves.index.getX(j))
     }
     canopy.setIndex(tri)
-    const near={fastRadius:18},far={minRadius:46,fastMin:near.fastRadius}
+    // Beyond 36 m (62 m on High), switch to a sparse
+    // outline. Cast shadows using the same silhouette as the color pass.
+    const near={fastRadius:18},middle=needles?62:90
+    const far={minRadius:46,fastMin:near.fastRadius,fastRadius:needles?36:57.6}
     sets.push(batch(ctx.scene,trunk,bark,trunks,46,true,near),batch(ctx.scene,leaves,foliage,crowns,46,true,near))
-    sets.push(batch(ctx.scene,stem.finish(),bark,trunks,90,true,far),batch(ctx.scene,canopy,foliage,crowns,90,true,far))
+    sets.push(batch(ctx.scene,stem.finish(),bark,trunks,middle,true,far),batch(ctx.scene,canopy,foliage,crowns,middle,true,far))
+    if(needles){
+      // The outer ring shares the middle tier's vertex data and keeps
+      // both crossed core cards plus a bough from each quarter of the tree.
+      const card=6,core=2*card,outline=new T.BufferGeometry(),tips=tri.slice(0,core)
+      outline.attributes={...canopy.attributes}
+      for(let j=core;j<tri.length;j+=7*card)tips.push(...tri.slice(j,j+card))
+      outline.setIndex(tips)
+      sets.push(batch(ctx.scene,outline,foliage,crowns,90,true,{minRadius:middle,fastMin:far.fastRadius}))
+    }
   }
   sets.push(batch(ctx.scene,distantMesh(),foliage,distant,100,false))
   sets.push(batch(ctx.scene,plantMesh(r,false),foliage,tufts,30,true,{minSize:.024}))

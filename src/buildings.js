@@ -146,14 +146,16 @@ function residue() {
 function makeMaterials() {
   const loader = new T.TextureLoader()
   function weathered(file){
-    function get(normal){
-      const tex = loader.load('buildings/'+file+(normal?'-normal':'')+'.jpg')
+    function get(normal,ready){
+      const tex = loader.load('buildings/'+file+(normal?'-normal':'')+'.jpg',ready)
       tex.wrapS=tex.wrapT=T.RepeatWrapping
       if (!normal) tex.colorSpace = T.SRGBColorSpace
       tex.anisotropy = 4
       return tex
     }
-    return new T.MeshLambertMaterial({map:get(false),normalMap:get(true),normalScale:new T.Vector2(.76,.76),vertexColors:true})
+    const wall=new T.MeshLambertMaterial({map:get(false),normalScale:new T.Vector2(.76,.76),vertexColors:true})
+    wall.userData.loadNormal=done=>get(true,done)
+    return wall
   }
   const canvas = document.createElement('canvas'), rand=seeded(2910)
   canvas.width=canvas.height=2048
@@ -217,6 +219,7 @@ function makeMaterials() {
     c.restore()
   }
   // Recessed apartments, random blinds, torn curtains, fire glow, broken panes
+  const windowRand=seeded(2351)
   for(let i=0;i<12;i++){
     c.save(); c.translate(1280 + (i%3)*256,Math.floor(i/3)*256)
     c.beginPath();c.rect(0,0,256,256);c.clip()
@@ -239,6 +242,28 @@ function makeMaterials() {
       }
     }
     rect(16,193+rand()*20,110,43,'#060a0c77')
+    // A second reflected roof line, high window glints and muted
+    // nickel hardware break up the repeated punched-out silhouettes.
+    if(!lit){
+      let u=14
+      while(u<242){
+        const w=Math.min(242-u,12+windowRand()*37)
+        const y=24+windowRand()*94
+        rect(u,y,w,239-y,'#030a1273')
+        rect(u,y,w,2,'#aec3ce45')
+        if(windowRand()<.47)rect(u+w*.45,y-18,1,18,'#0d101385')
+        for(let j=0;j<3;j++)if(windowRand()<.26)
+          rect(u+5,y+12+j*19,Math.max(2,w*.24),9,'#db916837')
+        u+=w
+      }
+      c.fillStyle='#caf5fe22'
+      c.beginPath()
+      c.moveTo(106,16);c.lineTo(186,16);c.lineTo(69,239);c.lineTo(17,239)
+      c.fill()
+    }
+    for(const x of [14,233])rect(x,15,9,226,'#0d0e1480')
+    rect(21,16,216,2,'#dcf2ea77')
+    rect(21,233,216,4,'#040709c4')
     if (i===0||i===4||i===7) {
       c.fillStyle='#090f13'
       c.beginPath()
@@ -247,9 +272,20 @@ function makeMaterials() {
         c.lineTo(67+Math.cos(a)*r,161+Math.sin(a)*r)
       }
       c.fill()
+      for(let j=0;j<11;j++){
+        const a=windowRand()*2*PI
+        let x=67,y=161
+        for(let n=0;n<7;n++){
+          const X=x+Math.cos(a)*17+windowRand()*8-4,Y=y+Math.sin(a)*17+windowRand()*8-4
+          if(X<16||X>242||Y<19||Y>238)break
+          line(x,y,X,Y,'#badcd473',1.2)
+          x=X;y=Y
+        }
+      }
     }
     for(const y of [91,170]) {
-      rect(11,y,234,7,'#090c0e');rect(11,y,234,4,frame)
+      rect(11,y,234,10,'#090c0e');rect(11,y,234,5,frame)
+      rect(11,y,234,2,'#aca89a')
     }
     rect(121,8,14,241,'#090c0e'); rect(123,9,10,240,frame)
     wear(256,256,.35)
@@ -386,6 +422,24 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
     if(parent)parent.add(obj)
     return obj
   }
+  // Three's box index consists of six contiguous face pairs. Drop faces
+  // sealed to masonry or adjacent fabric panels before batching the city.
+  // Retain the lower faces for the directional shadow pass.
+  function trimFaces(obj,{left=true,right=true,top=true,back=true}={}){
+    const geo=obj.geometry,indices=geo.index.array
+    const faces=[right,left,top,true,true,back]
+    let n=0
+    for(let i=0;i<6;i++)if(faces[i]){
+      indices.copyWithin(n,i*6,i*6+6)
+      n+=6
+    }
+    geo.setIndex(new T.BufferAttribute(indices.subarray(0,n),1))
+    return obj
+  }
+  function closeDetail(obj){
+    obj.geometry.userData.detail=obj.geometry.index.count
+    return obj
+  }
   function plate(a,b,c,W,H,u,v,U,V,theta=0,parent=room) {
     const g=tint(new T.PlaneGeometry(W,H),0xffffff)
     const uv=g.attributes.uv
@@ -443,7 +497,8 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
     let bays=Math.max(3,Math.floor(L/(id%2?3:2.85)))
     let span=L/bays,bay=span*[.54,.65,.76][id%3]
     function beam(a,b,c,W,H,D,col,mat) {
-      return box(a*Z+(F+c)*X,b,(F+c)*Z-a*X,W,H,D,col,mat,room,theta)
+      return trimFaces(box(a*Z+(F+c)*X,b,(F+c)*Z-a*X,W,H,D,col,mat,room,theta),
+        {top:false,back:c>D*.5})
     }
     for(let i=0;i<bays;i++){
       const center=(i-(bays-1)/2)*span
@@ -452,7 +507,7 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
         const k=chance(.065)?10+Math.floor(rand()*2):Math.floor(rand()*10), y=5.83+(level-1)*3.25
         plate(center*Z+(F+.022)*X,y,(F+.022)*Z-center*X,bay,2.11,1280+(k%3)*256,Math.floor(k/3)*256,256,256,theta)
         beam(center,y-1.05,.12,bay+.27,.14,.29,trim)
-        if(chance(.73))decal(center*Z+(F+.023)*X,y-1.59,(F+.023)*Z-center*X,bay+.23,.99,4,theta)
+        if(chance(.73))closeDetail(decal(center*Z+(F+.023)*X,y-1.59,(F+.023)*Z-center*X,bay+.23,.99,4,theta))
         if(side===0||side===1){
           beam(center,y+1.09,.05,bay+.18,.2,.2,trim,concrete)
           if (chance(.13)){
@@ -464,7 +519,7 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
     }
     // vertical pipe and bracket ties
     beam(-L/2+.35,top/2,.17,.115,top,.135,iron)
-    for(let i=1;i<floors+1;i++)beam(-L/2+.35,i*3.25,.13,.2,.08,.27,0x4c4945)
+    for(let i=1;i<floors+1;i++)closeDetail(beam(-L/2+.35,i*3.25,.13,.2,.08,.27,0x4c4945))
   }
   if(floors>=3 && id%3!==0){
     for(let n=1;n<floors;n++) {
@@ -569,12 +624,13 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
       solid(center,faceZ,step-.06,.04,2.34,.395,pane,'glass',12)
     }
     if(id%3===2||id%3===1){
-      const strip=(B-A+.32)/13
-      for(let i=0;i<13;i++){
+      const count=id%3===2?13:1,strip=(B-A+.32)/count
+      for(let i=0;i<count;i++){
         const mid=(A-.16+strip*(i+.5))*s
         const color=i%2===1&&id%3===2?0xe6cdae:accent
-        box(mid,3.16,hd+.66,strip+.005,.076,1.62,color).rotation.x=.37
-        box(mid,2.755,hd+1.41,strip+.005,.29,.056,color)
+        const faces={left:s===1?i===0:i===count-1,right:s===1?i===count-1:i===0}
+        trimFaces(box(mid,3.16,hd+.66,strip+.005,.076,1.62,color),faces).rotation.x=.37
+        trimFaces(box(mid,2.755,hd+1.41,strip+.005,.29,.056,color),faces)
       }
       for(const q of [A,B])box(s*q,2.93,hd+.71,.06,.062,1.44,iron)
     } else {
@@ -590,12 +646,47 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
   for(const s of [-1,1]){
     box(s*1.88,2.95,hd+.36,1.46,.069,.19,light,glow)
   }
-  if(id%4!==3){
-    const signX=(id%2===1?1:-1)*(hw-.89), H=5.95, signY=3.83+H/2
+  if(id%4!==3||id===3){
+    const signX=id===3?hw*.54:(id%2===1?1:-1)*(hw-.89)
+    const H=id===3?7.45:5.95, signY=3.83+H/2
     for(const y of [4.52,5.4])box(signX,y,hd+.51,.14,.145,1.03,iron)
     box(signX,signY,hd+1.53,.43,H,1.54,iron)
     for(const s of [-1,1])plate(signX+s*.218,signY,hd+1.53,1.47,H-.08,768+Math.floor(id/4)*128,(id%4)*512,128,512,s*PI/2)
     box(signX,signY,hd+2.312,.084,H-.18,.04,light,glow)
+    if(id===2||id===3){
+      // Stepped Art Deco caps and a steel upper brace on the corner signs.
+      box(signX,3.83+H+.07,hd+1.53,.52,.12,1.75,trim)
+      box(signX,3.83+H+.215,hd+1.53,.45,.18,1.43,accent)
+      box(signX,2.95+H,hd+.48,.123,.14,1.14,iron)
+    }
+  }
+  // Keep the side entrances readable against the full-height brick walls.
+  // Weathered brass edging, ribbed vents and peeling alley notices are
+  // baked into the facade batches. Only the closest bays need hardware.
+  if(id===2||id===3){
+    const s=id===2?-1:1
+    const service=(y,z,W,H,D,tint,off=.08)=>box((hw+off)*s,y,z,W,H,D,tint)
+    service(3.15,0,1.16,.19,3.78,iron,.54)
+    service(3.22,0,.06,.16,3.86,accent,1.12)
+    service(3.28,0,.07,.052,3.88,trim,1.12)
+    service(3.018,0,.29,.048,1.34,light,.77).material=glow
+    for(const edge of [-1,1]){
+      service(1.54,edge*1.44,.19,3.11,.21,iron)
+      service(.56,edge*1.44,.25,1.06,.31,trim)
+      closeDetail(service(2.88,edge*1.44,1.14,.065,.09,iron,.522)).rotation.z=.43*s
+    }
+    for(const z of [-6,-5.72]){
+      service(2.03,z,.08,4.12,.09,0x755d47)
+      for(const h of [1,2.9])closeDetail(service(h,z,.13,.12,.14,0x433a33))
+    }
+    service(1.43,-5.9,.29,1.02,.87,0x474843,.15)
+    plate(s*(hw+.303),1.71,-5.9,.67,.29,1280,1536,256,256,s*PI/2)
+    decal(s*(hw+.021),1.64,-3.44,2.24,1.55,id===3?6:7,s*PI/2).rotation.z=.083*s
+    for(let i=0;i<3;i++){
+      const notice=plate(s*(hw+.026+i*.005),1.56+.17*Math.sin(i*3.97),6.03+i*.59,.68,.82,
+        1536+(i%2)*256,1024+Math.floor(i/2)*256,256,256,s*PI/2)
+      notice.rotation.z=(i-1)*.13
+    }
   }
   // Dressing and locally baked pools under the last live fluorescents.
   for(const s of [-1,1]){
@@ -627,7 +718,7 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
       if(n===4)continue
       for(let j=0;j<3;j++){
         const itemH=.12+rand()*.2
-        box(a-1.5+rand()*3,h+.034+itemH*.5,b+(chance(.37)?-.202:.202),.15+rand()*.25,itemH,.21,[0x92603b,0x676d5c,0x994027,0xad9163,0x53575b][Math.floor(rand()*5)],concrete)
+        closeDetail(box(a-1.5+rand()*3,h+.034+itemH*.5,b+(chance(.37)?-.202:.202),.15+rand()*.25,itemH,.21,[0x92603b,0x676d5c,0x994027,0xad9163,0x53575b][Math.floor(rand()*5)],concrete))
       }
     }
   }
@@ -696,8 +787,14 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
     const a=(rand()-.5)*(w-2.1), b=(rand()-.5)*(d-2)
     if (i%3===0) {
       const paper=plate(a,.061+rand()*.008,b,.29,.41,1536+(i%2)*256,1024+(i%2)*256,256,256)
-      paper.rotation.set(-PI/2,0,rand()*PI)
-    }else box(a,.052+rand()*.012,b,.25,.009,.35,chance(.4)?0xa39278:0xccc3a4,concrete).rotation.y=rand()*PI
+      closeDetail(paper).rotation.set(-PI/2,0,rand()*PI)
+    }else{
+      const y=.057+rand()*.012,ink=chance(.4)?0xa39278:0xccc3a4
+      const paper=new T.Mesh(tint(new T.PlaneGeometry(.25,.35),ink),metal)
+      paper.position.set(a,y,b)
+      closeDetail(paper).rotation.set(-PI/2,0,rand()*PI)
+      room.add(paper)
+    }
   }
   ctx.add(room)
 }

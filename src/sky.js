@@ -52,7 +52,7 @@ const skyFragment=`
    deck=mix(deck,vec3(.017,.028,.055),night*.98);
    deck*=max(.19,1.-1.4*(cloud-.4));
    float disk=1.-smoothstep(.037,.041,d);
-   vec3 sun=vec3(1.,.52,.22)*(.26/(d+.082)+11.*disk)*(1.-.84*rain);
+   vec3 sun=vec3(1.,.52,.22)*(.21/(d+.075)+9.6*disk)*(1.-.84*rain);
    vec3 moon=vec3(.58,.79,1.)*(.018/(d+.054)+1.4*disk);
    if(night>.01){
       vec2 stars=ray.xz/(1.+h)*.83;
@@ -84,10 +84,10 @@ export function sky(scene,sun,skyLight){
  dome.layers.set(1);dome.frustumCulled=false;dome.renderOrder=1000;scene.add(dome)
  const colors={}
  for(const [k,n] of Object.entries({
-   haze:0x8faaba,warm:0xffb475,rose:0xff8255,storm:0x7494aa,blue:0x314d67,
+   haze:0x8faaba,warm:0xffb87d,rose:0xff8255,storm:0x7494aa,blue:0x314d67,
    high:0x4c7fab,late:0x35345d,midnight:0x0b162b,cloud:0x4d5a6d,
-   noon:0xffeacd,gold:0xffba79,copper:0xff7840,silver:0xa4cfff,
-   upper:0xd0e4ff,lower:0x9c9079,earth:0x465574,moon:0x83a9df,flare:0x98bfff
+   noon:0xffeacd,gold:0xffbe82,copper:0xff7840,silver:0xa4cfff,
+   upper:0xbddaff,lower:0xaf937b,earth:0x465574,moon:0x83a9df,flare:0x98bfff
  }))colors[k]=new T.Color(n)
  const C=colors,stormFlash=new T.Color()
  function update(state,camera,forward,low,balanced){

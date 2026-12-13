@@ -77,8 +77,10 @@ export function visibleFaces(mesh,detail){
    right.set(1,0,0).applyQuaternion(rot);up.set(0,1,0).applyQuaternion(rot)
    const w=1/camera.projectionMatrix.elements[0],h=1/camera.projectionMatrix.elements[5]
    const sx=Math.sqrt(1+w*w),sy=Math.sqrt(1+h*h)
-   const limit=single?(fast?2:.12)/(focal*focal):0
-   const range=fast?focal*.046:focal*.068
+   // Budget about a 2 x 2 pixel patch for fine, opaque details.
+   // Keep two-sided glass and long, thin architectural trim intact.
+   const limit=single?(fast?3.75:.12)/(focal*focal):0
+   const range=fast?focal*.043:focal*.068
    let dst=0
    for(let i=0;i<runs.length;i+=7){
      const end=runs[i+1]
@@ -126,12 +128,18 @@ export function visibleFaces(mesh,detail){
      const m=clip.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse).elements
      const texel=(light.right-light.left)/renderer.getRenderTarget().width
      const limit=texel*texel*(preset?2:.25)
+     // For an orthographic shadow map projected area is the object
+     // area times the absolute cosine to the light. Compute it before
+     // copying indices, preserving long poles and thin railings.
+     const inv=(light.far-light.near)*.5
      const sx=2/(light.right-light.left),sy=2/(light.top-light.bottom),sz=2/(light.far-light.near)
      let dst=0,src=0
      for(let k=0;src<full;src+=data[k+9],k+=10){
        const r=data[k+3]
        if(data[k+8]<limit&&r<.5)continue
-       if(single&&m[2]*data[k+4]+m[6]*data[k+5]+m[10]*data[k+6]<0)continue
+       const incident=m[2]*data[k+4]+m[6]*data[k+5]+m[10]*data[k+6]
+       if(single&&incident<0)continue
+       if(r<.64&&Math.abs(incident)*inv*data[k+8]<limit*.75)continue
        const x=data[k],y=data[k+1],z=data[k+2]
        if(Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12])>1+r*sx||
           Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13])>1+r*sy||

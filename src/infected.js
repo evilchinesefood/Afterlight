@@ -29,7 +29,11 @@ function weathered() {
   // is reserved for the tiny emissive eye highlights.
   const aux = new Uint8Array(pixels.length);
   heights.forEach((h,i) => {
-    const k=i*4, v=clamp(.87+(h-3)*.19);
+    // Baked twill direction flips at each chevron. The diffuse and height
+    // maps share the weave so close folds catch the same diagonal threads.
+    const x=i%n,y=(i/n)|0;
+    const weave=((x+(x&16?y:-y))&3)===0?-.084:.022;
+    const k=i*4, v=clamp(.89+(h-3)*.17+weave);
     pixels[k] = Math.round(v*255);
     pixels[k+1] = Math.round(v**1.21*255);
     pixels[k+2] = Math.round(v**1.14*255);
@@ -97,12 +101,70 @@ function weathered() {
         diffuseColor.rgb *= fabric.rgb;
         float smear = fabric.a;
         float wet = smoothstep(.24,.89,smear*stainLevel+max(0.,stainLevel-.95)*.52);
-        vec3 dried = vec3(.103,.009,.006)*(.32+smear);
+        vec3 dried = vec3(.17,.011,.008)*(.32+smear);
         diffuseColor.rgb = mix(diffuseColor.rgb, dried, wet*.92);
       `).replace(
-      '#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glint*vec3(1.36,.68,.21);');
+      '#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glint*vec3(1.47,.88,.31);')
+    .replace('#include <opaque_fragment>', `
+      // Forward scatter around the sunlit silhouette separates dark hair
+      // and coat edges from the buildings. Use the existing lighting vectors.
+      #if NUM_DIR_LIGHTS > 0
+        float rim=1.-saturate(dot(normal,geometryViewDir));
+        float backlit=saturate(-dot(geometryViewDir,directionalLights[0].direction));
+        outgoingLight+=directionalLights[0].color*(.024*backlit*rim*rim*rim);
+      #endif
+      #include <opaque_fragment>
+    `);
   };
   return shared;
+}
+
+// Every triangle moves rigidly with a single joint. Cull its back face in
+// the bind pose by moving the eye into the 16 local bone frames instead of
+// moving every vertex. The GPU still skins all surviving surfaces normally.
+function skinVisibility(geom,root,starts,sizes){
+  const p=geom.attributes.position.array,joints=geom.attributes.skinIndex.array;
+  const src=geom.index.array,length=src.length,offset=starts[1];
+  const planes=new Float32Array((length-offset)/3*4);
+  const eye=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+  for(let i=offset,k=0;i<length;i+=3,k+=4){
+    a.fromArray(p,src[i]*3);
+    b.fromArray(p,src[i+1]*3).sub(a);
+    c.fromArray(p,src[i+2]*3).sub(a);
+    b.cross(c).normalize();
+    b.toArray(planes,k);
+    planes[k+3]=b.dot(a)-.00005;
+  }
+  const eyes=new Float32Array(root.skeleton.bones.length*4);
+  // One dynamic range at the end of the LOD buffer avoids changing the
+  // index object or re-uploading the high quality levels.
+  const live=new Uint16Array(length+Math.max(...sizes.slice(1)));
+  live.set(src);
+  const ib=new T.BufferAttribute(live,1).setUsage(T.DynamicDrawUsage);
+  geom.setIndex(ib);
+  return (camera,lod)=>{
+    root.worldToLocal(eye.copy(camera.position));
+    const bones=root.skeleton.boneMatrices;
+    for(let j=0,m=0;j<eyes.length;j+=4,m+=16){
+      const x=eye.x-bones[m+12],y=eye.y-bones[m+13],z=eye.z-bones[m+14];
+      eyes[j]=x*bones[m]+y*bones[m+1]+z*bones[m+2];
+      eyes[j+1]=x*bones[m+4]+y*bones[m+5]+z*bones[m+6];
+      eyes[j+2]=x*bones[m+8]+y*bones[m+9]+z*bones[m+10];
+    }
+    let n=length;
+    const start=starts[lod],end=start+sizes[lod];
+    for(let i=start,k=(start-offset)/3*4;i<end;i+=3,k+=4){
+      const j=joints[4*live[i]]*4;
+      if(eyes[j]*planes[k]+eyes[j+1]*planes[k+1]+eyes[j+2]*planes[k+2]<planes[k+3])continue;
+      live[n++]=live[i];live[n++]=live[i+1];live[n++]=live[i+2];
+    }
+    geom.setDrawRange(length,n-length);
+    ib.clearUpdateRanges();
+    if(n>length){
+      ib.addUpdateRange(length,n-length);
+      ib.needsUpdate=true;
+    }
+  };
 }
 
 export function createInfected(seed=1,variant='walker') {
@@ -189,7 +251,10 @@ export function createInfected(seed=1,variant='walker') {
       }
     }
     const top=first+n*(rows.length-1);
-    for(let i=1;i<n-1;i++) indices.push(first,first+i+1,first+i,top,top+i,top+i+1);
+    // Tiny stitches, veins and hair locks end inside the surrounding
+    // surface. Reinvest their end caps in the larger clothing details.
+    if(rows.length!==2||rows[0][1]>.017||rows[1][1]>.017)
+      for(let i=1;i<n-1;i++) indices.push(first,first+i+1,first+i,top,top+i,top+i+1);
     const width=rows.reduce((w,r)=>Math.max(w,r[1]),0);
     // Preserve hair tufts and the eye glint in the intermediate mesh,
     // then spend the remaining triangles on the silhouette and joints.
@@ -197,30 +262,42 @@ export function createInfected(seed=1,variant='walker') {
     const palm=arms.some(a=>a.hand===b) && width>=.03;
     const body=width>=.065;
     const highlight=c===eye && width>.003;
-    // Close actors previously jumped straight from a distant mesh to the
-    // entire high-resolution skin. Retain the facial contours, individual
-    // teeth, fingers, hair and equipment, with fewer sides on thin rods.
+    // A closed ring on the inside of a shoulder, hip or knee is hidden
+    // by its adjoining limb. Keep caps on exposed details and omit them
+    // on the internal joins. Preserve hair, fingers, tooth and eye shapes.
     const face=b===head||b===jaw;
     const hairline=face&&c===hair&&rows.length>2;
     const gaze=c===eye||c===iris;
+    const primary=b===hips&&width>=.1||b===spine&&width>=.135||
+      legs.some(l=>b===l.thigh||b===l.shin)&&rows.length>=7||
+      arms.some(a=>b===a.upper||b===a.lower)&&rows.length>=4&&width>.05;
+    const quill=stalker&&b===spine&&width>=.034;
+    const cap=(rows.length>2||width>=.03)&&(!primary||b===spine||b===hips||rows.length<9);
     if(width>=(face?.0045:.009)||gaze){
-      const rod=rows.length===2&&!body;
-      const spokes=hairline?n:rod||gaze?4:Math.max(5,Math.round(n*(face?.67:.6)));
-      const rings=hairline?rows.length:Math.min(rows.length,Math.max(3,Math.round(rows.length*(face?.72:.6))));
-      reduced(near,first,n,rows.length,spokes,rings,!rod||width>=.02);
+      const small=width<.03;
+      const spokes=hairline?n:small?4:Math.max(5,Math.round(n*(face?.59:.53)));
+      const rings=hairline?rows.length:Math.min(rows.length,Math.max(3,Math.round(rows.length*(face?.67:.55))));
+      reduced(near,first,n,rows.length,spokes,rings,cap);
     }
-    if(width>=.028 || tuft || highlight)
-      reduced(mid,first,n,rows.length,Math.max(4,Math.round(n*.54)),
-        Math.min(rows.length,Math.max(3,Math.round(rows.length*.51))));
-    if(width>=.034 || palm || tuft || highlight)
-      reduced(far,first,n,rows.length,body?Math.max(4,Math.round(n*.32)):4,
-        Math.min(rows.length,rows.length>8?4:3));
-    // At ~35 pixels tall, even the torso is only seven pixels across.
-    // Keep the main limbs articulated and use the original shoulder,
-    // waist and knee contours rather than a billboard.
-    const quill=stalker && b===spine && width>=.034;
-    if(width>=.049 || palm || quill || b===head && (width>=.034 || highlight))
-      reduced(distant,first,n,rows.length,width>.13?6:4,Math.min(rows.length,b===spine && width>.13?4:3));
+    // Below 130 px, project the torso and shoulders with extra contours
+    // while simplifying the small body details.
+    if(width>=.044||palm||tuft||highlight||quill||face&&width>.027){
+      const rings=rows.length>=7?(b===spine||b===head?5:4):Math.min(rows.length,3);
+      const spokes=width>.13?8:body&&rows.length>=4?6:4;
+      reduced(mid,first,n,rows.length,spokes,rings,cap);
+    }
+    if(width>=.05||palm||highlight||quill||face&&width>.037){
+      const rings=rows.length>=7?(b===spine?4:3):Math.min(rows.length,3);
+      reduced(far,first,n,rows.length,width>.13?6:4,rings,cap);
+    }
+    // At ~35 px tall the torso is seven pixels across. Keep all 16
+    // articulated joints, quills and the actor's most visible accessories.
+    if(primary||palm||quill||b===head&&width>=.067||b===jaw&&width>=.045||
+       legs.some(l=>b===l.foot)&&rows.length>2||
+       arms.some(a=>b===a.upper||b===a.lower)&&width>.05||
+       b===spine&&width>=.065){
+      reduced(distant,first,n,rows.length,4,Math.min(rows.length,primary&&rows.length>=9&&b!==spine?2:3),cap);
+    }
   }
   function oval(b,c,x,y,z,w,h,d,n=8) {
     loft(b,c,[[-.94,.34],[-.58,.82],[0,1],[.6,.83],[.94,.34]].map(([t,r])=>
@@ -419,7 +496,10 @@ export function createInfected(seed=1,variant='walker') {
   ];
   loft(head,skin,scalp,17,(p,a,i)=>{
     const gaunt=(i===2||i===3)&&Math.abs(sin(a))>.52;
-    return [p[0]*breadth,p[1],p[2]-(gaunt?.012:0),gaunt?.46:1];
+    const temple=i>5&&i<9&&Math.abs(sin(a))>.82;
+    const cheek=i===4&&cos(a)>.3;
+    return [p[0]*breadth*(temple?.96:1),p[1],p[2]-(gaunt?.012:0)+(cheek?.004:0),
+      gaunt?.42:temple?.68:cheek?1.26:1];
   });
   const oneEye=rnd()<.22, woundSide=choose(side);
   for(const s of side) {
@@ -599,6 +679,75 @@ export function createInfected(seed=1,variant='walker') {
       limb(head,raw,[s*.056,.063,.099],[s*.061,.058,.096],.0033,.0014,4);
     }
   }
+  const hanging=siren?.21:range(-.046,.095);
+  // Cut strips around the actual ribcage instead of floating rectangular
+  // patches. The middle ridge catches light and the edges simulate piping.
+  function band(a0,a1,y0,y1,width,material,depth,steps=7){
+    const first=pos.length/3;
+    for(let i=0;i<=steps;i++){
+      const t=i/steps,a=a0+(a1-a0)*t,y=y0+(y1-y0)*t;
+      for(let j=0;j<3;j++){
+        const p=surface(a+(j-1)*width,y,depth+(j===1?.005:0));
+        vertex(spine,p,material,j===0?.56:j===2?.82:1.34,j*.13,y+.21);
+      }
+      if(!i)continue;
+      const r=first+i*3;
+      for(let k=r;k<r+2;k++)indices.push(k-3,k-2,k+1,k-3,k+1,k);
+      if(i%2===0||i===steps){
+        const l=r-(i%2?3:6);
+        near.push(l,l+2,r+2,l,r+2,r);
+        if(width>.079)mid.push(l,l+2,r+2,l,r+2,r);
+        if(width>.12&&(i%4===0||i===steps)){
+          const m=r-3*((i-1)%4+1);
+          far.push(m,m+2,r+2,m,r+2,r);
+          distant.push(m,m+2,r+2,m,r+2,r);
+        }
+      }
+    }
+  }
+  const canvas=0x39332b,steel=0xbdb39e;
+  if(outfit==='vest'){
+    // Worn high-visibility harness and shoulder clips.
+    for(const s of side){
+      band(s*.73,s*.61,.022,.442,.165,canvas,.024,10);
+      band(s*.73,s*.61,.023,.438,.081,brute?0xf2b13d:0xe2dd8e,.031,10);
+      patch(steel,s*.66-.19,s*.66+.19,.26,.295,.04,0,3);
+      patch(0x36342b,s*.66-.115,s*.66+.115,.267,.287,.044,0,2);
+    }
+  }else if(outfit==='shirt'){
+    // A torn tie drapes to one side beneath a split shirt collar.
+    band(injured*.22,0,.071,.38,.152,0x69252b,.021,10);
+    band(.012,0,.376,.43,.136,0x431f26,.029,3);
+    for(const s of side)band(s*.17,s*.51,.355,.436,.136,tint(top,1.33),.026,3);
+    for(let i=0;i<4;i++){
+      const y=.11+i*.067;
+      const a=injured*.22*(.38-y)/.31;
+      patch(0x9e715d,a-.125,a+.125,y,y+.007,.029,0,2);
+    }
+  }else{
+    // Diagonal pack webbing with a two-tone strap adjuster.
+    const strap=siren?0x2c605b:outfit==='uniform'?0x171f24:canvas;
+    band(-1.12,.82,.023,.431,.143,strap,.022,11);
+    band(-1.03,.88,.023,.431,.02,tint(strap,2.3),.028,11);
+    patch(steel,.21,.57,.326,.372,.035,0,3);
+    patch(strap,.26,.51,.333,.364,.039,0,2);
+    if(outfit==='uniform'||outfit==='work'){
+      patch(0x202527,-1.06,-.42,.199,.33,.03,0,5);
+      patch(0x515957,-1.09,-.4,.305,.342,.038,0,5);
+      patch(0xe2b968,-.98,-.72,.25,.304,.042,0,3);
+      patch(0x394651,-.92,-.78,.268,.288,.046,0,2);
+    }
+  }
+  // Small tears and creases along the brow lend asymmetry to the face.
+  for(const s of side){
+    const z=.127;
+    limb(head,scar,[s*.011,.139,z],[s*.046,.156,.103],.0022,.0014,4);
+    limb(head,pallor,[s*.016,.134,z],[s*.046,.148,.103],.0025,.001,4);
+    if(woundSide===s){
+      limb(head,clot,[s*.043,.146,.115],[s*.024,.119,.119],.004,.002,5);
+      limb(head,raw,[s*.024,.12,.12],[s*.034,.079,.118],.002,.001,4);
+    }
+  }
   const geom=new T.BufferGeometry();
   geom.setAttribute('stain',new T.Float32BufferAttribute(stains,1));
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -610,7 +759,7 @@ export function createInfected(seed=1,variant='walker') {
   geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geom.setIndex(indices);
   geom.computeVertexNormals();
-  // Preload all levels in one index buffer so transitions never upload data.
+  // Preload all detail levels in one buffer for the high quality preset.
   const sizes=[indices.length,mid.length,far.length,distant.length,near.length];
   const starts=[0];
   for(let i=1;i<sizes.length;i++)starts.push(starts[i-1]+sizes[i-1]);
@@ -620,6 +769,7 @@ export function createInfected(seed=1,variant='walker') {
   hips.updateMatrixWorld(true);
   root.bindMode=T.DetachedBindMode;
   root.bind(new T.Skeleton(bones),new T.Matrix4());
+  const cull=skinVisibility(geom,root,starts,sizes);
   let level=0;
   root.onBeforeRender=(renderer,scene,camera)=>{
     const distance=camera.position.distanceTo(root.position);
@@ -629,16 +779,17 @@ export function createInfected(seed=1,variant='walker') {
     const size=scene.userData.fast?pixels*.84:pixels;
     level=size>(level===0?116:130)?0:size>(level<=1?64:73)?1:size>(level<=2?34:40)?2:3;
     const lod=scene.userData.fast&&level===0?4:level;
-    geom.setDrawRange(starts[lod],sizes[lod]);
+    if(scene.userData.fast)cull(camera,lod);
+    else geom.setDrawRange(starts[lod],sizes[lod]);
   };
   root.receiveShadow=true;
   root.scale.setScalar(height/1.733);
   root.boundingSphere=new T.Sphere(new T.Vector3(0,.82,0),1.49);
   root.userData.appearance={hairstyle,outfit,variant};
-  const hanging=siren?.21:range(-.046,.095);
   let last=0, cycle=gait, pending=false;
   let ability=0,poseSpeed=0,poseAttack=0,poseFlinch=0,poseDeath=0;
   function animate(time,speed=0,attack=0,flinch=0,death=0,special=0) {
+    if(time===0){last=poseSpeed=0;cycle=gait;level=0;}
     ability=special;
     const dt=Math.min(.12,Math.max(0,time-last));
     last=time;
@@ -716,6 +867,10 @@ export function createInfected(seed=1,variant='walker') {
       hand.rotation.set(.21+.16*sin(time*5+s)-reach*.61+.21*twitch,s*.46,s*(.19+strike*.22));
     }
   }
+  // The animation closures outlive mesh construction. Discard their
+  // shared scratch arrays once the immutable attribute buffers exist.
+  for(const data of [pos,stains,indices,joints,weights,colors,uv,near,mid,far,distant])data.length=0;
+  cache.clear();
   animate(0);
   return {root,height,animate,variant};
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {resolution} from '../src/quality.js'
+import {createInfected} from '../src/infected.js'
 import {visibleFaces} from '../src/visibility.js'
 
 // A sustained slowdown must lower the actual pixel count even at 4K.
@@ -115,3 +116,40 @@ camera.rotation.y=0
 glazing(camera,396,true,true)
 assert.deepEqual(glass(),Array.from(source.array.slice(0,half)))
 console.log('Subpixel surface and double-sided glass checks passed')
+
+// The dynamic skin draw range must never overwrite immutable High indices.
+// Exercise both sides of each animated model while changing distance.
+for(const [i,type] of ['walker','siren','stalker','brute'].entries()){
+  const {root,animate}=createInfected(300+i,type)
+  const renderer={domElement:{height:396}}
+  const scene={userData:{fast:false}}
+  const geo=root.geometry
+  camera.position.set(0,1.62,1.1)
+  root.onBeforeRender(renderer,scene,camera)
+  const original=geo.index.array.slice(0,geo.drawRange.count)
+  scene.userData.fast=true
+  for(let frame=0;frame<15;frame++){
+    const distance=[1.5,6,12,22,4][frame%5]
+    camera.position.set(0,1.62,distance)
+    animate(frame/15,1.5,.2,.3)
+    root.skeleton.update()
+    root.rotation.y=frame*.68
+    root.updateMatrixWorld()
+    root.onBeforeRender(renderer,scene,camera)
+    const {start,count}=geo.drawRange
+    assert.ok(start>=original.length&&count>0&&count<original.length&&count%3===0)
+    assert.ok(start+count<=geo.index.count)
+    for(const j of geo.index.array.subarray(start,start+count)){
+      assert.ok(j<geo.attributes.position.count)
+      assert.equal(geo.attributes.skinWeight.getX(j),1)
+    }
+  }
+  scene.userData.fast=false
+  camera.position.z=1
+  root.onBeforeRender(renderer,scene,camera)
+  assert.equal(geo.drawRange.start,0)
+  assert.deepEqual(geo.index.array.slice(0,geo.drawRange.count),original)
+  root.skeleton.dispose()
+  geo.dispose()
+}
+console.log('Infected LOD, skin index and quality switch checks passed')

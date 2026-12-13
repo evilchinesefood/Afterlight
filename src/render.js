@@ -27,7 +27,11 @@ function post(renderer){
  const frame=target(true),bloom=target(),blur=target()
  const haze=target()
  frame.depthTexture=new T.DepthTexture(1,1)
- const quad=new T.Mesh(new T.PlaneGeometry(2,2)),cam=new T.Camera()
+ // One triangle spans the screen, with no overdraw along a diagonal.
+ const triangle=new T.BufferGeometry()
+ triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
+ triangle.setAttribute('uv',new T.Float32BufferAttribute([0,0,2,0,0,2],2))
+ const quad=new T.Mesh(triangle),cam=new T.Camera()
  quad.frustumCulled=false
  const effect=(uniforms,frag)=>new T.ShaderMaterial({
    uniforms:Object.fromEntries(Object.entries(uniforms).map(([k,value])=>[k,{value}])),
@@ -70,7 +74,8 @@ function post(renderer){
         samplePos+=stepRay;
       }
       float forward=max(dot(dir,source),0.);
-      vec3 shafts=tint*(.19+.81*pow(forward,9.))*light;
+      float f2=forward*forward,f4=f2*f2;
+      vec3 shafts=tint*(.15+1.08*f4*f4*forward)*light;
       float beam=1.-smoothstep(.01,.20,length((v-vec2(.5))*vec2(1.6,1.)));
       vec3 fill=vec3(.16,.22,.27)*haze;
       gl_FragColor=vec4((shafts+fill)*density*span*.143+
@@ -92,12 +97,12 @@ function post(renderer){
       float dist=length(delta*vec2(1.5,1.));
       if(dist<.72){
         float scattered=0.;
-        for(int i=0;i<10;i++){
-          float t=(float(i)+.5)*.088;
+        for(int i=0;i<7;i++){
+          float t=(float(i)+.5)*.125;
           vec3 s=texture2D(src,v+delta*t).rgb;
           scattered+=min(1.6,s.r)*(.25+.75*t);
         }
-        c+=vec3(1.,.6,.26)*scattered*.033*sunUV.z*(1.-smoothstep(.05,.72,dist));
+        c+=vec3(1.,.6,.26)*scattered*.045*sunUV.z*(1.-smoothstep(.05,.72,dist));
       }
     }
     gl_FragColor=vec4(c,1.);
@@ -115,7 +120,9 @@ function post(renderer){
   vec3 d=texture2D(src,v+px*vec2(.55,.55)).rgb;
   vec2 grad=vec2(lum(b+d-a-c),lum(c+d-a-b));
   float edge=length(grad);
-  if(edge<.024)return m;
+  // Recover low-contrast texture detail from the same taps used
+   // for edge detection. Clamp the result before the film curve.
+   if(edge<.09)return max(vec3(0.),m*1.17-.0425*(a+b+c+d));
   vec2 dir=vec2(-grad.y,grad.x)/edge;
   vec3 avg=.5*(texture2D(src,v+dir*px*.69).rgb+texture2D(src,v-dir*px*.69).rgb);
   return .41*m+.39*avg+.05*(a+b+c+d);
@@ -129,18 +136,19 @@ function post(renderer){
    }
    vec2 uv=v-.5;
    float r=dot(uv,uv);
-   c*=1.035-.88*r;
-   c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
-   c=pow(c,vec3(.47));
-   c=mix(vec3(lum(c)),c,1.095);
-   c+=vec3(-.011,.018,.029)*(1.-c);
-   c=1.04*c-.013;
+   c*=1.075-.83*r;
+   // Rational fit to the film curve and display transfer over [.001,7].
+   // This combines highlight roll-off and gamma without three powers.
+   c=min(vec3(1.),(c*(11.6854*c+5.2107)+.0205)/(c*(11.5534*c+6.1742)+1.));
+   c=mix(vec3(lum(c)),c,1.045);
+   c+=vec3(-.017,.014,.027)*(1.-c);
+   c=1.038*c-.021;
    c=mix(c,vec3(.78,.025,.01),min(.85,damage*(r*2.8+.04)));
    float grain=fract(52.982*fract(dot(gl_FragCoord.xy+mod(t,120.),vec2(.06711056,.00583715))));
    // Fold the original HUD edge shading into the final pass. This avoids
    // compositing another translucent layer at full desktop resolution.
    float shade=1.-.4*max(0.,(v.y-.83)/.17)-.466667*max(0.,1.-v.y/.23);
-   gl_FragColor=vec4(clamp(c+(grain-.5)*.014,0.,1.)*shade,1.);
+   gl_FragColor=vec4(clamp(c+(grain-.5)*.009,0.,1.)*shade,1.);
  }`)
  // A slightly wider stationary view covers small head turns, aim and recoil.
  // Project each new ray into the saved image. Correct its depth for the new
@@ -260,9 +268,23 @@ function post(renderer){
      u.src.value=frame.texture;u.axis.value.set(1/blur.width,0);u.first.value=1;pass(glow,blur)
      u.src.value=blur.texture;u.axis.value.set(0,1/blur.height);u.first.value=0;pass(glow,bloom)
     }
-    u=grade.uniforms;u.px.value.set(1/frame.width,1/frame.height);u.t.value=t*12;u.damage.value=damage;u.strength.value=low?0:.29;pass(grade,null)
+    u=grade.uniforms;u.px.value.set(1/frame.width,1/frame.height);u.t.value=t*12;u.damage.value=damage;u.strength.value=low?0:.235;pass(grade,null)
   }
  }
+}
+// A fresh Adaptive/Performance session need not download or decode the
+// six High-only normal maps. One request per shared material, including
+// when the player switches quality while a request is in flight.
+export function loadNormals(scene){
+ scene.traverse(({material:m})=>{
+   const load=m?.userData.loadNormal
+   if(!load)return
+   delete m.userData.loadNormal
+   load(tex=>{
+     m.userData.normal=tex
+     if(!m.userData.fast){m.normalMap=tex;m.needsUpdate=true}
+   })
+ })
 }
 export function display(canvas,opts){
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false})
@@ -304,6 +326,7 @@ export function display(canvas,opts){
    const postFX=!low||balanced&&w*h>=960*540
    state.low=low
    if(low!==scene.userData.fast){
+     if(!low)loadNormals(scene)
      scene.userData.fast=low
      cached=false;steady=0
      renderer.shadowMap.needsUpdate=true

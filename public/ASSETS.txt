@@ -7,6 +7,14 @@ Original work
 -------------
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
 
+* Potato graphics pass — all new modeling, atlas artwork and shader code were created for Afterlight. No new third-party assets or dependencies.
+  - src/infected.js and horde.js — sculpted cheeks, scars, twill, collars, harnesses, buckles and badges. Reusable rigs and distance meshes preserve the modular cast.
+  - src/view.js — first-person hard-surface detail, chevron medallion, enamel and ceramic accents, copper fittings, wood finish, glove weave and sleeve seams.
+  - src/buildings.js and street.js — reflective facade glazing, ribbed canopies, corner signs, weathered posters, Greyhaven patrol markings, pressed hood, wheel arches, alloy rims and headlights. All new graphics are drawn procedurally.
+  - src/forest.js — new crown shapes, bark tint and flare, seed heads, roadside grasses and fern shapes using the original foliage atlas.
+  - src/sky.js, render.js and wet.js — updated skylight, volumetric shafts, window reflections, film response and texture sharpening.
+  - public/world — the existing CC0 Poly Haven ground color maps listed below were converted to WebP at 2048 × 2048. Their sources and licenses are unchanged.
+
 * Version 1.6 — Original character geometry, clothing, hair and animation (people.js), camp models, painted signs and props (camps.js), relief case, smoke and parachute (drops.js), dialogue and story (broadcast.js), journal layout, ink sketch, paper effects (journal.js, journal.css) and game mode selection. Gallery artwork consists of screenshots captured in the game.
 * Version 1.5 — original eastern district architecture and signage (east.js), interiors, painted surfaces and props (rooms.js), Route 8 gantries, barriers, freight and service vehicles (highway.js), detailed truck, dashboard, livery and synthesized engine (drive.js), infected models and animation (infected.js), map and expanded terrain. Shared textures use existing credits below.
 * Version 1.4 — original supply meshes and painted labels (scavenge.js), safehouse furnishings, lanterns, refuge and signs (havens.js), inventory UI and original SVG art (bagui.js, bagui.css) with Lucide icons as licensed below.
