@@ -3,7 +3,7 @@
 function assetFileNames(asset){
  const file=asset.names?.[0]||asset.name
  if(file==='Afterlight.zip')return 'downloads/Afterlight-1.7-Blackout.zip'
- if(/^Afterlight-1\.7-Blackout\.(pdf|mp4)$/.test(file))return 'downloads/[name][extname]'
+ if(/^Afterlight-1\.(7-Blackout|8-Arsenal)\.(pdf|mp4|zip)$/.test(file))return 'downloads/[name][extname]'
  return 'assets/[name]-[hash][extname]'
 }
 export default {

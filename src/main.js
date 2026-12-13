@@ -29,7 +29,7 @@ for(let i=0;i<74;i++){
  b.style.cssText='left:'+rnd()*96+'%;top:'+(42+rnd()*87)+'%;width:'+s+'px;height:'+s*.65+'px;animation-duration:'+(6+rnd()*13)+'s;animation-delay:-'+rnd()*20+'s'
  $('sparks').append(b)
 }
-$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1 2 3 / Wheel'],['Inspect','X'],['Crouch / throw noise lure','C / L'],['Field radio / track call','J / Y'],['Radio navigation','Arrows / Enter'],['Withdraw from locker','R'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Barricade / remove','B'],['Backpack / eat','I / Q'],['Rest at safehouse','G'],['Enter / exit truck','V'],['Drive / brake','WASD / Space'],['Save run','K'],['Dialogue','1 / 2 / 3'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
+$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1–6 / Wheel'],['Armory / upgrades','U'],['Inspect','X'],['Crouch / throw noise lure','C / L'],['Field radio / track call','J / Y'],['Radio navigation','Arrows / Enter'],['Withdraw from locker','R'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Barricade / remove','B'],['Backpack / eat','I / Q'],['Rest at safehouse','G'],['Enter / exit truck','V'],['Drive / brake','WASD / Space'],['Save run','K'],['Dialogue','1 / 2 / 3'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
 let saved={}
 try{saved=JSON.parse(localStorage.afterlight||"{}")}catch{}
 const opts=Object.assign({volume:65,sens:80,quality:'auto',showfps:false,muted:false},saved)
@@ -125,9 +125,9 @@ function menu(stop,win=false){
  $('stats').textContent=game.stats()
  $('play').querySelector('span').textContent=stop?(slot?'Load save':'Play again'):'Resume'
 }
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&playing&&game.locked)menu(false);else if(document.pointerLockElement&&game)game.locked=true}
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&playing&&game.locked&&!game.armoryOpen)menu(false);else if(document.pointerLockElement&&game)game.locked=true}
 window.addEventListener('blur',()=>{if(playing)menu(false)})
-document.addEventListener('keydown',e=>{if(playing&&(e.code==='KeyP'||e.code==='Escape'))menu(false)})
+document.addEventListener('keydown',e=>{if(playing&&(e.code==='KeyP'||e.code==='Escape'&&!game.armoryOpen))menu(false)})
 async function play(){
  if(loading||playing)return
  loading=true

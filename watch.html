@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c1010">
-<title>Blackout 1.7 · Afterlight</title>
-<meta name="description" content="Watch Afterlight in motion, compare the city and forest, and check the results of the 17-infected performance test.">
+<title>Arsenal 1.8 · Afterlight</title>
+<meta name="description" content="Watch Afterlight 1.8 in action. Compare all six guns in the armory and check real-time performance with 17 infected.">
 <link rel="stylesheet" href="./src/watch.css">
 </head>
 <body>
@@ -16,14 +16,14 @@
 <main>
  <section class="screen" aria-labelledby="film-title">
    <div class="player">
-     <video controls playsinline preload="metadata" aria-label="Blackout 1.7 gameplay with game audio" aria-describedby="caption" poster="./reports/blackout/poster.jpg" src="./media/Afterlight-1.7-Blackout.mp4"></video>
+     <video controls playsinline preload="metadata" aria-label="Arsenal 1.8 gameplay with game audio" aria-describedby="caption" poster="./reports/arsenal/poster.jpg" src="./media/Afterlight-1.8-Arsenal.mp4"></video>
      <button id="start" hidden aria-label="Play with sound"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 5l19 11L9 27z"/></svg></button>
    </div>
    <div class="intro">
-     <p class="label">1.7 &nbsp; / &nbsp; Greyhaven</p>
-     <h1 id="film-title">Blackout</h1>
-     <p id="caption">The grid is down. Follow a distress call, bring a shelter back online and hold the last generator as the horde reaches Pine Watch.</p>
-     <a id="download" download="Afterlight-1.7-Blackout.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Download MP4 <small>720p</small></a>
+     <p class="label">1.8 &nbsp; / &nbsp; Greyhaven</p>
+     <h1 id="film-title">Arsenal</h1>
+     <p id="caption">See the Kite, Atlas and Lumen in action. Press <strong>U</strong> in the game to track a missing gun, try out finishes and spend scrap on upgrades.</p>
+     <a id="download" download="Afterlight-1.8-Arsenal.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Download MP4 <small>720p</small></a>
    </div>
  </section>
  <section class="bench" aria-labelledby="performance">
@@ -35,7 +35,7 @@
    </div>
    <div class="table">
      <table>
-      <thead><tr><th scope="col">Scene</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">P95</th></tr></thead>
+      <thead><tr><th scope="col">Scene</th><th scope="col">1.7</th><th scope="col">1.8</th><th scope="col">P95</th></tr></thead>
       <tbody></tbody>
      </table>
      <p class="fine">P95 is the median of the 12 runs’ 95th-percentile frame times. A frame at 60 FPS takes 16.7 ms.</p>
@@ -43,29 +43,35 @@
  </section>
  <section class="compare" aria-labelledby="frames">
    <div class="row">
-     <h2 id="frames">Compare frames</h2>
-     <div class="controls" role="group" aria-label="Choose scene">
-       <button data-scene="city" aria-pressed="true">City</button>
-       <button data-scene="forest" aria-pressed="false">Forest</button>
-       <button data-scene="horde" aria-pressed="false">Horde</button>
-       <button data-scene="rain" aria-pressed="false">Storm</button>
+     <h2 id="frames">Compare loadouts</h2>
+     <div class="controls" role="group" aria-label="Choose gun">
+       <button data-scene="vale" aria-pressed="false">Vale</button>
+       <button data-scene="rook" aria-pressed="false">Rook</button>
+       <button data-scene="nyx" aria-pressed="false">NYX</button>
+       <button data-scene="kite" aria-pressed="true">Kite</button>
+       <button data-scene="atlas" aria-pressed="false">Atlas</button>
+       <button data-scene="lumen" aria-pressed="false">Lumen</button>
      </div>
    </div>
    <div class="show">
      <img id="before" loading="lazy" alt="Previous build">
      <img id="after" loading="lazy" alt="Updated build">
      <div class="divider" aria-hidden="true"></div>
-     <span>Before</span><span>After</span>
-     <input type="range" min="0" max="100" value="50" aria-label="Percentage of the previous image to show">
+     <span>Factory</span><span id="finish">Customized</span>
+     <input type="range" min="0" max="100" value="50" aria-label="Percentage of the factory model to show">
    </div>
-   <p class="fine">Drag the divider to compare High at the same camera position. The clip uses a fixed capture clock for sound sync. The frame rates above come from separate real-time runs.</p>
+   <p class="fine" id="comparison" aria-live="polite"></p>
+   <p class="fine">Drag the divider to compare the same inspection pose on High. The video uses a fixed capture clock for sound sync. The frame rates come from separate real-time runs.</p>
  </section>
 </main>
 <footer>
- <a id="guide" download="Afterlight-1.7-Blackout.pdf">Field guide · PDF</a>
- <a id="offline" download="Afterlight-1.7-Blackout.zip">Offline game · ZIP</a>
- <a href="https://github.com/evilchinesefood/Afterlight/tree/main/reports/blackout">Full results <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+ <a id="arsenal-guide" download="Afterlight-1.8-Arsenal.pdf">Armory guide · PDF</a>
+ <a id="offline" download="Afterlight-1.8-Arsenal.zip">Offline game · ZIP</a>
+ <a href="https://github.com/evilchinesefood/Afterlight/tree/main/reports/arsenal">Full results <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
  <a href="./ASSETS.txt">Asset credits</a>
+ <a id="guide" download="Afterlight-1.7-Blackout.pdf">Blackout guide · PDF</a>
+ <a id="blackout" download="Afterlight-1.7-Blackout.mp4">Blackout video</a>
+ <a id="previous" download="Afterlight-1.7-Blackout.zip">1.7 archive · ZIP</a>
  <a href="https://github.com/evilchinesefood/Afterlight">GitHub <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
 </footer>
 <script type="module" src="./src/watch.js"></script>

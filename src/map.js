@@ -1,3 +1,4 @@
+import {newCaches} from './arsenal.js'
 // Live paper map. One transform for all districts, vehicles and objectives.
 export function districtMap(ctx,items){
  const map=document.createElement('canvas')
@@ -17,7 +18,7 @@ export function districtMap(ctx,items){
    if(!show)return
    g.fillStyle='#131a19';g.fillRect(0,0,map.width,map.height)
    label('GREYHAVEN',163,55,paper,54,'Anton')
-   label('[ M ]   DISTRICT MAP',696,58,gold,23,'IBM Plex Mono')
+   label('[ M ]  DISTRICT MAP     /     [ U ]  TRACK A GUN',696,58,gold,23,'IBM Plex Mono')
    label('N  ↑',1297,56,paper,32)
    rect(696,764,1322,1322,'#23332d')
    rect(X(0),Z(0),547,547,'#292d2d')
@@ -43,7 +44,12 @@ export function districtMap(ctx,items){
        rect(x,z,111,88,'#171e1d')
        label(site.name,x,z-16,'#c4d3c9',19,'Barlow Condensed',103)
        label(a.taken?'—':types[a.type],x,z+12,a.type==='fuse'?gold:paper,22,'Barlow Condensed',103)
-     }else if(!a.taken)rect(x,z,12,12,paper)
+     }else if(!a.taken){
+       const gun=newCaches.find(c=>c.type===a.type)
+       if(gun){
+         rect(x,z,29,30,'#0b1114');label(String(1+a.type),x,z,gun.color,24)
+       }else rect(x,z,12,12,paper)
+     }
     }
    }
    for(const a of ctx.havens){

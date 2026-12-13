@@ -7,6 +7,14 @@ Original work
 -------------
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
 
+* Version 1.8 Arsenal — original work for Afterlight. No new third-party assets or dependencies.
+  - src/kite-model.js, src/atlas-model.js and src/lumen-model.js — original hand-built procedural geometry, enamel, dials, glass, labels, lenses, wear and illuminated artwork.
+  - src/coatings.js, src/view.js and src/readout.js — five alternate finishes, visible mod plates, grade markings, original motion curves and animated charge indicators on the new models.
+  - src/armory.js, src/armory.css and src/showroom.js — armory layout and interactive Three.js turntable. Interface icons come from the existing Lucide dependency credited below.
+  - src/tracers.js and src/caches.js — electric filaments, colored trails, case models, labels and cache art.
+  - src/armory-sounds.js, src/synthesis.js and src/audio.js — original procedural action sounds for all three new guns, upgrade tones and Hush processing. No new sound recordings.
+  - media/Afterlight-1.8-Arsenal.mp4 and reports/arsenal — gameplay capture, turntable views, interface, effects and audio from this project. The illustrated PDF guide uses an original vector map, the in-game armory and fonts credited below.
+
 * Version 1.7 Blackout — new assets were created for this release. No new third-party files or dependencies.
   - src/utility-art.js, src/evidence.js and src/havens.js — original generator cabinets, switches, labels, enamel and patina atlas, fuel cans, caches, locker, workbench, charger, lit festoons and physical damage fragments. Passing trucks reuse Afterlight's original vehicle kit in src/drive.js.
   - src/rooms.js and src/room-art.js — furnishings and original artwork for 20 premises. Hand-painted canvas charts, desk clues, shelves, screens, evacuation notices, floor and wall finishes.

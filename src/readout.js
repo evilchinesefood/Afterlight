@@ -8,19 +8,22 @@ const teal=new T.Color(0x71ffdc).multiplyScalar(1.45)
 const honey=new T.Color(0xffaf47).multiplyScalar(1.42)
 const alert=new T.Color(0xff4527).multiplyScalar(1.95)
 const ember=new T.Color(0xbd2515)
-const limit=[3,2,6]
+const limit=[3,2,6,5,2,1]
+const segments=[12,6,0,7,8,6]
+const cyan=new T.Color(0x54eaff).multiplyScalar(1.48)
 export function readout(geometry){
   const lights=geometry.userData.lights
   if(!lights?.length)return
   const color=geometry.attributes.color
   const first=lights[0][0],end=lights.at(-1)[0]+4
   color.setUsage(T.DynamicDrawUsage)
-  return (index,count)=>{
+  return (index,count,capacity=segments[index])=>{
+    const fill=Math.ceil(segments[index]*count/capacity)
     const low=count<=limit[index]
-    const on=low?alert:index===1?honey:teal
+    const on=low?alert:index===5?cyan:index===4||index===1?honey:teal
     for(const [start,id] of lights){
       const digit=id<7?Math.floor(count/10):count%10
-      const lit=index===2?glyphs[digit]&(1<<(id%7)):id<count
+      const lit=index===2?glyphs[digit]&(1<<(id%7)):id<fill
       const c=lit?on:!count?ember:index===1?off:ink
       for(let i=start;i<start+4;i++)color.setXYZ(i,c.r,c.g,c.b)
     }

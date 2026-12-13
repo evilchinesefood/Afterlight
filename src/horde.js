@@ -236,7 +236,7 @@ export function makeHorde(ctx) {
     const cap=siege?12:Math.min(14,6+Math.floor(difficulty*5+pressure*4)+(ctx.driving?3:0))
     if(siege&&!wasSiege) spawnTime=0
     wasSiege=siege
-    const hear=ctx.driving||noise<2.6
+    const hearing=senses?.hush?12:39,hear=ctx.driving||noise<2.6
     paths.refresh(time,player)
     let active=0
     for(let i=list.length-1;i>=0;i--) {
@@ -271,7 +271,7 @@ export function makeHorde(ctx) {
       z.growl-=dt
       const sighted=senses?.lit&&-(delX*senses.dx+delZ*senses.dz)>dist*.86
       const sound=quiet?1.64:Math.max(2.46,senses?.radius??7.6)
-      if(siege||ctx.driving||hear&&dist<39||dist<sound+(quiet?0:night*3.5))z.alert=15
+      if(siege||ctx.driving||hear&&dist<hearing||dist<sound+(quiet?0:night*3.5))z.alert=15
       let moveX=delX/dist,moveZ=delZ/dist
       const check=time>=z.nextCheck
       if(check) {

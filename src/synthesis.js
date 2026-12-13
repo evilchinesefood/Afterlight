@@ -1,5 +1,6 @@
 import {pairTimes,rookDuration} from './timing.js'
 import {bakeBlackout} from './blackout-audio.js'
+import {bakeArmory} from './armory-sounds.js'
 // Original game Foley. Render once to mono buffers, then vary layers independently.
 const SR = 32000, tau = 2*Math.PI
 const random = (a,b) => a+Math.random()*(b-a)
@@ -414,6 +415,7 @@ export function synthesize() {
   bakePlayer(save)
   bakeSignals(save)
   bakeBlackout(save,sound,resonator,SR)
+  bakeArmory(save,sound,SR)
   let seed=0x7b6d29
   const environment=palette(()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296))
   return {clips,environment,seed,rate:SR}

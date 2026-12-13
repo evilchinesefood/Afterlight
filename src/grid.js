@@ -28,7 +28,7 @@ export const stationNames=['Lamp & charger','Reinforced doors','Workbench','Supp
 export const builds=[
  ['Draw light and recharge your battery from this district.','scrap',1],
  ['Barricades here resist twice as much damage.','scrap',2],
- ['Restore equipment for one scrap per repair.','scrap',2],
+ ['Repair gear and unlock grade III in the armory (U).','scrap',2],
  ['Stash up to 24 items here between visits.','cloth',1]
 ]
 export const resources=['food','battery','cloth','scrap']
@@ -83,9 +83,9 @@ export function readGrid(seed,time,data){
  if(!data||data.version!==1)return freshGrid(seed,time)
  return structuredClone(data)
 }
-export function listenerRadius(d,sneak,walk,run,noise,driving){
+export function listenerRadius(d,sneak,walk,run,noise,driving,softShot=false){
  if(driving)return 50
- if(noise<2.6)return 39
+ if(noise<2.6)return softShot?12:39
  const gear=d.gear[1],quality=gear.condition>0?gear.tier:0
  return (1.55+walk*6+run*10)*(1-sneak*.78)*(1-.18*d.perks[0])*(1-.13*quality)
 }

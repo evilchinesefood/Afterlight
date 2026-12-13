@@ -80,3 +80,9 @@ footer{padding:30px 0 55px;flex-wrap:wrap;gap:25px;font-size:17px;color:var(--qu
  th{font-size:16px}
  td,table thead th{font-size:clamp(10px,3vw,14px);letter-spacing:0}
 }
+.controls{flex-wrap:wrap;column-gap:clamp(13px,2vw,24px);row-gap:2px}
+#comparison{color:var(--paper);font-size:17px}
+#comparison+.fine{margin-top:7px}
+#caption strong{color:var(--gold);font-family:var(--mono)}
+@media (max-width:720px){.row{flex-wrap:wrap;gap:14px}}
+@media (max-width:460px){.controls{font-size:15px;justify-content:space-between;width:100%;column-gap:7px}}

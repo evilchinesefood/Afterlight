@@ -339,6 +339,7 @@ export function display(canvas,opts){
  Object.assign(sun.shadow.camera,{near:.5,far:145,left:-37,right:37,top:37,bottom:-37})
  sun.shadow.mapSize.setScalar(startFast?1024:2048);sun.shadow.bias=-.00032;sun.shadow.normalBias=.035
  const dome=sky(scene,sun,skyLight),fwd=vec()
+ const arcLight=new T.Color(0x67dfff),pulseLight=new T.Color(0x86ffce)
  const lamp=new T.SpotLight(0xfff1d7,0,35,.5,.76,1.36)
  lamp.castShadow=true
  lamp.shadow.autoUpdate=false
@@ -412,9 +413,10 @@ export function display(canvas,opts){
    if(w!==canvas.width||h!==canvas.height){renderer.setSize(w,h,false);fx.resize(w,h)}
    renderer.info.reset()
    camera.aspect=fp.aspect=innerWidth/innerHeight
-   camera.fov=72-17*aim;camera.updateProjectionMatrix();fp.updateProjectionMatrix()
+   camera.fov=state.fov??(72-17*aim);camera.updateProjectionMatrix();fp.updateProjectionMatrix()
    const p=camera.position
    camera.getWorldDirection(fwd)
+   state.loot?.present(camera,time)
    const shifted=dome.update(state,camera,fwd,low,balanced)
    const climate=scene.userData.climate
    const refreshSun=shifted||Math.hypot(p.x-lastX,p.z-lastZ)>10||renderer.shadowMap.needsUpdate
@@ -429,6 +431,8 @@ export function display(canvas,opts){
    // Offset the beam from the eye so door frames, trunks and moving
    // silhouettes cast visible shadows. Converge at nine metres.
    lampOffset.set(.29,-.21,-.06).applyQuaternion(camera.quaternion)
+   lamp.color.setHex(0xfff1d7)
+   if(flash&&(state.index===3||state.index===5))lamp.color.lerp(state.index===5?arcLight:pulseLight,flash*52/(flash*52+beam))
    lamp.position.copy(p).add(lampOffset);lamp.intensity=flash*52+beam
    lamp.target.position.copy(p).addScaledVector(fwd,9)
    lamp.shadow.intensity=torch?.9:0
@@ -464,7 +468,10 @@ export function display(canvas,opts){
      lastTorch=torch;previousW=w;previousH=h
      if(steady>=2){
        lamp.intensity=beam
+       const flashColor=lamp.color.getHex()
+       lamp.color.setHex(0xfff1d7)
        fx.bake(scene,camera)
+       lamp.color.setHex(flashColor)
        lamp.intensity=flash*52+beam
        bakedAt=time;bakedWeather=weather
        cached=true;cachedFov=camera.fov
@@ -511,5 +518,5 @@ export function display(canvas,opts){
    }
    fx.end(time,damage,!postFX,camera,dome.axis,climate)
  }
- return {renderer,camera,scene,render,tracers}
+ return {renderer,camera,scene,render,tracers,presentation:view.presentation}
 }

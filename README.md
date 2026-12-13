@@ -1,10 +1,36 @@
-# Afterlight 1.7 · Blackout
+# Afterlight 1.8 · Arsenal
 
-[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Watch Blackout](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Release report](reports/blackout/) · [Run benchmark](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Screenshots](reports/blackout/features/) · [Asset credits](public/ASSETS.txt)
+[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Armory guide and map (PDF)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.pdf) · [Watch Arsenal](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Release report](reports/arsenal/) · [Run benchmark](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Screenshots](reports/arsenal/preview/) · [Asset credits](public/ASSETS.txt)
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
-[![Afterlight 1.7 gameplay](reports/blackout/poster.jpg)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html)
+[![Afterlight 1.8 gameplay](reports/arsenal/poster.jpg)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html)
+
+## 1.8 · Arsenal
+
+Press **U** on foot to pause and open the armory. Choose any gun with **1–6**, even if you haven’t found it yet. Press **E** to track its nearest case, then follow the gold marker and press **E** at the case. Picking it up also gives you ammo and up to two scrap if you have room. Reloads draw from that gun’s own supply.
+
+| Key | Gun | What it does | Where to look |
+| --- | --- | --- | --- |
+| 1 | V09 Vale | Fast single shots | Starting equipment |
+| 2 | Rook 12 | Ten-hit spread with an interruptible reload | Western Arms and Hardware |
+| 3 | NYX 4 | Continuous fire | Auto Parts and the police station |
+| 4 | Kite 3 | Tap for a three-shot burst or hold to repeat | East side of Main Street near the start |
+| 5 | Atlas 8 | Heavy single hits and a closer view while aiming | Across the road from Pine Watch |
+| 6 | Lumen 6 | Arcs to two more infected within six metres per jump. Walls block the arc. | Crossroads between the hospital and police station |
+
+### Customize your loadout
+
+Drag the model to turn it. Scroll to zoom or double-click to reset. Click an option or use the arrow keys to preview how the model and its stats change. Confirm with **Enter** or the gold button. **E** equips an owned gun and **U** returns to play. Select a tracked gun and press **E** again to clear its pin.
+
+- **Core.** Surge adds 20% damage. Reserve adds 50% capacity, rounded up, and returns excess ammo if removed. Leech restores three health per kill.
+- **Control.** Anchor reduces spread by 35% and kick by 30%. Hush reduces the sound radius from 39 to 12 metres. Focus increases zoom and speeds up aiming.
+- **Grade.** Spend two scrap to upgrade to grade II for 12.5% more base damage. For grade III, open **J** at Orbit Diner, Haven or Pine Watch. Build a workbench on the Shelter channel for two scrap, then open **U** inside and spend three scrap for a total 25% base damage bonus.
+- **Finish.** Factory, Signal, Glacier, Canopy, Indigo and Carbon are free. The two colored keys on your model identify the installed mods. Small gold marks show its grade.
+
+Each gun takes one core and one control mod. Buy each mod once per gun and swap it for free for the rest of the run. Find more scrap in salvage, duplicate guns and danger caches. Your choices save with that mode’s run. Existing saves keep their old weapons, supplies and progress. The three new cases start unclaimed.
+
+[Gameplay video with sound](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.mp4) · [Offline game](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.zip) · [Compare all six guns](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html#frames)
 
 ## 1.7 · Blackout
 
@@ -25,7 +51,7 @@ The new radio, shelters, field gear and traveling hordes also appear in the olde
 
 ## Quick start
 
-Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. For offline play, [download Afterlight 1.7](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.7-Blackout.zip), extract the ZIP and open Afterlight.html in a desktop browser. Offline progress stays separate from the web game. For development, install Node.js 22.12 or newer and run these commands from the checkout.
+Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. For offline play, [download Afterlight 1.8](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.zip), extract the ZIP and open Afterlight.html in a desktop browser. The ZIP includes the three-page armory guide and asset credits. Offline progress stays separate from the web game. For development, install Node.js 22.12 or newer and run these commands from the checkout.
 
 ```sh
 npm ci
@@ -36,7 +62,7 @@ Open the URL printed by Vite. Use `npm run build` to create the static site unde
 
 ## Close Quarters
 
-Press **X** to inspect any of the three first-person models. Aiming, firing, sprinting or switching items takes priority. The Vale dial, Rook lamps and NYX display update with the magazine. The Rook adds up to two rounds on each audible pickup. You can fire to interrupt once it has ammo. Switching or shoving also preserves completed pickups.
+Press **X** to inspect any of the six first-person models. Aiming, firing, sprinting or switching items takes priority. The Vale dial, Rook lamps and NYX display update with the magazine. The Rook adds up to two rounds on each audible pickup, or three with Reserve. You can fire to interrupt once it has ammo. Switching or shoving also preserves completed pickups.
 
 In the main menu, choose **Settings → Test this device** to run the city, forest and 17-infected fight on your own hardware. **Save results** downloads the measurements as JSON, including frame times and the range of internal render sizes. The benchmark leaves your saves in place.
 
@@ -105,7 +131,7 @@ Each gun has a separate set of shot, reload, empty and casing sounds. The zombie
 
 Open Afterlight.html in a desktop browser with WebGL 2 and hardware acceleration. This standalone build embeds its images, sounds, scripts, styles, fonts and credits. If your browser restricts local HTML, use the web build over HTTP. Use headphones for the directional cues.
 
-Start at Main Street with a V09 Vale pistol. Check the map for the Rook 12 shotgun, NYX 4 automatic carbine, medkits and supplies. For Extraction, recover any two of four radio fuses. Activate the forest relay to the north and survive 45 seconds within 18 metres. Leaving the area pauses the rescue timer. You can explore as long as you like before calling for rescue.
+Start on Main Street with the V09 Vale. Open the armory with **U** to track any of the five other guns. Check **M** for cases, medkits and supplies. For Extraction, recover any two of four radio fuses. Activate the forest relay to the north and survive 45 seconds within 18 metres. Leaving the area pauses the rescue timer. You can explore as long as you like before calling for rescue.
 
 | Input | Action |
 |---|---|
@@ -119,7 +145,10 @@ Start at Main Street with a V09 Vale pistol. Check the map for the Rook 12 shotg
 | R in Locker | Withdraw one item. Enter deposits one. |
 | R / F | Reload / shove |
 | X | Inspect the equipped model. Tap again to lower it. |
-| 1, 2, 3 or wheel | Switch between recovered guns |
+| 1–6 or wheel | Switch between recovered guns |
+| U | Open or close the armory |
+| E in the armory | Equip a gun or track its case |
+| Arrows and Enter | Preview and confirm customization |
 | T / H | Flashlight / use medkit |
 | M or hold Tab | District map, live during play |
 | B / G | Place or recover boards / rest near bunks |
@@ -136,13 +165,15 @@ The arrow keys can turn the view if pointer lock is unavailable. Doors, glazed s
 
 ## Build
 
-Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev` to serve the project on port 3000. `npm run build` creates the web version in dist. `npm run offline` creates dist/Afterlight.html. Run the offline command after the web build, since Vite clears dist. Use `npm run package:offline` with Python 3 to verify and refresh the ZIP in `releases/1.7/`. A web release bundles the checked-in ZIP, field guide and clip under `dist/downloads/`. Refresh the release files before the final web build.
+Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev` to serve the project on port 3000. `npm run build` creates the web version in dist. `npm run offline` creates dist/Afterlight.html. Run the offline command after the web build, since Vite clears dist. Use `npm run package:offline` with Python 3 to verify and refresh the ZIP in `releases/1.8/`. A web release bundles the checked-in ZIP, field guide and clip under `dist/downloads/`. Refresh the release files before the final web build.
 
 The asset and license register is in public/ASSETS.txt. All gameplay is rendered from live geometry and textures. The title illustration appears only in the menu.
 
 ## Tests and captures
 
-Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. With the development server on port 3000, run `npm test` for the renderer checks and two scripted Chromium tests. The first checks jump height at four simulation rates, input buffering, camera reuse, quality switches, death and reset, hit detection, ammunition, all four destruction types, scavenging and relay activation. The second uses a pathfinding controller to move from spawn through both weapon upgrades, two fuses and a supply cache, then completes the rescue. These tests advance simulation ticks directly and render only selected frames.
+Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. With the development server on port 3000, run `npm test` for all 1,728 loadouts, the power grid, renderer checks and scripted Chromium tests. The simulation test checks jump height at four simulation rates, input buffering, camera reuse, quality switches, death and reset, hit detection, ammunition, all four destruction types, scavenging and relay activation. The route test uses a pathfinding controller to move from spawn through the Rook and NYX cases, two fuses and a supply cache, then completes the rescue. These tests advance simulation ticks directly and render only selected frames.
+
+Run `npm run arsenal` to check all six kits, gun pickups in every mode, firing and reloads, upgrades, workbench requirements, case tracking and normal mouse and keyboard controls. For a migration test, point `BEFORE` at a 1.6 or 1.7 development server and `GAME_URL` at the current development server, then run `node tests/legacy-save.mjs`. With FFmpeg installed, `npm run reel` captures the 1.8 showcase using a scripted camera and the game’s sound engine.
 
 Run `npm run capture` with the same server to capture the menu and staged gameplay views in shots. The development-only test interface is stripped from production. Captures use High quality at 1600 × 900.
 
@@ -153,6 +184,18 @@ Run `node tests/renderer.mjs` for deterministic checks of resolution changes, ca
 ```sh
 PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
 ```
+
+### 1.8 · Arsenal performance
+
+The same routes ran on Blackout 1.7 and Arsenal 1.8, with audio, software WebGL and 12 alternating runs per scene per build. The tables read **1.7 → 1.8**. This four-core CPU host missed 60 FPS on all three routes. The small differences are within run-to-run variation.
+
+| Scene | FPS | Mean frame, ms | P95, ms |
+| --- | ---: | ---: | ---: |
+| Main Street | 26.08 → 26.73 | 38.3 → 37.4 | 66.7 → 66.7 |
+| Forest | 33.81 → 34.18 | 29.6 → 29.3 | 50.0 → 50.0 |
+| 17 infected | 21.53 → 22.18 | 46.4 → 45.1 | 83.3 → 75.0 |
+
+[Timing, draw calls, memory, test method and screenshots](reports/arsenal/)
 
 ### 1.7 · Blackout performance
 
@@ -284,8 +327,8 @@ The combat test includes brief movement and substantial stationary time. Continu
 
 - Run `npm run report` after the web build to generate dist/compare.html and the standalone interactive comparison in the parent directory. The comparison uses the measured runs saved in reports. Run `npm run compare` against the development server to save fresh screenshots under /tmp/afterlight-review or set SHOTS to another directory.
 - Run `npm run motion` with the development server up for two 7-second strafing and turning tests. The report goes to /tmp/afterlight-motion.json.
-- Run `npm run combat` with the development server up to measure real-time movement, firing, switching and reloading for 11.5 seconds. The report goes to `/tmp/afterlight-combat.json`. The test checks that all three guns fired and reloaded.
-- Run `npm run reel` with the dev server running, Chromium and FFmpeg installed. This uses `reports/blackout/metrics.json` for the closing card and creates `../Afterlight-1.7-Blackout.mp4`. It captures a scripted in-engine sequence on High, stepping the simulation at 60 Hz and saving 30 frames per second. The Web Audio engine replays the logged events in an offline stereo mix for synchronization. The end card shows the three independent real-time results. The video playback rate does not measure browser performance.
+- Run `npm run combat` with the development server up to measure real-time movement, firing, switching and reloading for 11.5 seconds. The report goes to `/tmp/afterlight-combat.json`. The test checks that the three original guns fired and reloaded. Run `node tests/arsenal-combat.mjs` for the three new guns.
+- Run `npm run reel` with the dev server running, Chromium and FFmpeg installed. This uses `reports/arsenal/metrics.json` for the closing card and creates `media/Afterlight-1.8-Arsenal.mp4`. Use `npm run reel:blackout` for the previous sequence. It captures a scripted in-engine sequence on High, stepping the simulation at 60 Hz and saving 30 frames per second. The Web Audio engine replays the logged events in an offline stereo mix for synchronization. The end card shows the three independent real-time results. The video playback rate does not measure browser performance.
 - Set `GAME_URL` to override the development server URL, including its trailing slash. On a Linux desktop, `MESA=1` launches the benchmark and scene capture in headed Chromium with OpenGL. Check the renderer name in the report to see which device was used.
 - `npm test` covers the grid, equipment, event shuffle, rendering and simulation. Run `npm run blackout` against the development server for encounter fixtures and a full four-station route. Use `GAME_URL=http://127.0.0.1:4173/ node tests/play-blackout.mjs` against the production preview to verify saves and radio controls with normal browser input.
 - For a short production smoke test, build both versions, run `npm run static`, then `npm run bench`. This script opens the standalone file over HTTP on port 4173, checks firing, pause and resume, and measures 14 frames after warm-up.

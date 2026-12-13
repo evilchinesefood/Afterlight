@@ -78,6 +78,14 @@ function makeMixer(ac,volume) {
   }
   convolver.buffer=ir
   echo.connect(convolver).connect(tail)
+  // One shared, darker return for Hush. Preserve the short reflections that
+  // locate the player indoors while keeping the ringing street tail low.
+  const hush=ac.createBiquadFilter()
+  hush.type='highshelf'
+  hush.frequency.value=918
+  hush.gain.value=-12
+  hush.connect(bus)
+  hush.connect(gain(.26,echo))
   for(const [pan,delay] of [[-.87,.013],[.84,.021]]) {
     const tap=ac.createDelay(.1), p=ac.createStereoPanner()
     p.pan.value=pan
@@ -85,11 +93,11 @@ function makeMixer(ac,volume) {
     echo.connect(tap).connect(p).connect(room)
   }
   const environment=gain(1,bus)
-  function duck() {
+  function duck(damp) {
     const now=ac.currentTime
     const g=environment.gain
     g.cancelScheduledValues(now)
-    g.setTargetAtTime(.69,now,.014)
+    g.setTargetAtTime(.69+.19*damp,now,.014)
     g.setTargetAtTime(1,now+.071,.16)
   }
   function update(forest,inside) {
@@ -97,7 +105,7 @@ function makeMixer(ac,volume) {
     tail.gain.setTargetAtTime(inside?.45:.36-.217*forest,now,.27)
     room.gain.setTargetAtTime(inside?.235:0,now,.159)
   }
-  return {master,bus,echo,environment,update,duck}
+  return {master,bus,echo,hush,environment,update,duck}
 }
 
 // Providing an OfflineAudioContext leaves the rendering clock to the caller.
@@ -127,7 +135,7 @@ export function makeAudio(context) {
     })
     ready=Promise.all([voices.ready,bank])
   }
-  function emit(key,vol=1,pan=0,rate=1,delay=0,wet=true,offset=0) {
+  function emit(key,vol=1,pan=0,rate=1,delay=0,wet=true,offset=0,out=mixer.bus) {
     if(!clips[key]) return
     const source=ac.createBufferSource(), p=ac.createStereoPanner()
     const gain=ac.createGain()
@@ -136,7 +144,7 @@ export function makeAudio(context) {
     p.pan.value=Math.max(-1,Math.min(1,pan))
     gain.gain.value=vol
     source.connect(gain).connect(p)
-    p.connect(mixer.bus)
+    p.connect(out)
     if(wet) p.connect(mixer.echo)
     source.start(ac.currentTime+delay,offset)
     return {source,gain,p}
@@ -187,18 +195,20 @@ export function makeAudio(context) {
     reloadTrack.source.stop(now+.031)
     reloadTrack=null
   }
-  function fire(i) {
+  function fire(i,damp) {
     const now=ac.currentTime, isBurst=now-lastBurst<.18
     lastBurst=now
-    const eject=i===1?.32:0
+    const level=1-.35*damp, eject=i===1?.32:0
+    mixer.duck(damp)
+    emit(variant('shot'+i),level*(isBurst?.89:1),random(.015,.069),random(.962,1.033),
+      0,!damp,0,damp?mixer.hush:mixer.bus)
+    emit('cycle'+i,level,.196,random(.965,1.033),eject,!damp)
+    if(i===5) return // Lumen's charge dissipates entirely in the arc.
     const soft=!inside&&(surface===1||surface===3||(lastStep<0&&forest>.56))
     const casingDelay=eject+random(.41,.555)
     const casingPan=random(.36,.88)
-    mixer.duck()
-    emit(variant('shot'+i),isBurst?.89:1,random(.015,.069),random(.962,1.033))
-    emit('cycle'+i,1,.196,random(.965,1.033),eject)
-    emit('case'+i,soft?.34:1,casingPan,random(.87,1.127),casingDelay)
-    if(soft) emit(variant('step1',4),.23,casingPan,1.35,casingDelay)
+    emit('case'+i,level*(soft?.34:1),casingPan,random(.87,1.127),casingDelay)
+    if(soft) emit(variant('step1',4),level*.23,casingPan,1.35,casingDelay)
   }
   function move(name,i,pan) {
     const now=ac.currentTime
@@ -227,14 +237,16 @@ export function makeAudio(context) {
       if(rain>.1&&!inside) emit(variant('water'),rain*1.25,0,.92)
     }
   }
-  function play(name,param,pan=0,offset=0) {
+  // The fourth argument is the source offset in seconds for partial reloads
+  // or the Hush setting (0 = normal, 1 = damped) for shots.
+  function play(name,param,pan=0,value=0) {
     if(!live||!clips) return
     const i=Number(param)||0
     if(['draw','switch','shot','shove','reload','win','lose'].includes(name)) interruptReload()
     switch(name) {
-      case 'shot': fire(i); break
+      case 'shot': fire(i,clamp(value)); break
       case 'reload':
-        reloadTrack=emit('reload'+i,1,.078,1,0,true,offset)
+        reloadTrack=emit('reload'+i,1,.078,1,0,true,value)
         break
       case 'draw': case 'switch':
         emit(name+i,1,.109,random(.966,1.05))
@@ -280,7 +292,7 @@ export function makeAudio(context) {
       case 'repair': case 'restore': case 'upgrade': case 'cache': case 'failure':
         emit(name==='repair'?'restore':name,1,pan,random(.97,1.03))
         break
-      case 'rank':
+      case 'rank': case 'tune':
         emit(name,1,0,1,0,false)
         break
       case 'shove': case 'hurt':

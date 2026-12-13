@@ -147,3 +147,7 @@ small{color:var(--gold)}
 #title:not([hidden])~nav{margin-top:3vh}
 @media(max-height:600px){#title:not([hidden])~nav{margin-top:1.7vh}#modes{margin-top:1vh}#brief{margin-top:.7vh}}
 @media(max-height:460px){#brief,#tag{display:none}#title:not([hidden])~nav{grid-template-columns:1fr 1fr;width:360px}nav .primary{grid-column:1/3}#resume{margin-top:1vh}}
+.ammo .armory-hint{font:500 .56em var(--mono);color:#e1e5da;letter-spacing:.06em;text-transform:uppercase;margin-right:1em;vertical-align:.12em}
+#crosshair.focused{background:#c4faff}
+#crosshair.focused b{background:#77ddff;height:4px;--gap:clamp(13px,2.65vh,34px)}
+#crosshair.focused:after{content:'';position:absolute;left:50%;top:50%;width:clamp(23px,4.7vh,58px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:1px solid #88e9ff9f;box-shadow:0 0 3px #0004,inset 0 0 3px #0003}

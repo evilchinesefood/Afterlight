@@ -1,10 +1,11 @@
-"""Package the generated standalone game and asset register for 1.7."""
+"""Package the generated standalone game, pocket guide and asset register for 1.8."""
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
-destination = root / "releases/1.7/Afterlight.zip"
-sources = (root / "dist/Afterlight.html", root / "public/ASSETS.txt")
+destination = root / "releases/1.8/Afterlight-1.8-Arsenal.zip"
+sources = (root / "dist/Afterlight.html", root / "public/ASSETS.txt",
+           root / "reports/arsenal/Afterlight-1.8-Arsenal.pdf")
 if not all(file.is_file() for file in sources):
     raise SystemExit("Build the standalone game with npm run offline first.")
 

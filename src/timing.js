@@ -5,6 +5,6 @@ export const pairInterval=.47
 export const rookDuration=2.4
 export const cancelTime=.085
 export const inspectTime=2.55
-export function pairStart(missing,reserve){
- return pairInterval*(pairTimes.length-Math.ceil(Math.min(missing,reserve)/2))
+export function pairStart(missing,reserve,groupSize=2){
+ return pairInterval*(pairTimes.length-Math.ceil(Math.min(missing,reserve)/groupSize))
 }

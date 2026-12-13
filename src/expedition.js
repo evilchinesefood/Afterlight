@@ -293,8 +293,8 @@ export function expedition(ctx,supplies,horde,doors,hooks){
      if(pack.count&&dist<70){
        // A flare, a running generator or a loud traveller can pull the
        // group off its current road. A shot has priority over a lure.
-       if(noise<.3&&dist<53||senses.lit&&dist<27||ctx.driving&&dist<45||
-          senses.radius>11&&dist<22)redirect(pack,p,time,8)
+       if(noise<.3&&dist<(senses.hush?12:53)||senses.lit&&dist<27||ctx.driving&&dist<45||
+          senses.radius>11&&dist<(senses.hush?12:22))redirect(pack,p,time,8)
        else if(senses.lure&&time>=senses.lure.land&&near(pack,senses.lure,32))redirect(pack,senses.lure,time,5)
        else if(time>pack.expire){
          for(let i=0;i<4;i++){
@@ -361,7 +361,8 @@ export function expedition(ctx,supplies,horde,doors,hooks){
    previous=t
    const {run,walk,sneak,noise,torch}=st
    senses.sneak=sneak;senses.lit=torch;senses.dx=dir.x;senses.dz=dir.z
-   senses.radius=listenerRadius(d,sneak,walk,run,noise,ctx.driving)
+   senses.hush=st.softShot&&noise<2.6&&!ctx.driving
+   senses.radius=listenerRadius(d,sneak,walk,run,noise,ctx.driving,senses.hush)
    const lure=senses.lure
    if(lure){
      if(lure.until<time)d.lure=senses.lure=null

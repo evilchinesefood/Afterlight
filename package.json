@@ -1,9 +1,9 @@
 {
   "name": "afterlight",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Afterlight — a first-person survival game in Three.js",
   "scripts": {
-    "test": "node tests/grid.mjs && node tests/renderer.mjs && node tests/contacts.mjs && node tests/sim.mjs && node tests/route.mjs && node tests/cadence.mjs",
+    "test": "node tests/armory-loadouts.mjs && node tests/grid.mjs && node tests/renderer.mjs && node tests/contacts.mjs && node tests/sim.mjs && node tests/route.mjs && node tests/cadence.mjs",
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
@@ -17,7 +17,9 @@
     "compare": "node tests/compare.mjs",
     "report": "node tests/report.mjs",
     "blackout": "node tests/blackout.mjs && node tests/blackout-route.mjs",
-    "reel": "node tests/blackout-reel.mjs && node tests/mix.mjs && node tests/encode.mjs"
+    "arsenal": "node tests/armory-loadouts.mjs && node tests/arsenal.mjs && node tests/play-arsenal.mjs",
+    "reel:blackout": "node tests/blackout-reel.mjs && node tests/mix.mjs && node tests/encode.mjs",
+    "reel": "node tests/arsenal-reel.mjs && node tests/mix.mjs && RESULT=reports/arsenal/metrics.json VIDEO=media/Afterlight-1.8-Arsenal.mp4 node tests/encode.mjs"
   },
   "type": "module",
   "dependencies": {

@@ -1,6 +1,11 @@
 // Afterlight • first-person props. Local art units are scaled together at the camera.
 import * as T from 'three'
 import {readout,panel,prism} from './readout.js'
+import {kite,kitePose} from './kite-model.js'
+import {atlas,atlasPose} from './atlas-model.js'
+import {lumen,lumenPose} from './lumen-model.js'
+import {weapons} from './arsenal.js'
+import {markPaint,paintRange,dresser} from './coatings.js'
 import {pairTimes,rookDuration,cancelTime,inspectTime} from './timing.js'
 import {sew,shell,finger,reachPalm,curlDigits,gauge,watchFace} from './glove-gear.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -312,6 +317,7 @@ function simpleIndices(geometry) {
 // the simplified geometry, with finish and rim encoded per vertex. The full
 // meshes are still available for a quality switch without rebuilding.
 function lightweight(sets,mats){
+  const paint={}
   const indices=[],lights=[],attributes={position:[],normal:[],uv:[],color:[]},finish=[]
   let meter,joints
   for(const [name,parts] of Object.entries(sets)){
@@ -335,12 +341,14 @@ function lightweight(sets,mats){
         }
         indices.push(remap[i])
       }
+      paintRange(paint,full,start,finish.length/3)
       if(part.userData.joint!=null)(joints??=[]).push([part.userData.joint,start,finish.length/3])
     }
   }
   const small=new T.BufferGeometry()
   for(const key in attributes)small.setAttribute(key,new T.Float32BufferAttribute(attributes[key],key==='uv'?2:3))
   small.setAttribute('finishData',new T.Float32BufferAttribute(finish,3))
+  Object.assign(small.userData,paint)
   if(lights.length)small.userData.lights=lights
   if(meter!=null)small.userData.meter=meter
   if(joints)small.userData.joints=joints
@@ -350,6 +358,7 @@ function batch(parent,mats) {
   const sets={}
   function piece(geo,type,c,x,y,z,rx=0,ry=0,rz=0,scaleU=1,scaleV=1) {
     compact(geo)
+    if(type!==glow)markPaint(geo,mats.weapon,c)
     const color=new T.Color(c), {position,normal,uv}=geo.attributes
     const rgb=new Float32Array(position.count*3)
     const wear=new Float32Array(position.count)
@@ -433,13 +442,14 @@ function batch(parent,mats) {
     let small=lightweight(sets,mats)
     for(const [name,parts] of Object.entries(sets)) {
       const mesh=new T.Mesh(mergeGeometries(parts),mats[name])
-      if(name===glow||name===fabric){
+      {
         const lights=[]
         let offset=0
         for(const part of parts){
           if(part.userData.lamp!=null)lights.push([offset,part.userData.lamp])
           if(part.userData.meter)mesh.geometry.userData.meter=offset
           const end=offset+part.attributes.position.count
+          paintRange(mesh.geometry.userData,part,offset,end)
           if(part.userData.joint!=null)(mesh.geometry.userData.joints??=[]).push([part.userData.joint,offset,end])
           offset=end
         }
@@ -1005,16 +1015,31 @@ function fireball(root) {
       g.fill()
     }
   })
+  const ion=paint(256,256,c=>{
+    c.translate(128,128)
+    const corona=c.createRadialGradient(0,0,0,0,0,116)
+    for(const [t,col] of [[0,'#fff'],[.16,'#efffff'],[.24,'#adf4ffcd'],[.36,'#469bff44'],[.47,'#479afa24'],[.49,'#72d3ff88'],[.51,'#5285ff22'],[1,'#3e91fd00']])corona.addColorStop(t,col)
+    c.fillStyle=corona;c.fillRect(-128,-128,256,256)
+    c.globalCompositeOperation='lighter'
+    for(let n=0;n<17;n++){
+      c.rotate(.29+rnd()*.18);c.beginPath();c.moveTo(3,0)
+      const length=43+74*rnd()
+      for(let j=1;j<9;j++)c.lineTo(length*j/8,(rnd()-.5)*23)
+      c.strokeStyle='#459cff80';c.lineWidth=4;c.stroke()
+      c.strokeStyle='#d4ffff';c.lineWidth=1.3;c.stroke()
+    }
+  })
   const layers=[map,sparks].map(map=>{
     const material=new T.SpriteMaterial({map,depthWrite:false,blending:T.AdditiveBlending,transparent:true,toneMapped:false})
     const sprite=new T.Sprite(material);root.add(sprite)
     return sprite
   })
   let radius=0,rotation=0
-  return (event,age,index,y,z,aim)=>{
+  return (event,age,index,y,z,aim,energy)=>{
     if(event){
-      radius=(.89+.29*rnd())*[26,50,34][index]*(1-aim*.36)
+      radius=(.89+.29*rnd())*[26,50,34,29,51,42][index]*(1-aim*.36)*energy
       rotation=rnd()*PI*2
+      layers[0].material.map=index===5?ion:map
     }
     for(let i=0;i<2;i++){
       const f=layers[i], progress=age/(i?.105:motion[index].flash)
@@ -1023,7 +1048,9 @@ function fireball(root) {
       f.position.set(0,y,z-(i?3:1))
       f.material.rotation=rotation+(i?1.12+progress*.18:-progress*.27)
       f.material.opacity=clamp((1-progress)*1.51)*(1-aim*.19)
-      f.material.color.setScalar(i?2.65:3.25)
+      if(index===5)f.material.color.setRGB(.82,1.64,3.5)
+      else if(index===3)f.material.color.setRGB(.72,3.53,4.43)
+      else f.material.color.setScalar(i?2.65:3.25)
       f.scale.setScalar(radius*(i?1.41+progress*1.31:1.04-progress*progress*.67))
     }
   }
@@ -1031,8 +1058,8 @@ function fireball(root) {
 
 function casing(parent,mats,index){
   const g=group(parent),b=batch(g,mats)
-  const r=[.67,1.36,.64][index],d=[2.45,6.51,4.48][index]
-  b.drum(index===1?polymer:steel,index===1?0xb52b20:0xf5b850,0,0,0,r,d,'z',16)
+  const r=[.67,1.36,.64,.8,.94][index],d=[2.45,6.51,4.48,2.6,5.5][index]
+  b.drum(index===1?polymer:steel,[0xf5b850,0xb52b20,0xf5b850,0x60dabd,0xcc794d][index],0,0,0,r,d,'z',16)
   b.drum(steel,0xffc770,0,0,d*.42,r*1.04,.16*d,'z',16)
   b.drum(steel,0x835532,0,0,d*.5,r*.94,.16,'z',16)
   b.drum(steel,0xffd380,0,0,d*.5+.09,r*1.11,.15,'z',16)
@@ -1055,7 +1082,7 @@ function effects(camera,mats){
   })
   const templates=group(camera)
   templates.visible=false
-  const types=[0,1,2].map(index=>casing(templates,mats,index))
+  const types=[0,1,2,3,4].map(index=>casing(templates,mats,index))
   const pool=Array.from({length:8},()=>{
     const shell=group(camera)
     for(const type of types)shell.add(type.clone())
@@ -1075,7 +1102,7 @@ function effects(camera,mats){
     f.start.copy(muzzle)
     f.offset.set(0,0,0)
     f.shell.children.forEach((item,id)=>item.visible=i===id)
-    f.shell.scale.setScalar([.0118,.011,.0115][i])
+    f.shell.scale.setScalar([.0118,.011,.0115,.0116,.012,.01][i])
     f.sideSpeed=1.01+.47*rnd()
     f.lift=1.33+.42*rnd()
     f.turn=27+rnd()*17
@@ -1094,15 +1121,15 @@ function effects(camera,mats){
         cloud.visible=u>=0&&u<1
         if(!cloud.visible)continue
         cloud.material.rotation=f.angle+u*(n?1.42:-1.06)
-        cloud.material.opacity=(1-u)**1.53*(n?.28:.42)*[.86,1.48,.7][f.i]
-        cloud.material.color.setScalar(u<.18?1+2.5*(1-u/.18):1)
-        cloud.scale.setScalar((.07+.41*Math.sqrt(u))*[.79,1.21,.84][f.i])
+        cloud.material.opacity=(1-u)**1.53*(n?.28:.42)*[.86,1.48,.7,.51,1.18,.55][f.i]
+        cloud.material.color.set(f.i===5?0x4fe6ff:f.i===3?0xaeffe5:0xffffff).multiplyScalar(u<.18?1+2.5*(1-u/.18):1)
+        cloud.scale.setScalar((.07+.41*Math.sqrt(u))*[.79,1.21,.84,.75,1.14,.87][f.i])
         cloud.position.copy(f.start).add(f.offset)
         cloud.position.x+=u*(Math.sin(f.angle+3*u)*.05-.095)
         cloud.position.y+=u*(n?.39:.23)
         cloud.position.z-=Math.sqrt(u)*(n?.065:.33)
       }
-      f.shell.visible=a>=0&&a<.41
+      f.shell.visible=f.i!==5&&a>=0&&a<.41
       if(!f.shell.visible)continue
       if(!f.ejected){
         if(index!==f.i){f.shell.visible=false;continue}
@@ -1130,7 +1157,8 @@ const beat=(t,a,b,c,d=b)=>ease(t,a,b)*(1-ease(t,d,c))
 const pose=[
   [13.5,-11.5,-39,.132,.016,6.68,2.45,-24.63],
   [17.2,-14.15,-34.4,.136,.009,8.05,3.74,-69.8],
-  [18.3,-18.14,-34.31,.149,.028,14.63,2.41,-60.4]
+  [18.3,-18.14,-34.31,.149,.028,14.63,2.41,-60.4],
+  kitePose,atlasPose,lumenPose
 ]
 
 // Coverage changes during draws, reloads and other large motions. Build a
@@ -1224,10 +1252,14 @@ function grasp(node,pivot,x,y,z,tilt=0,yaw=0,roll=0){
   node.position.x+=pivot.x+x;node.position.y+=pivot.y+y;node.position.z+=pivot.z+z
 }
 function reloadProps(body,mats,index){
-  if(index===2)return null
+  if(index>=2)return null
   if(index===1){
     const piece=casing(body,mats,1)
     // The second pickup moves with the first and disappears for odd counts.
+    const third=casing(piece,mats,1)
+    third.position.set(2.86,-.61,.94)
+    third.rotation.set(.08,-.05,.14)
+    piece.userData.third=third
     const second=casing(piece,mats,1)
     second.position.set(-2.86,-.61,.94)
     second.rotation.set(.08,.05,-.14)
@@ -1244,9 +1276,9 @@ function reloadProps(body,mats,index){
   return magazine
 }
 const grip=[vec(-4,-8,0),vec(-3,-5,-33),vec(-3,-4,-36)]
-function fingers(model,i,load,age,recoil,lag,ammo,reserve,loadStart,blend){
+function fingers(model,i,load,age,recoil,lag,ammo,reserve,loadStart,blend,capacity){
   const {anim,support,prop}=model
-  const pivot=grip[i]
+  const pivot=grip[Math.min(i,2)]
   if(i===0){
     const t=load*1.5
     const catchMag=beat(t,.01,.23,1,.8), drop=beat(t,.25,.55,.79,.57)
@@ -1272,11 +1304,37 @@ function fingers(model,i,load,age,recoil,lag,ammo,reserve,loadStart,blend){
     }
     anim.position.z=fore*8.72
     prop.visible=carrying&&feed>.01&&feed<.98
-    prop.userData.second.visible=ammo<5&&reserve>1
+    prop.userData.second.visible=ammo<capacity-1&&reserve>1
+    prop.userData.third.visible=capacity>6&&ammo<capacity-2&&reserve>2
     prop.position.set(-1.8+1.8*feed,-22+18*feed,2-6*feed)
     prop.scale.setScalar(ease(feed,.01,.14)*(1-ease(feed,.87,.98)))
     prop.rotation.set(.2-.2*feed,.17-.17*feed,.04)
     grasp(support,pivot,-2.21*reach+2*feed,-19*reach+15.55*feed,34.24*reach-6*feed+fore*8.72,.28*reach-.091*lag,-.24*reach,-.29*reach-.041*lag)
+  }else if(i===5){
+    // The Lumen's dial counts the pulses. Each charge sweeps a full
+    // turn as the left hand winds the moving hub and clicks it back in.
+    const pull=beat(load,.025,.19,.89,.76),wind=ease(load,.19,.76)
+    const latch=beat(load,.74,.84,.94)
+    anim.position.z=1.82*pull-.52*latch+.46*recoil
+    const spent=capacity-ammo,after=spent-Math.min(spent,reserve)
+    // Land on the exact next detent even for a partial or Reserve refill.
+    const end=after+6*Math.ceil((spent-after+2)/6)
+    anim.rotation.z=T.MathUtils.lerp(spent+ease(age,0,.14)-1,end,wind)*PI/3+2*PI*wind
+    grasp(support,pivot,-4.16*pull,6*pull+2.75*latch,28*pull-3*latch,
+      -.38*pull-.044*lag,-.38*pull,(-.82+1.42*wind)*pull)
+  }else if(i>=3){
+    const heavy=i===4
+    const reach=beat(load,.012,.18,.89,.57)
+    const drop=beat(load,.19,heavy?.36:.32,.56,.403)
+    const tuck=beat(load,.548,.59,.66)
+    const arc=beat(load,.57,.74,.975,.845)
+    const snap=beat(load,.75,.824,.895)
+    const side=heavy?-6.72:-3.31,fall=heavy?-30:-25
+    anim.position.set(side*drop,fall*drop+1.25*tuck,-4.6*drop)
+    anim.rotation.set(-.23*drop,.1*drop,(heavy?-.26:.18)*drop)
+    grasp(support,pivot,reach+side*drop-3*arc,-11.35*reach+fall*drop+1.25*tuck+6.81*arc,
+      20.5*reach-4.6*drop+17*arc+6*snap,-.19*reach-.38*arc-.05*lag,
+      -.19*reach-.12*arc,.15*reach-.47*arc-.03*lag)
   }else{
     const t=load*1.85
     const reach=beat(t,.025,.323,1.69,1.07)
@@ -1296,7 +1354,10 @@ function fingers(model,i,load,age,recoil,lag,ammo,reserve,loadStart,blend){
 const motion=[
   {duration:.278, travel:3.06, pitch:.174, roll:.062, flash:.062},
   {duration:.404, travel:4.68, pitch:.142, roll:.081, flash:.083},
-  {duration:.151, travel:1.74, pitch:.066, roll:.027, flash:.049}
+  {duration:.151, travel:1.74, pitch:.066, roll:.027, flash:.049},
+  {duration:.139, travel:1.49, pitch:.043, roll:.021, flash:.045},
+  {duration:.428, travel:4.2, pitch:.12, roll:.057, flash:.078},
+  {duration:.345, travel:2.8, pitch:.08, roll:.101, flash:.102}
 ]
 const push=t=>(.46+.54*ease(t,0,.073))*(1-ease(t,.082,.61))-.111*beat(t,.46,.68,.96)
 const lift=t=>(.13+.87*ease(t,0,.134))*(1-ease(t,.14,.72))-.105*beat(t,.51,.738,1)
@@ -1321,7 +1382,7 @@ function reachGesture(camera,mats,meters){
   return (t,low,model,index,root,spread)=>{
     const slide=beat(t,0,.18,1,.84)
     model.support.visible=slide<1
-    if(slide>0&&slide<1)grasp(model.support,grip[index],-9*slide,-51*slide,6*slide,.14*slide)
+    if(slide>0&&slide<1)grasp(model.support,grip[Math.min(index,2)],-9*slide,-51*slide,6*slide,.14*slide)
     const lower=beat(t,0,.31,1,.64)
     root.position.x+=.089*lower*spread
     root.position.y-=.134*lower
@@ -1339,16 +1400,52 @@ function reachGesture(camera,mats,meters){
   }
 }
 
+const props=[pistol,shotgun,carbine,kite,atlas,lumen]
+const tools={batch,group,decal,screw,paint,prism}
+
+function buildProp(i,body,anim,mats){
+  const saved=seed
+  seed=501+i*6819
+  mats.weapon=i
+  const fixed=props[i](body,anim,mats,tools)
+  mats.weapon=undefined;seed=saved
+  return fixed
+}
+
+// Assemble just the selected prop, without the player hands, on first use.
+// Keep the showroom separate from the per-frame animation and culling lists.
+function presentation(i,mats){
+  const body=new T.Group(),anim=group(body)
+  buildProp(i,body,anim,mats).bake()
+  const lamps=[]
+  body.traverse(o=>{
+    if(o.geometry?.userData.lights)lamps.push(readout(o.geometry))
+    if(o.material?.userData.rim!=null)mats.prepareHigh(o.material)
+  })
+  const coat=dresser(i,body,mats)
+  return {body,show(kit){
+    for(const f of lamps)f(i,weapons[i].mag,weapons[i].mag)
+    coat(kit)
+    mats.ambient.value.set(1,1,1);mats.glow.color.setScalar(1)
+  }}
+}
 export function makeView(camera) {
   const mats=surfaces()
   const root=group(camera)
   root.scale.setScalar(.01)
-  const meters=[]
-  const models=[pistol,shotgun,carbine].map((create,i)=>{
+  const meters=[],models=[],batches=[]
+  function collect(node){
+    node.traverse(o=>{
+      if(o.material?.transparent)o.layers.set(2)
+      const small=mats.smallBatches.get(o.geometry)
+      if(small!==undefined)batches.push({obj:o,detail:o.geometry,small,finish:o.material})
+    })
+  }
+  function loadModel(i){
     const body=group(root),anim=group(body),support=group(body)
-    const fixed=create(body,anim,mats)
-    hand(body,mats,false,i,fixed)
-    hand(support,mats,true,i)
+    const fixed=buildProp(i,body,anim,mats)
+    hand(body,mats,false,Math.min(i,2),fixed)
+    hand(support,mats,true,Math.min(i,2))
     const prop=reloadProps(body,mats,i),indicators=[]
     body.traverse(o=>{
       const small=mats.smallBatches.get(o.geometry)
@@ -1359,17 +1456,14 @@ export function makeView(camera) {
       }
     })
     body.visible=false
-    return {body,anim,support,prop,indicators,lastCount:-1}
-  })
+    models[i]={body,anim,support,prop,indicators,lastCount:-1,dress:dresser(i,body,mats)}
+  }
+  for(let i=0;i<3;i++)loadModel(i)
   const reach=reachGesture(camera,mats,meters)
   const fx=effects(camera,mats), flare=fireball(root)
   const light=new T.PointLight(0xffab4d,0,1.28,1.8)
   root.add(light)
-  const batches=[]
-  camera.traverse(o=>{
-    const small=mats.smallBatches.get(o.geometry)
-    if(small!==undefined)batches.push({obj:o,detail:o.geometry,small,finish:o.material})
-  })
+  collect(camera)
   let fast
   let mx=0,my=0,phase=0,prevKick=0,prevId,age=2,previous=-1,lastTime=-1,side=0
   let tailAge=2,tailSide=0,study=0,studyTurn=0
@@ -1379,7 +1473,10 @@ export function makeView(camera) {
   const muzzle=vec(),ndc=vec()
   function update({low=false,index=0,time=0,dt=.016,move=0,run=0,aim=0,kick=0,reload=0,swap=0,holster=0,flash=0,fireId,lookX=0,lookY=0,shove=0,heal=0,
     ammo,reserve=0,inspect=0,loadStart=0,returning=0,dry=0,airborne=false,landing=0,stamina=100,stride,strafe=0,advancing=0,climate,torch=false,
-    sneak=0,interact=0,battery=100}) {
+    sneak=0,interact=0,battery=100,kit,capacity=weapons[index].mag}) {
+    if(!models[index]){
+      loadModel(index);collect(models[index].body);fast=undefined;lastBattery=-1
+    }
     if(fast!==low){
       fast=low
       for(const b of batches){
@@ -1392,11 +1489,12 @@ export function makeView(camera) {
     const [x,y,z,yaw,pitch,sight,barrelY,barrelZ]=pose[index]
     const model=models[index]
     const wasUsing=using
-    ammo??=[12,6,30][index]
-    if(model.lastCount!==ammo){
-      for(const update of model.indicators)update(index,ammo)
-      model.lastCount=ammo
+    ammo??=capacity
+    if(model.lastCount!==ammo||model.capacity!==capacity){
+      for(const update of model.indicators)update(index,ammo,capacity)
+      model.lastCount=ammo;model.capacity=capacity
     }
+    model.dress(kit)
     const charge=Math.ceil(battery/25)
     if(lastBattery!==charge){
       for(const meter of meters)meter(battery)
@@ -1460,12 +1558,12 @@ export function makeView(camera) {
     const load=beat(reload,begin,begin+(index===1?.145:.235),1,.773)*blend
     const reloadRock=Math.sin(PI*reload*2)*load
     let cycle=index===0?beat(reload,.37,.54,.63)+beat(reload,.68,.78,.87):
-      index===2?beat(reload,.46,.56,.66)+beat(reload,.67,.76,.85):0
+      index>=2?beat(reload,.46,.56,.66)+beat(reload,.67,.76,.85):0
     if(index===1&&reload)for(const at of pairTimes){
       if(at>loadStart)cycle+=beat(reload*rookDuration-at,-.21,0,.19)*blend
     }
     const anim=motion[index],t=age/anim.duration,u=tailAge/anim.duration
-    const weight=(1-load)*(1-.43*aim)
+    const weight=(1-load)*(1-.43*aim)*(kit?.control===1?.7:1)
     const travel=(push(t)+push(u))*weight
     const pitchUp=(lift(t)+lift(u))*weight
     const turn=twist(t),tail=twist(u)
@@ -1478,17 +1576,17 @@ export function makeView(camera) {
     const spread=Math.min(1,.97*camera.aspect)
     root.position.set(
       (-8*impact+6*aid+free*((x+sway+stepX+mx*.026-.37*lateral-1.19*lagX)*spread-2.71*run)
-        +[-5.22,-5.3,-7.8][index]*load+reloadRock*1.44+offAxis*.95-7.7*draw+stow*7)*.01,
+        +[-5.22,-5.3,-7.8,-6.82,-7.17,-5.3][index]*load+reloadRock*1.44+offAxis*.95-7.7*draw+stow*7)*.01,
       (5*impact-16*aid+free*(y+breathe+stepY-my*.025+.57*air-dip-.47*lagZ)-aim*sight
-        +pitchUp*.43+brace*.27-33*lower+[8.5,7.52,7.3][index]*load+cycle*1.5-run*4.77-1.35*pump+1.32*drawSettle)*.01,
-      (z+free*(1.27*lagZ+.28*dip+.51*stepY)-22*impact+travel*anim.travel-aim*2.4-run*1.5-load*[4.3,8,10][index]+lower*2+3*pump)*.01
+        +pitchUp*.43+brace*.27-33*lower+[8.5,7.52,7.3,7.4,7.2,4.3][index]*load+cycle*1.5-run*4.77-1.35*pump+1.32*drawSettle)*.01,
+      (z+free*(1.27*lagZ+.28*dip+.51*stepY)-22*impact+travel*anim.travel-aim*2.4-run*1.5-load*[4.3,8,10,8,11,7][index]+lower*2+3*pump)*.01
     )
     root.rotation.set(
-      -.1*recover-.32*aid+pitch*free+pitchUp*anim.pitch+[.202,.11,.15][index]*load
+      -.1*recover-.32*aid+pitch*free+pitchUp*anim.pitch+[.202,.11,.15,.18,.15,.06][index]*load
         +.058*reloadRock-.032*cycle-.49*lower+.034*drawSettle-.21*run+free*(my*.00036+.007*breathe+.009*stepY-.024*dip+.029*air)-.035*pump,
-      yaw*free*spread+[.42,.256,.29][index]*load+impact*.54+.35*run+free*(mx*.00032+.018*lagX-.005*stepX)
+      yaw*free*spread+[.42,.256,.29,.33,.21,.16][index]*load+impact*.54+.35*run+free*(mx*.00032+.018*lagX-.005*stepX)
         +.108*draw-.15*stow+offAxis*.053+reloadRock*.043,
-      -.043*free+(roll+offAxis*1.58)*anim.roll-[.85,1.12,.74][index]*load+.62*recover-.045*cycle
+      -.043*free+(roll+offAxis*1.58)*anim.roll-[.85,1.12,.74,.82,.71,.42][index]*load+.62*recover-.045*cycle
         -.655*draw+.46*stow+.064*drawSettle+.22*run+free*(stepX*.025-.025*lateral-.034*lagX+.017*air)-.041*pump+.009*sway,
       'YXZ'
     )
@@ -1509,18 +1607,18 @@ export function makeView(camera) {
     }else study=event?0:Math.max(0,study-dt*9)
     if(study){
       const turn=studyTurn
-      root.position.x+=study*([-1.3,2.8,1.3][index]-turn*2.93)*.01*spread
-      root.position.y+=study*([7.3,8.1,7.33][index]+turn*1.06)*.01
-      root.position.z-=study*([-.7,17,19][index]+turn*1.7)*.01
+      root.position.x+=study*([-1.3,2.8,1.3,1.3,1.7,1.6][index]-turn*2.93)*.01*spread
+      root.position.y+=study*([7.3,8.1,7.33,6.8,7.8,7.4][index]+turn*1.06)*.01
+      root.position.z-=study*([-.7,17,19,15.8,20.4,18.5][index]+turn*1.7)*.01
       root.rotation.x+=study*(-.03+.089*turn)
-      root.rotation.y+=study*([.91,.735,.79][index]-.25*turn)
+      root.rotation.y+=study*([.91,.735,.79,.85,.72,.78][index]-.25*turn)
       root.rotation.z+=study*(-.37+.58*turn)
     }
     if(dry){
       const snap=beat(1-dry,0,.21,1)
       root.rotation.x+=snap*.013;root.position.z+=snap*.0026
     }
-    fingers(model,index,reload,age,slide,brace,ammo,reserve,loadStart,blend)
+    fingers(model,index,reload,age,slide,brace,ammo,reserve,loadStart,blend,capacity)
     // A new interaction starts once. Interrupts yield immediately to play
     // and never replay the end of a pickup after a switch or action.
     if(interact>lastUse)using=true
@@ -1531,9 +1629,11 @@ export function makeView(camera) {
     muzzle.set(0,barrelY,barrelZ).applyMatrix4(root.matrix)
     if(event)fx.emit(muzzle,index)
     fx.tick(dt,root,index,lookX,lookY)
-    flare(event,age,index,barrelY,barrelZ,aim)
+    const energy=(kit?.control===2?.6:1)*(kit?.core===1?1.21:1)
+    flare(event,age,index,barrelY,barrelZ,aim,energy)
+    light.color.setHex(index===5?0x51cdff:index===3?0x86ffcd:0xffab4d)
     light.position.set(-5,barrelY+3,barrelZ*.79)
-    light.intensity=2.08*(1-ease(age,.018,anim.flash+.029))
+    light.intensity=2.08*(1-ease(age,.018,anim.flash+.029))*energy
     mats.pulse.value=light.intensity*.48
     mats.glow.color.setScalar(1+.72*mats.pulse.value)
     // Match the world exposure in both render paths. Keep the rim readable
@@ -1549,5 +1649,5 @@ export function makeView(camera) {
     )
     return ndc.copy(muzzle).applyMatrix4(camera.projectionMatrix)
   }
-  return {update}
+  return {update,presentation:i=>presentation(i,mats)}
 }

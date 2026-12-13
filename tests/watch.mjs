@@ -20,7 +20,7 @@ try{
    assert.equal(size[0],size[1],'page should fit '+width)
    assert.equal(await page.locator('tbody tr').count(),3)
    if(frames)await page.screenshot({path:frames+'/watch-'+width+'.png',fullPage:true})
-   for(const scene of ['horde','forest','rain','city']){
+   for(const scene of ['vale','rook','nyx','atlas','lumen','kite']){
      await page.click('[data-scene="'+scene+'"]')
      await page.locator('.show').scrollIntoViewIfNeeded()
      const urls=await page.evaluate(async()=>{
@@ -43,20 +43,20 @@ try{
      return [v.videoWidth,v.videoHeight,v.duration,v.muted]
    })
    assert.deepEqual(data.slice(0,2),[1280,720])
-   assert.ok(Math.abs(data[2]-40.8)<.04&&!data[3])
+   assert.ok(Math.abs(data[2]-32.8)<.04&&!data[3])
    await page.waitForFunction(()=>!document.querySelector('video').seeking)
    console.log(width+' px playback and comparison controls passed')
  }
  const [download]=await Promise.all([page.waitForEvent('download'),page.click('#download')])
  const downloaded=await readFile(await download.path())
  const bytes=downloaded.length
- const original=await readFile(new URL('../media/Afterlight-1.7-Blackout.mp4',import.meta.url))
+ const original=await readFile(new URL('../media/Afterlight-1.8-Arsenal.mp4',import.meta.url))
  assert.ok(downloaded.equals(original),'Video download differs from the master file')
  console.log(download.suggestedFilename(),bytes,'bytes downloaded')
- for(const [id,file,ext] of [['guide','reports/blackout/Afterlight-1.7-Blackout.pdf','pdf'],['offline','releases/1.7/Afterlight.zip','zip']]){
+ for(const [id,file,ext] of [['arsenal-guide','reports/arsenal/Afterlight-1.8-Arsenal.pdf','pdf'],['blackout','media/Afterlight-1.7-Blackout.mp4','mp4'],['guide','reports/blackout/Afterlight-1.7-Blackout.pdf','pdf'],['previous','releases/1.7/Afterlight.zip','zip'],['offline','releases/1.8/Afterlight-1.8-Arsenal.zip','zip']]){
    const [item]=await Promise.all([page.waitForEvent('download'),page.click('#'+id)])
    const original=await readFile(new URL('../'+file,import.meta.url))
-   assert.equal(item.suggestedFilename(),'Afterlight-1.7-Blackout.'+ext)
+   assert.equal(item.suggestedFilename(),(['offline','arsenal-guide'].includes(id)?'Afterlight-1.8-Arsenal.':'Afterlight-1.7-Blackout.')+ext)
    assert.ok((await readFile(await item.path())).equals(original),'Download differs from '+file)
    console.log(item.suggestedFilename(),original.length,'bytes downloaded')
  }
