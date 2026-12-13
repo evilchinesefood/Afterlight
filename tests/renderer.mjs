@@ -2,6 +2,7 @@ import {makeOcclusion} from '../src/occlusion.js'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {resolution} from '../src/quality.js'
+import './cast-fixture.mjs'
 import {createInfected} from '../src/infected.js'
 import {visibleFaces} from '../src/visibility.js'
 
@@ -142,7 +143,8 @@ for(const [i,type] of ['walker','siren','stalker','brute'].entries()){
     assert.ok(start+count<=geo.index.count)
     for(const j of geo.index.array.subarray(start,start+count)){
       assert.ok(j<geo.attributes.position.count)
-      assert.equal(geo.attributes.skinWeight.getX(j),1)
+      const w=geo.attributes.skinWeight
+      assert.ok(Math.abs(w.getX(j)+w.getY(j)-1)<.00001)
     }
   }
   scene.userData.fast=false

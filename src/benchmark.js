@@ -11,9 +11,9 @@ async function measure(api,scene,frame,progress){
  if(fight){
    api.unlock();api.change(2)
    const types=['walker','siren','walker','brute','stalker']
-   for(let i=horde.list.length;i<17;i++)horde.spawnVariant(types[i%5],0,0,0,20)
+   for(let i=horde.list.length;i<24;i++)horde.spawnVariant(types[i%5],0,0,0,20)
    horde.list.forEach((z,i)=>{
-     z.root.position.set((i%4-1.5)*1.52+(i>>2)%2*.41,0,7-(i>>2)*2.07-(i%3)*.53)
+     z.root.position.set((i%5-2)*1.46+(i>>2)%2*.41,0,7-Math.floor(i/5)*1.53-(i%3)*.4)
      z.alert=20;z.root.rotation.y=0
    })
  }
@@ -25,6 +25,7 @@ async function measure(api,scene,frame,progress){
  const times=[],initialShots=api.state.fireId,pos=camera.position.clone()
  let t=0,calls=0,triangles=0,distance=0,low=Infinity,high=0,minSize,maxSize
  const initialActors=horde.list.length
+ let peakVisible=0,visible=0
  game.sampler=frameSampler(renderer.getContext())
  const start=await frame()
  let prev=start
@@ -37,6 +38,10 @@ async function measure(api,scene,frame,progress){
    times.push(now-prev);prev=now;t=(now-start)/1000
    calls+=renderer.info.render.calls;triangles+=renderer.info.render.triangles
    distance+=pos.distanceTo(camera.position);pos.copy(camera.position)
+   let inView=0
+   for(const z of horde.list)if(z.root.visible&&!z.offscreen)inView++
+   peakVisible=Math.max(peakVisible,inView)
+   visible+=inView
    const {width:w,height:h}=canvas
    if(w<low){low=w;minSize=w+'×'+h}
    if(w>high){high=w;maxSize=w+'×'+h}
@@ -52,7 +57,7 @@ async function measure(api,scene,frame,progress){
  times.sort((a,b)=>a-b)
  const n=times.length
  return {scene,profile,budgetPercent:100*times.filter(v=>v<=16.85).length/n,fps:n/t,p95:times[Math.floor(.95*n)],calls:calls/n,minSize,maxSize,
-   frames:n,seconds:t,meanMs:t*1000/n,triangles:triangles/n,initialActors,
+   frames:n,seconds:t,meanMs:t*1000/n,triangles:triangles/n,initialActors,peakVisible,meanVisible:visible/n,
    shots:api.state.fireId-initialShots,distance,frameTimesMs}
 }
 
@@ -89,7 +94,7 @@ export async function benchmark(api){
    api.game.sampler=null
    status.remove()
  }
- const preset={low:'Performance',auto:'Adaptive',high:'High'}[api.opts.quality]
+ const preset={low:'Performance',auto:'Adaptive',high:'High',cpu:'CPU assist'}[api.opts.quality]
  const info=gl.getExtension('WEBGL_debug_renderer_info')
  const software=info&&/llvmpipe|swiftshader|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
  const dialog=document.createElement('dialog')
@@ -106,14 +111,14 @@ export async function benchmark(api){
        <td>${r.minSize}${r.minSize!==r.maxSize?' – '+r.maxSize:''}</td></tr>`).join('')}</tbody>
    </table>`}
    <p></p><div class="bench-actions"><button>Run again</button><a>Back to game</a></div>`
- dialog.querySelector('p').textContent=reason||'Each route ran for six seconds. P95 covers 95% of frames. Aim for 16.7 ms at 60 FPS. CPU work overlaps GPU work. A dash means the browser did not return GPU timings.'
+ dialog.querySelector('p').textContent=reason||`Each route ran for six seconds. The fight started with ${results[2].initialActors} infected, with up to ${results[2].peakVisible} in view. Aim for 16.7 ms at 60 FPS. P95 covers 95% of frames. CPU and GPU work overlap. A dash means GPU timings were unavailable.`
  dialog.querySelector('button').onclick=()=>location.reload()
  const back=new URL(location.href)
  back.searchParams.delete('benchmark')
  dialog.querySelector('a').href=back.href
  if(!reason){
    // A local file only. No account data, save slots or network requests.
-   const data={version:'1.7',preset,viewport:[innerWidth,innerHeight],software:info?!!software:null,
+   const data={version:'1.9',preset,viewport:[innerWidth,innerHeight],software:info?!!software:null,
      audio:!api.opts.muted&&api.opts.volume>0,scenes:results}
    const file=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'})
    const link=document.createElement('a')

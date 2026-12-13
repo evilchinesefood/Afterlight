@@ -1,4 +1,5 @@
 import {Vector3} from 'three'
+import {capacity} from './casting.js'
 import {fieldRadio} from './radio'
 import {cityEquipment} from './utility-art'
 import {evidence} from './evidence'
@@ -312,7 +313,7 @@ export function expedition(ctx,supplies,horde,doors,hooks){
      }
      let here=0
      for(const z of horde.list)if(z.group===pack.id&&z.hp>0)here++
-     if(here>=pack.count||horde.list.length>=17){pack.nextSpawn=time+.5;continue}
+     if(here>=pack.count||horde.list.length>=capacity){pack.nextSpawn=time+.5;continue}
      for(let i=0;i<13;i++){
        const code=hash(d.seed+pack.id,here*32+i)
        const t=TAU*code/4294967296,r=1.2+i*.68

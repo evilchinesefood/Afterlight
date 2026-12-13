@@ -3,6 +3,43 @@ AFTERLIGHT   /   Asset register & licenses
 
 All assets are local. No models, animation, audio, code or textures were extracted from a commercial game.
 
+Afterlight 1.9   /   Restless
+------------------------------
+The new cast is built from the following CC0 assets and original work. The earlier
+credits further down describe the builds in which those assets first appeared.
+
+MakeHuman community, CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.md
+Base mesh credits include Data Collection AB, Joel Palmius and Jonas Hauquier.
+
+* Base mesh, default weights, adult frame, head, age, weight and facial expression targets.
+  https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data
+* MakeHuman System Assets CC0 pack. Adult face and skin textures, eye and tooth models
+  and materials, eyebrows, ten hairstyles, eleven clothing sets, shoes and felt hat.
+  https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+  https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
+* The per-file register lists the 36 downloads with original URLs and SHA-256
+  digests, including the archive and all 165 archive members used in the bake.
+  https://github.com/evilchinesefood/Afterlight/blob/main/tools/actors/sources.json
+
+Original work for Restless
+* public/actors/cast.bin and wardrobe.webp are derived from the CC0 files above.
+  Afterlight's offline fit, joint weights, morph packing, visibility, texture layout,
+  cloth treatment, face colour correction and baked occlusion are in tools/actors.
+* injuries.webp was created procedurally for this project. It contains eight
+  facial injury layers plus four panels of fraying, wounds, grime and stains.
+* Additional custom rigging, casting, headwear, role equipment, packs, radios,
+  insignia, beards, dressings, hanging fabric, distance meshes and all character
+  animation are original. Custom stitched patches use Barlow Condensed under OFL.
+* The 1.9 pictures and short film come from Afterlight running in Chromium.
+  The film uses game audio from the sources credited in this register.
+* The optional CPU assist renderer and its WebAssembly module were written for
+  Afterlight. See src/cpu-assist.js and tools/raster/assist.c. Zig 0.14.1
+  compiles the module with no external runtime or library imports.
+* The offline tools use NumPy, SciPy, Pillow, fontTools, meshoptimizer and Embree
+  via embreex. These build tools are not distributed in the browser game.
+
 Original work
 -------------
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
@@ -49,7 +86,7 @@ The following assets were created specifically for Afterlight. There is no exter
 * Version 1.5 — original eastern district architecture and signage (east.js), interiors, painted surfaces and props (rooms.js), Route 8 gantries, barriers, freight and service vehicles (highway.js), detailed truck, dashboard, livery and synthesized engine (drive.js), infected models and animation (infected.js), map and expanded terrain. Shared textures use existing credits below.
 * Version 1.4 — original supply meshes and painted labels (scavenge.js), safehouse furnishings, lanterns, refuge and signs (havens.js), inventory UI and original SVG art (bagui.js, bagui.css) with Lucide icons as licensed below.
 * Version 1.3 — original sky.js, wet.js, night.js and reclaim.js for lighting, wet streets, reflection shaders, vegetation and barricades. Additional original facial geometry, shaders, weather, synthesized thunder, movement and effects. Distant calls reuse the credited voice bank.
-* src/infected.js and horde.js — modular character meshes, materials, outfits, skeletal poses and animation, procedural stains and shadows.
+* Original release, since replaced in 1.9 — modular character meshes, materials, outfits, skeletal poses and animation, procedural stains and shadows.
 * src/view.js — three original fictional first-person gun models, gloves, wrist gear, sleeves and hand animations. Procedural brushed-steel, patina, wood, fabric, wear and normal maps, painted labels and optic textures. Original additive flash, streaks, drifting smoke and ejection meshes.
 * src/buildings.js — storefronts, architecture, interiors, furniture, decals, lettering and window atlas. The scanned surfaces listed below are CC0.
 * src/world.js and street.js — roads, markings, tower, signs, vehicles, barriers, debris, smoke and fire, procedural texture atlases.

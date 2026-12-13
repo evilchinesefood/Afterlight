@@ -41,7 +41,7 @@ const modes={
  extract:['Last signal','Recover two fuses and hold the forest relay for rescue.'],
  endless:['Endless survival','Survive as many days as you can. Find daily relief drops.']
 }
-let slot
+let slot,supportIssue=false
 function select(mode){
  opts.mode=mode
  slot=loadSlot(mode)
@@ -60,12 +60,19 @@ $('fresh').onclick=()=>{
  if(!confirm('Replace this mode’s saved run and start over?'))return
  forget(opts.mode);select(opts.mode);play()
 }
+$('world').addEventListener('assist-unavailable',()=>{
+ supportIssue=true
+ $('quality').querySelector('[value="cpu"]').disabled=true
+ $('quality').value=opts.quality
+ $('cpuHint').textContent='CPU assist is unavailable here. The other graphics settings still work.'
+ update()
+})
 if(profiling){
  $('device-test').hidden=true
  opts.mode='extract'
  $('modes').hidden=$('controls').hidden=true
  $('tag').textContent='Greyhaven   /   Performance test'
- $('brief').textContent='City, forest and a 17-infected firefight. Keep this tab in view. Your saves stay untouched.'
+ $('brief').textContent='City, forest and a fight with 24 infected. Keep this tab in view. Your saves stay untouched.'
  $('loading').querySelector('h2').textContent='Performance test'
  $('loading').querySelector('p').textContent='Preparing three scenes at your selected graphics setting.'
  $('play').querySelector('span').textContent='Run benchmark'
@@ -74,6 +81,7 @@ if(profiling){
 }else select(import.meta.env.DEV&&location.search.includes('test')?'extract':Object.hasOwn(modes,opts.mode)?opts.mode:'blackout')
 window.addEventListener('pagehide',()=>{if(playing)game.save()})
 function update(){
+ $('cpuHint').hidden=!supportIssue&&opts.quality!=='cpu'
  if(!profiling)try{localStorage.afterlight=JSON.stringify(opts)}catch{}
  $('sound').replaceChildren(createElement(opts.muted||!opts.volume?VolumeX:Volume2))
  $('sound').ariaLabel=opts.muted||!opts.volume?'Unmute audio':'Mute audio'

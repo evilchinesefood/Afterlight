@@ -4,6 +4,7 @@ import {makeTracers} from './tracers'
 import * as T from 'three'
 import {makeView} from './view'
 import {sky} from './sky'
+import {createAssist} from './cpu-assist'
 const vec=(...a)=>new T.Vector3(...a)
 // Only a single spotlight is present in the world. Avoid normalizing a ray,
 // evaluating falloff and doing specular work for it when the light is off.
@@ -331,6 +332,8 @@ export function display(canvas,opts){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=startFast?T.BasicShadowMap:T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false;renderer.autoClear=false;renderer.info.autoReset=false
  const scene=new T.Scene(),hands=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.046,230),fp=new T.PerspectiveCamera(64,1,.01,5)
+ scene.userData.software=software
+ canvas.classList.toggle('software',software)
  scene.fog=new T.FogExp2(0xe1ab7f,.0188)
  const sun=new T.DirectionalLight(0xffb66c,3.38)
  const skyLight=new T.HemisphereLight(0xcedeef,0x9c9079,1.54)
@@ -370,6 +373,18 @@ export function display(canvas,opts){
  })
  let lastX=1e3,lastZ=1e3
  let cached=false,steady=0,previousW=0,previousH=0
+ let assist,preparing
+ function prepareAssist(){
+   if(opts.quality!=='cpu')return
+   return preparing??=createAssist(renderer,scene,camera,sun,skyLight,lamp)
+     .then(draw=>{assist=draw})
+     .catch(error=>{
+       console.warn('CPU assist unavailable, using WebGL',error)
+       if(opts.quality==='cpu')opts.quality='low'
+       canvas.dispatchEvent(new Event('assist-unavailable'))
+     })
+ }
+ const cpuReady=prepareAssist()
  const origin=vec(),rotation=new T.Quaternion()
  let lastTorch,lastGrid=-1,cachedFov,bakedAt=-10,bakedWeather=-1
  function render(state){
@@ -379,8 +394,12 @@ export function display(canvas,opts){
    // Adaptive uses one material set throughout. Changing resolution never
    // recompiles the city shaders or reuploads the world's texture maps.
    const low=opts.quality!=='high'
+   if(opts.quality==='cpu'&&!preparing)prepareAssist()
+   const cpu=opts.quality==='cpu'&&!!assist
+   scene.userData.assist=cpu
    const balanced=opts.quality==='auto'&&!software
    const postFX=!low||balanced&&w*h>=960*540
+   scene.userData.portraits=balanced&&postFX
    state.low=low
    const warm=low!==scene.userData.fast
    if(warm){
@@ -451,7 +470,7 @@ export function display(canvas,opts){
    if(cached&&(Math.abs(time-bakedAt)>1.15||Math.abs(bakedWeather-weather)>.075))cached=false
    const muzzle=view.update(state)
    tracers.advance(dt,muzzle,w,h)
-   const stationary=low&&!renderer.shadowMap.needsUpdate&&lastTorch===torch&&
+   const stationary=low&&!cpu&&!renderer.shadowMap.needsUpdate&&lastTorch===torch&&
      previousW===w&&previousH===h&&p.distanceToSquared(origin)<1e-6
    // A flashlight follows the camera, so invalidate it on any visible turn.
    const turn=Math.abs(rotation.dot(camera.quaternion))
@@ -501,7 +520,8 @@ export function display(canvas,opts){
      renderer.render(hands,fp)
      gl.depthRange(.0625,1)
    }
-   renderer.render(scene,camera)
+   if(cpu)assist()
+   else renderer.render(scene,camera)
    camera.layers.enable(1)
    if(postFX)fx.atmosphere(camera,sun,dome.axis,climate,time,torch)
    if(front){
@@ -518,5 +538,5 @@ export function display(canvas,opts){
    }
    fx.end(time,damage,!postFX,camera,dome.axis,climate)
  }
- return {renderer,camera,scene,render,tracers,presentation:view.presentation}
+ return {renderer,camera,scene,render,tracers,cpuReady,presentation:view.presentation}
 }

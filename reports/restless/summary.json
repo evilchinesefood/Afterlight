@@ -1,0 +1,59 @@
+{
+  "method": "3 runs per scene in Chromium with audio on. The Performance preset rendered at 704 × 396 using software WebGL (llvmpipe). All scenes fell short of 60 FPS here.",
+  "rows": [
+    {
+      "name": "City",
+      "oldFps": 26.575,
+      "fps": 31.418,
+      "p95": 50,
+      "runs": 3
+    },
+    {
+      "name": "Forest",
+      "oldFps": 37.925,
+      "fps": 38.7,
+      "p95": 33.4,
+      "runs": 3
+    },
+    {
+      "name": "17 infected",
+      "oldFps": 21.351,
+      "fps": 22.07,
+      "p95": 66.8,
+      "runs": 3
+    },
+    {
+      "name": "24 infected",
+      "oldFps": null,
+      "fps": 22.478,
+      "p95": 66.7,
+      "runs": 3
+    }
+  ],
+  "assist": {
+    "method": "CPU assist renders a smaller image at 384 × 216 with simpler lighting. The highlighted results and P95 use normal browser pacing. The uncapped column shows throughput with the frame limit disabled. Both tests use software WebGL with audio.",
+    "rows": [
+      {
+        "name": "City",
+        "rawFps": 105.503,
+        "fps": 59.462,
+        "p95": 16.8,
+        "runs": 3
+      },
+      {
+        "name": "Forest",
+        "rawFps": 125.965,
+        "fps": 59.24,
+        "p95": 16.8,
+        "runs": 3
+      },
+      {
+        "name": "24 infected",
+        "rawFps": 74.993,
+        "fps": 52.591,
+        "p95": 33.4,
+        "runs": 3
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {Ray,Vector3} from 'three'
 import {capsule} from '../src/contacts.js'
+import './cast-fixture.mjs'
 import {createInfected} from '../src/infected.js'
 
 const v=(x,y,z)=>new Vector3(x,y,z)

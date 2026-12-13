@@ -1,10 +1,22 @@
-# Afterlight 1.8 · Arsenal
+# Afterlight 1.9 · Restless
 
-[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Armory guide and map (PDF)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.pdf) · [Watch Arsenal](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Release report](reports/arsenal/) · [Run benchmark](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Screenshots](reports/arsenal/preview/) · [Asset credits](public/ASSETS.txt)
+[Play Afterlight](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Watch Restless and compare the cast](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Offline ZIP](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.9-Restless.zip) · [Release report](reports/restless/) · [Test this device](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Asset credits](public/ASSETS.txt)
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
-[![Afterlight 1.8 gameplay](reports/arsenal/poster.jpg)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html)
+[![Twenty-four infected on Main Street](reports/restless/horde.jpg)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html)
+
+## 1.9 · Restless
+
+The infected and all four survivors share an eighteen-joint human rig. Their arms rest beside the thighs, the elbows lead the hands into a swing and the fingers open on a reach. Walkers can drag a leg, stumble, guard an injury or sway as they approach. A stalker springs forward, a brute braces before a two-handed slam and a siren throws its head back on a call.
+
+Greyhaven's residents vary in stature, build, age, face, hair and complexion. Their clothing, equipment and injuries combine independently. The game chooses the next resident with the whole group in mind, then stores their seed. Cal, Mara, June and the toll keeper keep their identities between meetings. A save from Arsenal can resume with its original active enemies.
+
+[Watch the 26-second clip with game audio](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Download the MP4](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.9-Restless.mp4) · [Build the models](tools/actors/) · [Source manifest](tools/actors/sources.json)
+
+[![First-person encounter on Main Street](reports/restless/charge.jpg)](reports/restless/charge.jpg)
+
+[Arsenal gallery and earlier downloads](https://afterlight-greyhaven.knitcharm4.chatgpt.site/arsenal.html)
 
 ## 1.8 · Arsenal
 
@@ -30,7 +42,7 @@ Drag the model to turn it. Scroll to zoom or double-click to reset. Click an opt
 
 Each gun takes one core and one control mod. Buy each mod once per gun and swap it for free for the rest of the run. Find more scrap in salvage, duplicate guns and danger caches. Your choices save with that mode’s run. Existing saves keep their old weapons, supplies and progress. The three new cases start unclaimed.
 
-[Gameplay video with sound](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.mp4) · [Offline game](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.zip) · [Compare all six guns](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html#frames)
+[Gameplay video with sound](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.mp4) · [Offline game](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.zip) · [Compare all six guns](https://afterlight-greyhaven.knitcharm4.chatgpt.site/arsenal.html#frames)
 
 ## 1.7 · Blackout
 
@@ -51,7 +63,7 @@ The new radio, shelters, field gear and traveling hordes also appear in the olde
 
 ## Quick start
 
-Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. For offline play, [download Afterlight 1.8](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.8-Arsenal.zip), extract the ZIP and open Afterlight.html in a desktop browser. The ZIP includes the three-page armory guide and asset credits. Offline progress stays separate from the web game. For development, install Node.js 22.12 or newer and run these commands from the checkout.
+Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. For offline play, [download Afterlight 1.9](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.9-Restless.zip), extract the ZIP and open Afterlight.html in a desktop browser. The ZIP includes the three-page armory guide, asset credits and the cast source manifest. Offline progress stays separate from the web game. For development, install Node.js 22.12 or newer and run these commands from the checkout.
 
 ```sh
 npm ci
@@ -64,13 +76,15 @@ Open the URL printed by Vite. Use `npm run build` to create the static site unde
 
 Press **X** to inspect any of the six first-person models. Aiming, firing, sprinting or switching items takes priority. The Vale dial, Rook lamps and NYX display update with the magazine. The Rook adds up to two rounds on each audible pickup, or three with Reserve. You can fire to interrupt once it has ammo. Switching or shoving also preserves completed pickups.
 
-In the main menu, choose **Settings → Test this device** to run the city, forest and 17-infected fight on your own hardware. **Save results** downloads the measurements as JSON, including frame times and the range of internal render sizes. The benchmark leaves your saves in place.
+In the main menu, choose **Settings → Test this device** to run the city, forest and 24-infected fight on your own hardware. **Save results** downloads the measurements as JSON, including frame times and the range of internal render sizes. The benchmark leaves your saves in place.
 
 ## Renderer update
 
 Blackout culls more of the world behind intact doors and walls and skips work for hidden infected. Opening or breaking a surface updates visibility. The sun and flashlight have separate shadow budgets. High includes moving infected in the flashlight shadow map. Adaptive reacts faster during a sustained slowdown and waits for stable motion before trying a larger image again.
 
 The built-in test now reports simulation and drawing work on the CPU plus independent WebGL timing where supported. These measurements overlap. The results download includes the raw samples. A missing GPU time means the browser did not provide a usable timer.
+
+For software WebGL, try **Settings → Graphics → CPU assist**. It sends opaque triangles to a WebAssembly rasterizer, uses simpler lighting and draws a smaller image. It needs WebAssembly SIMD and falls back to Performance if unavailable. [How CPU assist works](tools/raster/)
 
 Adaptive adjusts the internal 3D image size to the measured frame rate. The HUD stays at display resolution. At 16∶9 on hardware WebGL the game starts at up to 1280 × 720 and can increase to 1600 × 900 after several stable seconds. On software WebGL it starts at up to 640 × 360. Opening fullscreen preserves the same pixel budget. A single slow frame won't trigger a resize.
 
@@ -165,15 +179,17 @@ The arrow keys can turn the view if pointer lock is unavailable. Doors, glazed s
 
 ## Build
 
-Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev` to serve the project on port 3000. `npm run build` creates the web version in dist. `npm run offline` creates dist/Afterlight.html. Run the offline command after the web build, since Vite clears dist. Use `npm run package:offline` with Python 3 to verify and refresh the ZIP in `releases/1.8/`. A web release bundles the checked-in ZIP, field guide and clip under `dist/downloads/`. Refresh the release files before the final web build.
+Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev` to serve the project on port 3000. `npm run build` creates the web version in dist. `npm run offline` creates dist/Afterlight.html. Run the offline command after the web build, since Vite clears dist. Use `npm run package:offline` with Python 3 to verify and refresh the ZIP in `releases/1.9/`. A web release bundles the checked-in ZIP, field guide and clip under `dist/downloads/`. Refresh the release files before the final web build.
 
 The asset and license register is in public/ASSETS.txt. All gameplay is rendered from live geometry and textures. The title illustration appears only in the menu.
 
 ## Tests and captures
 
+`node tests/actors.mjs` checks cast uniqueness, bone lengths, joint weights, the five model detail levels, stride, attack timing and collapse. Run `node tests/travellers.mjs` to capture June and the toll keeper during Blackout. Use `node tests/cast-gallery.mjs` for 1.9 stills, `node tests/cast-portraits.mjs` for the 24 close-ups and `npm run reel:restless` for the film. These last four commands use the development game. The film also requires FFmpeg. See the [Restless report](reports/restless/) for the capture setup.
+
 Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. With the development server on port 3000, run `npm test` for all 1,728 loadouts, the power grid, renderer checks and scripted Chromium tests. The simulation test checks jump height at four simulation rates, input buffering, camera reuse, quality switches, death and reset, hit detection, ammunition, all four destruction types, scavenging and relay activation. The route test uses a pathfinding controller to move from spawn through the Rook and NYX cases, two fuses and a supply cache, then completes the rescue. These tests advance simulation ticks directly and render only selected frames.
 
-Run `npm run arsenal` to check all six kits, gun pickups in every mode, firing and reloads, upgrades, workbench requirements, case tracking and normal mouse and keyboard controls. For a migration test, point `BEFORE` at a 1.6 or 1.7 development server and `GAME_URL` at the current development server, then run `node tests/legacy-save.mjs`. With FFmpeg installed, `npm run reel` captures the 1.8 showcase using a scripted camera and the game’s sound engine.
+Run `npm run arsenal` to check all six kits, gun pickups in every mode, firing and reloads, upgrades, workbench requirements, case tracking and normal mouse and keyboard controls. For a migration test, point `BEFORE` at a 1.6, 1.7 or 1.8 development server and `GAME_URL` at the current development server, then run `node tests/legacy-save.mjs`. With FFmpeg installed, `npm run reel` captures the 1.8 showcase using a scripted camera and the game’s sound engine.
 
 Run `npm run capture` with the same server to capture the menu and staged gameplay views in shots. The development-only test interface is stripped from production. Captures use High quality at 1600 × 900.
 
@@ -184,6 +200,12 @@ Run `node tests/renderer.mjs` for deterministic checks of resolution changes, ca
 ```sh
 PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
 ```
+
+### 1.9 · Restless performance
+
+The 24-infected fight averaged **22.5 FPS** on Performance and **52.6 FPS** with CPU assist under normal browser pacing. CPU assist reached 75.0 FPS uncapped. The four-core software renderer missed a steady 60 FPS. Hardware GPU performance is unmeasured.
+
+[Raw frame data, settings and screenshots](reports/restless/) · [CPU assist](tools/raster/) · [Test your device](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1)
 
 ### 1.8 · Arsenal performance
 

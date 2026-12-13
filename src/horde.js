@@ -1,5 +1,6 @@
 import {Vector3, InstancedMesh, PlaneGeometry, Matrix4, DynamicDrawUsage, CanvasTexture, MeshBasicMaterial} from 'three'
 import {createInfected} from './infected.js'
+import {capacity,reserveSeed} from './casting.js'
 import {batchCrowd} from './crowd.js'
 
 const TAU=Math.PI*2
@@ -19,7 +20,13 @@ function nearPerson(ctx,x,z,r=exclusion){
 export function makeHorde(ctx) {
   const list=[], spares=[]
   batchCrowd(ctx.scene,list)
-  const shadow=new InstancedMesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2),ctx.shade,18)
+  // Reserve a distinct silhouette and face within the whole resident cast,
+  // even for two members of the same profession. Save the chosen seed.
+  function newcomer(seed,type='walker'){
+    const resident=[...list,...spares].map(a=>a.root.userData.appearance)
+    return makeActor(reserveSeed(seed,type,resident),type)
+  }
+  const shadow=new InstancedMesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2),ctx.shade,capacity)
   shadow.instanceMatrix.setUsage(DynamicDrawUsage)
   shadow.frustumCulled=false
   shadow.count=0
@@ -39,7 +46,7 @@ export function makeHorde(ctx) {
   pen.beginPath();pen.moveTo(64,112);pen.lineTo(64,180);pen.lineWidth=45;pen.stroke()
   pen.beginPath();pen.arc(63,218,17,0,TAU);pen.fill()
   const casts=new InstancedMesh(new PlaneGeometry(1,1).rotateX(-Math.PI/2).translate(0,0,.5),
-    new MeshBasicMaterial({map:new CanvasTexture(canvas),transparent:true,opacity:.56,depthWrite:false}),18)
+    new MeshBasicMaterial({map:new CanvasTexture(canvas),transparent:true,opacity:.56,depthWrite:false}),capacity)
   casts.frustumCulled=false;casts.count=0;ctx.scene.add(casts)
   const matrix=new Matrix4(),scale=new Vector3()
   function groundShadows(){
@@ -106,12 +113,14 @@ export function makeHorde(ctx) {
   }
   function spawn(x,z,seed,speed,yaw,alert,type,saved) {
     const index=type?spares.findIndex(z=>z.variant===type):0
-    const actor=saved || (index<0?null:spares.splice(index,1)[0]) || makeActor(seed,type)
+    if(!saved&&index<0&&spares.length&&spares.length+list.length>=capacity)dispose(spares.pop())
+    const actor=saved || (index<0?null:spares.splice(index,1)[0]) || newcomer(seed,type)
     const {root,height,variant}=actor
     const brute=variant==='brute',siren=variant==='siren',stalker=variant==='stalker'
     if(brute)speed=.98
     if(siren)speed=1.28
     if(stalker)speed=1.69
+    root.visible=true
     root.position.set(x,0,z)
     separate(root.position)
     root.rotation.y=yaw
@@ -144,7 +153,7 @@ export function makeHorde(ctx) {
     return zed
   }
   function spawnVariant(type,x,z,yaw=0,alert=0) {
-    if(!cast.includes(type)||list.length>=17)return null
+    if(!cast.includes(type)||list.length>=capacity)return null
     const zed=spawn(x,z,45000+spawnIndex++,1.21,yaw,alert,type)
     groundShadows()
     return zed
@@ -152,7 +161,7 @@ export function makeHorde(ctx) {
   // A migrating pack borrows from the resident cast just like a normal
   // arrival. Do not build meshes or allocate another palette in combat.
   function join(x,z,yaw,group=-1,angry=false){
-    if(list.length>=17||!spares.length||!ctx.clear(x,z,.42)||nearPerson(ctx,x,z,1.5))return
+    if(list.length>=capacity||!spares.length||!ctx.clear(x,z,.42)||nearPerson(ctx,x,z,1.5))return
     for(const a of list)if((a.root.position.x-x)**2+(a.root.position.z-z)**2<1.3)return
     const zed=spawn(x,z,50000+spawnIndex++,1.16+(spawnIndex%5)*.134,yaw,angry?10:0)
     zed.group=group
@@ -184,14 +193,15 @@ export function makeHorde(ctx) {
       [-8,21,7,1.03,2.1,0,'siren'],
       [9,-4,15,1.37,-1.3,0,'brute'],
     ]) {
-      if(ctx.clear(x,z,.34)&&!nearPerson(ctx,x,z))spawn(x,z,seed,v,yaw,alert,type,reuse(type||'walker',seed))
+      if(ctx.clear(x,z,.34)&&!nearPerson(ctx,x,z))
+        spawn(x,z,seed,v,yaw,alert,type,reuse(type||'walker',seed)||makeActor(seed,type))
     }
     // Prebuild the remaining cast at load time. A FIFO rotation keeps each
     // visible actor unique without generating mesh data during combat.
     const base=Math.floor(Math.random()*0xffff)+200
-    while(spares.length+list.length<17){
+    while(spares.length+list.length<capacity){
       const type=cast[spares.length%cast.length]
-      spares.push(reuse(type)||makeActor(base+spares.length,type))
+      spares.push(reuse(type)||newcomer(base+spares.length,type))
     }
     for(const z of pool)dispose(z)
     groundShadows()
@@ -233,7 +243,9 @@ export function makeHorde(ctx) {
     const quiet=(ctx.sheltered||hiding)&&!siege&&!ctx.driving&&noise>3.5
     const diversion=!siege&&senses?.lure?.until>time&&time>=senses.lure.land?senses.lure:null
     distantVoices(dt,pressure)
-    const cap=siege?12:Math.min(14,6+Math.floor(difficulty*5+pressure*4)+(ctx.driving?3:0))
+    // Later endless nights can fill the larger pool. Keep day one and the
+    // timed evacuation encounter at their original difficulty.
+    const cap=siege?12:Math.min(capacity,Math.min(14,6+Math.floor(difficulty*5+pressure*4)+(ctx.driving?3:0))+Math.floor(late*night*10))
     if(siege&&!wasSiege) spawnTime=0
     wasSiege=siege
     const hearing=senses?.hush?12:39,hear=ctx.driving||noise<2.6
@@ -263,6 +275,7 @@ export function makeHorde(ctx) {
       }
       active++
       const brute=z.variant==='brute',siren=z.variant==='siren',stalker=z.variant==='stalker'
+      const clearance=stalker?1.079:brute?1:.93
       z.rest-=dt
       z.cooldown-=dt
       z.pain=Math.max(0,z.pain-dt)
@@ -372,7 +385,7 @@ export function makeHorde(ctx) {
             z.cooldown=random(.48,.84)-night*.16
           }
         }
-        if(z.attack||dist<.86||z.stagger)speed=0
+        if(z.attack||dist<clearance+.05||z.stagger)speed=0
       } else if(lure||z.group>=0&&senses?.packs[z.group]){
         const pack=lure?diversion:senses.packs[z.group]
         const x=pack.x-p.x,depth=pack.z-p.z,n=Math.hypot(x,depth)||.001
@@ -403,8 +416,8 @@ export function makeHorde(ctx) {
         const force=(1.67-dist)*22
         vx-=delX*force/dist
         vz-=delZ*force/dist
-      }else if(dist<.81) {
-        const force=(.81-dist)*17
+      }else if(dist<clearance) {
+        const force=(clearance-dist)*17
         vx-=delX*force/dist
         vz-=delZ*force/dist
       }
@@ -423,7 +436,7 @@ export function makeHorde(ctx) {
       }
     }
     spawnTime-=dt
-    if(active<cap&&spawnTime<=0&&list.length<17){
+    if(active<cap&&spawnTime<=0&&list.length<capacity){
       if(replenish(player,difficulty,siege,pressure))
         spawnTime=ctx.driving?.71:siege?(active<7?.47:1.41):active<3?.81:(random(2.64,4.21)-1.04*difficulty)*(1-.38*pressure)
       else spawnTime=.4
@@ -450,8 +463,8 @@ export function makeHorde(ctx) {
   }
   function restore(data){
     const valid=o=>o&&cast.includes(o.variant)&&Number.isSafeInteger(o.seed)
-    if(data?.version!==1||!Array.isArray(data.list)||data.list.length>17||
-       !Array.isArray(data.reserve)||data.reserve.length>17||!data.reserve.every(valid)||
+    if(data?.version!==1||!Array.isArray(data.list)||data.list.length>capacity||
+       !Array.isArray(data.reserve)||data.reserve.length>capacity||!data.reserve.every(valid)||
        ![data.spawnTime,data.spawnIndex,data.nextCall,data.replyTime,data.fromSide].every(Number.isFinite))return false
     for(const z of data.list){
       if(!valid(z)||![z.x,z.y,z.z,z.yaw,z.hp,z.speed,z.alert].every(Number.isFinite)||
@@ -477,14 +490,17 @@ export function makeHorde(ctx) {
       }
       z.animate(z.age,0,z.attack,z.pain/.27,Math.min(1,z.corpse/.89))
     }
-    for(const o of data.reserve)spares.push(take(o))
+    for(const o of data.reserve)if(spares.length+list.length<capacity)spares.push(take(o))
+    // Load pre-expansion saves without changing the on-screen cast.
+    while(list.length+spares.length<capacity)
+      spares.push(newcomer(68000+spares.length,cast[spares.length%cast.length]))
     for(const actor of pool)dispose(actor)
     spawnTime=data.spawnTime;spawnIndex=data.spawnIndex;wasSiege=!!data.wasSiege
     nextCall=data.nextCall;replyTime=data.replyTime;fromSide=data.fromSide
     paths.reset();groundShadows()
     return true
   }
-  return {list,reset,update,spawnVariant,snapshot,restore,join}
+  return {list,reset,update,spawnVariant,snapshot,restore,join,groundShadows}
 }
 
 // A single breadth-first field shared by the entire horde. Solids are

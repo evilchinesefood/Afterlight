@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1010">
+<title>Arsenal 1.8 · Afterlight</title>
+<meta name="description" content="Watch Afterlight 1.8 in action. Compare all six guns in the armory and check real-time performance with 17 infected.">
+<link rel="stylesheet" href="./src/watch.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fda337' d='m1 30 11-28h6L7 30zm10 0L22 2h6L17 30z'/%3E%3C/svg%3E">
+</head>
+<body>
+<header>
+ <a class="logo" href="./"><svg viewBox="0 0 56 46" aria-hidden="true"><defs><clipPath id="dawn"><circle cx="28" cy="27" r="23"/></clipPath></defs><path d="M2 0h52v23H2zM0 26h56v5H0zM0 35h56v3H0zM0 42h56v2H0z" clip-path="url(#dawn)" fill="currentColor"/><path d="M9 24 22 11l-5 9 10-4-6 9Z" fill="#0c1010"/></svg>Afterlight</a>
+ <a class="action" href="./">Play Afterlight <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+</header>
+<main>
+ <section class="screen" aria-labelledby="film-title">
+   <div class="player">
+     <video playsinline preload="none" aria-label="Arsenal 1.8 gameplay with game audio" aria-describedby="caption" poster="./reports/arsenal/poster.jpg"></video>
+     <div id="video-status" role="status" hidden></div>
+     <button id="start" hidden aria-label="Play with sound"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 5l19 11L9 27z"/></svg></button>
+   </div>
+   <div class="intro">
+     <p class="label">1.8 &nbsp; / &nbsp; Greyhaven</p>
+     <h1 id="film-title">Arsenal</h1>
+     <p id="caption">See the Kite, Atlas and Lumen in action. Press <strong>U</strong> in the game to track a missing gun, try out finishes and spend scrap on upgrades.</p>
+     <a id="download" download="Afterlight-1.8-Arsenal.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Download MP4 <small>720p</small></a>
+   </div>
+ </section>
+ <section class="bench" aria-labelledby="performance">
+   <div>
+     <p class="label">Performance preset</p>
+     <h2 id="performance">Frame report</h2>
+     <p id="method"></p>
+     <a class="link" href="./?benchmark=1">Test this device <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+   </div>
+   <div class="table">
+     <table>
+      <thead><tr><th scope="col">Scene</th><th scope="col">1.7</th><th scope="col">1.8</th><th scope="col">P95</th></tr></thead>
+      <tbody></tbody>
+     </table>
+     <p class="fine">P95 is the median of the 12 runs’ 95th-percentile frame times. A frame at 60 FPS takes 16.7 ms.</p>
+   </div>
+ </section>
+ <section class="compare" aria-labelledby="frames">
+   <div class="row">
+     <h2 id="frames">Compare loadouts</h2>
+     <div class="controls" role="group" aria-label="Choose gun">
+       <button data-scene="vale" aria-pressed="false">Vale</button>
+       <button data-scene="rook" aria-pressed="false">Rook</button>
+       <button data-scene="nyx" aria-pressed="false">NYX</button>
+       <button data-scene="kite" aria-pressed="true">Kite</button>
+       <button data-scene="atlas" aria-pressed="false">Atlas</button>
+       <button data-scene="lumen" aria-pressed="false">Lumen</button>
+     </div>
+   </div>
+   <div class="show">
+     <img id="before" loading="lazy" alt="Previous build">
+     <img id="after" loading="lazy" alt="Updated build">
+     <div class="divider" aria-hidden="true"></div>
+     <span>Factory</span><span id="finish">Customized</span>
+     <input type="range" min="0" max="100" value="50" aria-label="Percentage of the factory model to show">
+   </div>
+   <p class="fine" id="comparison" aria-live="polite"></p>
+   <p class="fine">Drag the divider to compare the same inspection pose on High. The video uses a fixed capture clock for sound sync. The frame rates come from separate real-time runs.</p>
+ </section>
+</main>
+<footer>
+ <a href="./watch.html">Restless · 1.9</a>
+ <a id="arsenal-guide" download="Afterlight-1.8-Arsenal.pdf">Armory guide · PDF</a>
+ <a id="offline" download="Afterlight-1.8-Arsenal.zip">Offline game · ZIP</a>
+ <a href="https://github.com/evilchinesefood/Afterlight/tree/main/reports/arsenal">Full results <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+ <a href="./ASSETS.txt">Asset credits</a>
+ <a id="guide" download="Afterlight-1.7-Blackout.pdf">Blackout guide · PDF</a>
+ <a id="blackout" download="Afterlight-1.7-Blackout.mp4">Blackout video</a>
+ <a id="previous" download="Afterlight-1.7-Blackout.zip">1.7 archive · ZIP</a>
+ <a href="https://github.com/evilchinesefood/Afterlight">GitHub <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+</footer>
+<script type="module" src="./src/arsenal-film.js"></script>
+</body>
+</html>

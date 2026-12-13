@@ -46,6 +46,7 @@ p{color:#d5d5cd;font:16px/1.55 system-ui,sans-serif}
 #bindings>div,label{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #fff2;padding:9px 0;font-size:19px;letter-spacing:.03em}
 kbd{letter-spacing:0;border:1px solid #fff6;background:#fff1;padding:.18em .55em;border-radius:3px}
 #options{margin-top:24px}
+#cpuHint{margin:0 0 1.2em;font-size:13px;color:#d2cfc4}
 #panel a svg{vertical-align:-.16em}
 #device-test{border-top:1px solid #fff2;display:flex;align-items:center;justify-content:space-between;padding-top:17px;color:var(--gold);text-decoration:none;letter-spacing:.03em}
 #device-test span{font:500 12px var(--mono);text-transform:uppercase;color:var(--ivory)}
@@ -68,6 +69,9 @@ small{color:var(--gold)}
 @media(max-height:540px){nav button{font-size:16px;height:1.8em}nav .primary{font-size:18px;height:2.2em}main{top:46%}#tag{font-size:11px}}
 #hud{pointer-events:none;text-shadow:0 1px 5px #060700,0 0 14px #0009;font-size:clamp(16px,1.46vw,26px)}
 #hud>div{position:absolute}
+/* On software WebGL, repaint each HUD cluster independently of the
+   full-window view. Leave the children free to draw beyond their bounds. */
+#world.software+#hud>div{contain:layout style;backface-visibility:hidden}
 .task{top:4.3%;left:3.3%}
 .task small{display:block;margin-bottom:6px;font-size:.72em;font-weight:bold;color:#ffbe55}
 .task div,.score,.vitals>div,.ammo>div,#use{display:flex;align-items:center;gap:.55em}

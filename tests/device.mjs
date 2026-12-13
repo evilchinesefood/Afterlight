@@ -45,7 +45,11 @@ try{
    assert.ok(run.fps>0&&run.calls>0&&run.triangles>0)
    assert.ok(Math.abs(run.frameTimesMs.reduce((a,b)=>a+b,0)-run.seconds*1000)<1)
  }
- assert.equal(data.scenes[2].initialActors,17)
+ assert.equal(data.version,'1.9')
+ assert.equal(data.scenes[2].initialActors,24)
+ assert.equal(data.scenes[2].peakVisible,24)
+ assert.ok(data.scenes[2].meanVisible>15)
+ if(process.env.QUALITY==='cpu')assert.equal(data.preset,'CPU assist')
  assert.ok(data.scenes[2].shots>1)
  await page.click('#benchmark a:not([download])')
  await page.waitForSelector('#modes')

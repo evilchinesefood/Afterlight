@@ -39,14 +39,14 @@ export function contacts(root,hips,spine,head,arms,legs,build){
     shapes.push({a,b,r:r*scale,part})
   }
   const width=Math.sqrt(build)
-  add(anchor(head,.024,.028),anchor(head,.139,.025),.144,'head')
-  add(anchor(spine,.093),anchor(spine,.334),.216*width,'body')
-  add(anchor(hips,-.032),anchor(spine,.106),.192*width,'body')
+  add(anchor(head,.089,.031),anchor(head,.151,.017),.111,'head')
+  add(anchor(spine,.093),anchor(spine,.369),.193*width,'body')
+  add(anchor(hips,-.032),anchor(spine,.109),.174*width,'body')
   for(const {upper,lower,hand} of arms){
     const elbow=anchor(lower),wrist=anchor(hand)
     add(anchor(upper),elbow,.094*width,'arm')
     add(elbow,wrist,.08*width,'arm')
-    add(wrist,anchor(hand,-.126,.014),.074*width,'arm')
+    add(wrist,anchor(hand,-.151,.006),.062*width,'arm')
   }
   for(const {thigh,shin,foot} of legs){
     const knee=anchor(shin),ankle=anchor(foot)

@@ -5,5 +5,7 @@ dist/
 !.env.example
 *.log
 __pycache__/
+.cache/human/
+.venv/
 *.pyc
 .DS_Store

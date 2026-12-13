@@ -4,10 +4,11 @@ import {chromium} from 'playwright'
 import fs from 'node:fs'
 const env=process.env, dir=env.OUT||'/tmp/afterlight-profile', n=Number(env.RUNS||1)
 const seconds=Number(env.SECONDS_PER_SCENE||6),capture=env.SHOTS==='1'
-const mesa=env.MESA==='1'
+const mesa=env.MESA==='1',uncapped=env.UNCAPPED==='1'
 fs.mkdirSync(dir,{recursive:true})
 const browser=await chromium.launch({headless:!mesa,executablePath:env.CHROME||'/usr/bin/chromium',
- args:['--no-sandbox','--disable-dev-shm-usage','--enable-precise-memory-info',...mesa?['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl']:['--enable-unsafe-swiftshader']]})
+ args:['--no-sandbox','--disable-dev-shm-usage','--enable-precise-memory-info',
+  ...uncapped?['--disable-frame-rate-limit','--disable-gpu-vsync']:[],...mesa?['--ignore-gpu-blocklist','--use-gl=angle','--use-angle=gl']:['--enable-unsafe-swiftshader']]})
 const errors=[]
 async function load(url,output){
 fs.mkdirSync(output,{recursive:true})
@@ -15,18 +16,19 @@ const page=await browser.newPage({viewport:{width:1280,height:720}})
 page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
 page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,500))}})
 page.setDefaultTimeout(100000)
-await page.addInitScript(()=>{
+await page.addInitScript(preferred=>{
   let s=432124
   window.reseed=()=>s=313543
   Math.random=()=>((s=Math.imul(1664525,s)+1013904223>>>0)/4294967296)
-  localStorage.afterlight=JSON.stringify({quality:'low',volume:80})
+  localStorage.afterlight=JSON.stringify({quality:preferred,volume:80})
   document.addEventListener('click',()=>window.loadStart=performance.now(),{capture:true,once:true})
-})
+},env.QUALITY||'low')
 await page.goto(url+'?test')
 await page.click('#play')
 await page.waitForFunction(()=>!!window.lab)
-const data=await page.evaluate(()=>{
+const data=await page.evaluate(({actors,preferred})=>{
  const {game,renderer}=lab
+ if(preferred==='cpu'&&!lab.ctx.scene.userData.assist)throw Error('Inactive CPU assist')
  game.pause()
  const gl=renderer.getContext()
  window.syncFrame=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
@@ -39,17 +41,18 @@ const data=await page.evaluate(()=>{
  if(!score.width||!ammo.width||score.width>innerWidth*.45||ammo.height>innerHeight*.36)
    throw Error('Unexpected HUD dimensions')
  const report={startMs,renderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
-   viewport:[innerWidth,innerHeight],resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],preset:'Performance',volume:80,
+   viewport:[innerWidth,innerHeight],resolution:[gl.drawingBufferWidth,gl.drawingBufferHeight],preset:{low:'Performance',high:'High',auto:'Adaptive',cpu:'CPU assist'}[preferred],volume:80,
    bytes:performance.getEntriesByType('resource').reduce((s,t)=>s+t.encodedBodySize,0),runs:[]}
- window.setup=(scene,quality='low')=>{
+ window.setup=(scene,quality=preferred)=>{
   const {reset,look,tick,draw,camera,horde,unlock,change,opts}=lab
   reseed();opts.quality=quality;reset()
   if(scene==='forest')camera.position.z=-87
-  if(scene==='horde'){
+  if(scene==='horde'||scene==='hold'){
     unlock();change(2)
-    for(let i=horde.list.length;i<17;i++)horde.spawnVariant(['walker','siren','walker','brute','stalker'][i%5],0,0,0,20)
+    for(let i=horde.list.length;i<actors;i++)horde.spawnVariant(['walker','siren','walker','brute','stalker'][i%5],0,0,0,20)
     horde.list.forEach((z,i)=>{
-      z.root.position.set((i%4-1.5)*1.52+(i>>2)%2*.41,0,7-(i>>2)*2.07-(i%3)*.53)
+      if(actors>17)z.root.position.set((i%5-2)*1.46+(i>>2)%2*.41,0,7-Math.floor(i/5)*1.53-(i%3)*.4)
+      else z.root.position.set((i%4-1.5)*1.52+(i>>2)%2*.41,0,7-(i>>2)*2.07-(i%3)*.53)
       z.alert=20;z.root.rotation.y=0
     })
   }
@@ -59,7 +62,8 @@ const data=await page.evaluate(()=>{
   draw(.016,0)
  }
  return report
-})
+},{actors:Number(env.ACTORS||17),preferred:env.QUALITY||'low'})
+if(uncapped)data.uncapped=true
 console.log('Start',data)
 if(env.COSTS){const {costs}=await import('./costs.mjs');fs.writeFileSync(output+"/costs.json",JSON.stringify(await costs(page),null,2))}
 return {page,data,output}
@@ -83,7 +87,7 @@ for(let i=0;i<n;i++)for(const scene of scenes)
 for(const {page,data,output} of ((i+scenes.indexOf(scene))%2?[...builds].reverse():builds)){
  await focus(page)
  if(pair)await page.requestGC()
- const result=await page.evaluate(async({scene,seconds})=>{
+ const result=await page.evaluate(async({scene,seconds,actors})=>{
    const {game,renderer,keys,look,camera,horde,trigger,pressed}=lab
    const frame=()=>new Promise(requestAnimationFrame)
    const entry=performance.now();setup(scene);syncFrame()
@@ -96,17 +100,22 @@ for(const {page,data,output} of ((i+scenes.indexOf(scene))%2?[...builds].reverse
    const start=await frame()
    game.start()
    const times=[],renders=renderer.info.render
-   let prev=start,t=0,calls=0,tris=0,dist=0,shooting=false,active=0,heap=0
-   const pos=camera.position.clone()
+   let prev=start,t=0,calls=0,tris=0,dist=0,shooting=false,active=0,heap=0,visible=0,peakVisible=0
+   const pos=camera.position.clone(),sizes={}
    while(t<seconds){
-     keys.clear();keys.add(Math.cos(3.7*t)>0?'KeyD':'KeyA')
-     const fight=scene==='horde'
+     keys.clear()
+     if(scene!=='hold')keys.add(Math.cos(3.7*t)>0?'KeyD':'KeyA')
+     const fight=scene==='horde'||scene==='hold'
      look((fight?.25:.64)*Math.sin(t*1.5),-.046+.052*Math.sin(t*2))
      if(fight){
        const fire=t%1<.6
        if(shooting!==fire)trigger(shooting=fire)
      }
      const now=await frame();times.push(now-prev);prev=now;t=(prev-start)/1000
+     const size=gl.drawingBufferWidth+'x'+gl.drawingBufferHeight
+     sizes[size]=(sizes[size]||0)+1
+     const drawn=horde.list.reduce((n,z)=>n+(!z.offscreen&&z.root.visible?1:0),0)
+     visible+=drawn;peakVisible=Math.max(peakVisible,drawn)
      if(!lab.state.life||lab.state.life<0)throw Error('Died before end of run')
      dist+=pos.distanceTo(camera.position);pos.copy(camera.position)
      calls+=renders.calls;tris+=renders.triangles;active+=horde.list.length
@@ -116,11 +125,11 @@ for(const {page,data,output} of ((i+scenes.indexOf(scene))%2?[...builds].reverse
    trigger(false);game.pause()
    times.sort((a,b)=>a-b)
    const f=times.length
-   if(dist<seconds*1.2||scene==='horde'&&(count!==17||shots<2))throw Error('Inactive simulation '+[dist,count,shots])
+   if(scene!=='hold'&&dist<seconds*1.2||(scene==='horde'||scene==='hold')&&(count!==actors||shots<2))throw Error('Inactive simulation '+[dist,count,shots])
    const err=gl.getError()
    if(err)throw Error('WebGL '+err)
-   return {scene,seconds:t,frames:f,fps:f/t,ms:t*1000/f,p95:times[Math.floor(.95*f)],slowFrames:times.filter(d=>d>17).length,calls:calls/f,triangles:tris/f,peakHeapMiB:heap/1048576,...renderer.info.memory,loadMs,count,meanActors:active/f,shots,dist}
- },{scene,seconds})
+   return {scene,seconds:t,frames:f,sizes,fps:f/t,ms:t*1000/f,p95:times[Math.floor(.95*f)],slowFrames:times.filter(d=>d>17).length,calls:calls/f,triangles:tris/f,peakHeapMiB:heap/1048576,...renderer.info.memory,loadMs,count,peakVisible,meanVisible:visible/times.length,meanActors:active/f,shots,dist}
+ },{scene,seconds,actors:Number(env.ACTORS||17)})
  for(const k in result)if(typeof result[k]==='number')result[k]=+result[k].toFixed(3)
  console.log(output,JSON.stringify(result));data.runs.push(result)
  fs.writeFileSync(output+'/metrics.json',JSON.stringify(data,null,2)+'\n')
@@ -137,7 +146,7 @@ if(env.CULL){
 }
 if(capture)for(const {page,output} of builds){
  await focus(page)
- for(const quality of ['low','high'])for(const scene of ['city','forest','horde','rain']){
+ for(const quality of env.QUALITY==='cpu'?['cpu','low','high']:['low','high'])for(const scene of ['city','forest','horde','rain']){
   await page.evaluate(({scene,quality})=>{
    setup(scene,quality)
    if(scene==='horde'){

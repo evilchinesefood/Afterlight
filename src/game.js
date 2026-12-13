@@ -13,6 +13,7 @@ import {districtMap} from './map'
 import * as T from 'three'
 import {createWorld} from './world'
 import {display,loadNormals} from './render'
+import {loadCast} from './character-library.js'
 import {makeHorde} from './horde'
 import {effects} from './effects'
 import {caches} from './caches.js'
@@ -59,9 +60,10 @@ function compass(){
  }
 }
 export async function createGame(opts,audio,end,profiling=false){
- const {camera,scene,renderer,render,tracers,presentation}=display($('world'),opts)
+ const {camera,scene,renderer,render,tracers,presentation,cpuReady}=display($('world'),opts)
  if(window.packedTextures)T.DefaultLoadingManager.setURLModifier(url=>window.packedTextures[url]||url)
  const ready=new Promise(resolve=>{T.DefaultLoadingManager.onLoad=resolve})
+ const castReady=loadCast()
  const ctx=createWorld(scene),fx=effects(ctx),loot=caches(ctx),bear=compass(),map=districtMap(ctx,loot.items)
  const climate=ctx.climate=climateAt(0),doors=thresholds(ctx)
  const supplies=survival(ctx),allItems=[...loot.items,...supplies.items]
@@ -143,6 +145,7 @@ export async function createGame(opts,audio,end,profiling=false){
  }
  Object.assign(ctx,{player:p,audio,pan,hurt:damage,break:breakPart})
  const drive=ctx.drive=vehicles(ctx)
+ await castReady
  const story=broadcast(ctx),drop=makeDrop(ctx)
  const horde=makeHorde(ctx)
  let mode=opts.mode||'extract',endless,isStory,blackout,seed,checkpoint,bestDay,lastSupply
@@ -863,7 +866,7 @@ export async function createGame(opts,audio,end,profiling=false){
   pause(){locker.close(false);drive.stopSound();audio.generator?.(0,0);field.radio.close();active=false;mapping=false;supplies.toggle(false);cancelAnimationFrame(request);clearInput()}
  }
  if(opts.quality==='high')loadNormals(scene)
- reset();await Promise.all([ready,audio.ready])
+ reset();await Promise.all([ready,audio.ready,cpuReady])
  $('loadtext').textContent='Preparing the district…'
  draw(0)
  // The opt-in test uses the normal game loop without installing player

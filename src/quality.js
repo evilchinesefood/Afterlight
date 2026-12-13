@@ -11,6 +11,7 @@ export function resolution(software){
      elapsed=frames=good=drops=live=cooldown=hysteresis=0;trial=-1
    }
    if(quality==='high')return Math.min(dpr,1.5)
+   if(quality==='cpu')return Math.min(1,384/span)
    if(quality==='low')return Math.min(.55,900/span)
    // A single compilation, window resize or tab suspension shouldn't
    // trigger a reallocation. Detect a sustained horde slowdown quickly.

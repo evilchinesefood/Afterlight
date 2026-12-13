@@ -8,10 +8,10 @@ const bundle=await build({
 })
 function data(file){
   const mime=file.endsWith('jpg')?'jpeg':file.split('.').pop()
-  return 'data:image/'+mime+';base64,'+fs.readFileSync('public/'+file).toString('base64')
+  return 'data:'+(mime==='bin'?'application/octet-stream':mime==='wasm'?'application/wasm':'image/'+mime)+';base64,'+fs.readFileSync('public/'+file).toString('base64')
 }
-const assets={}
-for(let dir of ['world','buildings','forest']){
+const assets={'assist.wasm':data('assist.wasm')}
+for(let dir of ['world','buildings','forest','actors']){
   for(let f of fs.readdirSync('public/'+dir)){
     assets[dir+'/'+f]=data(dir+'/'+f)
   }

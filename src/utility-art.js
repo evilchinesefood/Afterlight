@@ -387,9 +387,14 @@ export function cityEquipment(ctx,doors){
    const color=thug?0xff3a19:convoy?0xffbf29:0x49e8ff
    const x=a.x+(a.type===3?1.5:0),z=a.z+.6
    beacon.position.set(x,.6,z);flare.position.set(x,.059,z)
-   for(const o of [flare,beacon]){
-     o.visible=true;o.material.color.set(color);o.material.opacity=.79+.14*sin(time*11)
-   }
+   // Keep the rescue signal visible down the street, then let the player
+   // read the traveller's face and raised arm. Preserve the cue at their feet.
+   const signal=a.type<2?T.MathUtils.smoothstep(Math.hypot(a.x-p.x,a.z-p.z),3.6,13):1
+   const pulse=.79+.14*sin(time*11)
+   beacon.visible=signal>0
+   beacon.material.color.set(color);beacon.material.opacity=pulse*signal
+   flare.visible=true
+   flare.material.color.set(color);flare.material.opacity=pulse*(.25+.75*signal)
    if(a.type<2){
      const actor=thug?enemy:helper
      actor.root.visible=true;actor.root.position.set(a.x,0,a.z)

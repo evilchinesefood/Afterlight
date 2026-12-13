@@ -1,0 +1,89 @@
+{
+  "startMs": 14970.10000000149,
+  "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+  "viewport": [
+    1280,
+    720
+  ],
+  "resolution": [
+    384,
+    216
+  ],
+  "preset": "CPU assist",
+  "volume": 80,
+  "bytes": 21313008,
+  "runs": [
+    {
+      "scene": "hold",
+      "seconds": 6.015,
+      "frames": 305,
+      "sizes": {
+        "384x216": 305
+      },
+      "fps": 50.703,
+      "ms": 19.723,
+      "p95": 33.4,
+      "slowFrames": 52,
+      "calls": 76.207,
+      "triangles": 25514.066,
+      "peakHeapMiB": 203.97,
+      "geometries": 100,
+      "textures": 60,
+      "loadMs": 219.7,
+      "count": 24,
+      "peakVisible": 24,
+      "meanVisible": 20.964,
+      "meanActors": 20.964,
+      "shots": 30,
+      "dist": 0
+    },
+    {
+      "scene": "hold",
+      "seconds": 6.015,
+      "frames": 330,
+      "sizes": {
+        "384x216": 330
+      },
+      "fps": 54.86,
+      "ms": 18.228,
+      "p95": 33.3,
+      "slowFrames": 27,
+      "calls": 75.415,
+      "triangles": 25893.021,
+      "peakHeapMiB": 213.991,
+      "geometries": 100,
+      "textures": 60,
+      "loadMs": 171,
+      "count": 24,
+      "peakVisible": 24,
+      "meanVisible": 20.406,
+      "meanActors": 20.406,
+      "shots": 30,
+      "dist": 0
+    },
+    {
+      "scene": "hold",
+      "seconds": 6.015,
+      "frames": 319,
+      "sizes": {
+        "384x216": 319
+      },
+      "fps": 53.031,
+      "ms": 18.857,
+      "p95": 33.3,
+      "slowFrames": 38,
+      "calls": 75.257,
+      "triangles": 26449.235,
+      "peakHeapMiB": 219.908,
+      "geometries": 100,
+      "textures": 60,
+      "loadMs": 136.4,
+      "count": 24,
+      "peakVisible": 24,
+      "meanVisible": 22.677,
+      "meanActors": 22.677,
+      "shots": 30,
+      "dist": 0
+    }
+  ]
+}

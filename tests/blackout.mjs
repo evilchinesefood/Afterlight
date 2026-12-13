@@ -76,7 +76,9 @@ try{
      check(approach(a,/Locked/),'reachable cache at '+a.name)
      press('KeyE')
      const id=spec.district(a.x,a.z)
-     check(field.target()===spec.stations[id],'lock points to correct district')
+     // A built fixture and this test can have distinct module instances.
+     const target=field.target(),station=spec.stations[id]
+     check(target?.x===station.x&&target.z===station.z&&target.name===station.name&&field.state.tracking==='grid'+id,'lock points to correct district')
      const g=field.state.grid[id]
      g.primed=g.on=true
      frames(8)
