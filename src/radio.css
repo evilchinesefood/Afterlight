@@ -1,0 +1,56 @@
+#hud #field{position:absolute;z-index:48;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,#060b0bef,#06131883,#030808d9);backdrop-filter:blur(6px);font:600 min(2.13vw,3.22vh,36px)/1.1 var(--bold);text-shadow:none;--quiet:#aebcb5;--mint:#8fe8c5}
+#hud #field[hidden]{display:none}
+#field .receiver{width:44em;padding:1.18em 1.57em .99em;background:linear-gradient(120deg,#1b2929,#141d1d 50%,#0c1516);box-shadow:inset 0 0 0 1px #fffeea20,0 1em 5em #020706e8;border-top:.16em solid #f6ad45}
+#hud #field svg{height:1.05em;width:1.05em;filter:none;stroke-width:1.8;flex:none}
+.field-head,.field-head>div,.channels,.channels span,.field-meta,.field-item,.field-accept,.resources,.resources>span,.shortcuts{display:flex;align-items:center}
+.field-head,.field-meta,.channels{justify-content:space-between}
+.field-head>div{gap:.77em}
+#field h3{font:400 1.75em/1.12 var(--display);mask-image:var(--wear);mask-size:cover}
+#hud #field .field-head>div:first-child svg{width:1.65em;height:1.65em;color:var(--gold)}
+.field-head span,.field-meta,.field-item span,.xp,.resources,.shortcuts,.field-accept{font:500 .56em/1.33 var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.field-head span,.shortcuts,.field-meta,.resources{color:var(--quiet)}
+#field .xp svg{color:var(--gold);width:1.53em;height:1.53em}
+.xp b{color:var(--mint);margin-left:1em}
+.xp-bar{height:.29em;width:14em;background:#45504d;margin-top:.26em}
+.xp-bar i{display:block;height:100%;background:var(--gold)}
+.channels{border-bottom:1px solid #eeeeec30;margin:1.17em 0 1.21em;color:var(--quiet);font-size:.84em}
+.channels span{gap:.42em;padding:0 .26em .63em;border-bottom:.14em solid transparent;letter-spacing:.045em;text-transform:uppercase}
+.channels span.selected{color:var(--gold);border-color:var(--gold)}
+.receiver-body{display:grid;grid-template-columns:48% 1fr;gap:1.5em;min-height:14.96em}
+.receive-left{border-right:1px solid #ffffff20;padding-right:1.5em}
+.field-meta{margin-bottom:1em}
+.field-meta b{color:var(--mint);font-weight:500}
+.field-item{gap:.65em;padding:0 .77em;height:2.19em;border-bottom:1px solid #c8d7cc23;font-size:.9em}
+.field-item span{margin-left:auto;letter-spacing:.02em;font-size:.59em}
+.field-item.selected{background:var(--gold);color:#16201f;border-color:transparent}
+.receive-right canvas,.field-icon{display:block;width:100%;height:5.5em;background:#102120;margin-bottom:.78em;box-shadow:inset 0 0 0 1px #ffffff15}
+.field-icon{display:grid;place-items:center;color:#f6ba65;background:radial-gradient(ellipse at 50% 72%,#30524a77,transparent 65%),repeating-linear-gradient(0deg,#050a0b1c 0 1px,transparent 1px 4px),#0d1919}
+#hud #field .field-icon svg{width:3.29em;height:3.29em;stroke-width:1.12}
+#field h4{margin:0;font:400 1.24em/1.13 var(--display);text-transform:uppercase}
+.receive-right .field-meta{margin-bottom:.42em}
+#field p{font:600 .786em/1.32 var(--bold);margin:.47em 0 .91em;color:#d0d7cf}
+.field-accept{color:var(--gold);gap:.85em}
+.resources{margin:1.65em 0 1.44em;border-block:1px solid #dfece82b;gap:1.72em;padding:1.01em .05em;font-size:.557em}
+.resources>span{gap:.47em}
+.resources b{margin-left:auto;text-align:right;color:var(--mint);font-weight:500;max-width:32em}
+.shortcuts{gap:.88em}
+.tune{color:var(--ivory);border:1px solid #ffffff75;padding:.18em .48em;border-radius:.21em}
+.tune:not(:first-child){margin-left:1.85em}
+#gridLine,#receiverLine,#soundLine{position:absolute;left:3.3%;font:500 clamp(10px,.88vw,16px)/1.4 var(--mono);text-transform:uppercase;letter-spacing:.061em}
+#gridLine{top:calc(4.3% + 4.3em);color:#a3f1ce}
+#receiverLine{top:calc(4.3% + 8.8em);display:grid;gap:.52em;background:linear-gradient(95deg,#0e1c1ce8,#0d1212ab);border-left:.23em solid var(--gold);padding:.72em 1.18em .75em;max-width:min(29em,43vw);color:var(--gold)}
+#receiverLine span{font:600 1.35em/1.14 var(--bold);letter-spacing:.015em;color:#fff6de;text-transform:none}
+#receiverLine b{color:#91e9d0;font-weight:500}
+#soundLine{bottom:calc(5% + 9.9em);color:#91eac5}
+#soundLine[data-level="LOUD"]{color:#ff835f}
+#hud #refuge{top:calc(4.3% + 6.1em)}
+#gridLine:empty,#soundLine:empty,#receiverLine:empty{display:none}
+#hud .task{max-width:32vw}
+#hud #use{max-width:58vw}
+#hud .task small{line-height:1.2}
+#hud .task #mission{font-size:.96em}
+#hud .task small,#mission{white-space:nowrap}
+#hud #use kbd{flex-shrink:0}
+#hud #field #note{display:none}
+@media(max-height:550px){#receiverLine{top:28%}#soundLine{bottom:calc(5% + 9.1em)}}
+@media(max-aspect-ratio:5/4){#hud .task #mission{font-size:1.7vw}#hud #receiverLine{top:23%}}

@@ -1,6 +1,6 @@
 #bench-status{position:fixed;bottom:5%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.75em;padding:.45em .95em;background:#070c0ee8;border-left:3px solid var(--gold);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;pointer-events:none}
 #bench-status span{font:500 12px var(--mono);min-width:5em;text-align:right}
-#benchmark{width:min(94vw,700px);user-select:text}
+#benchmark{width:min(94vw,820px);user-select:text}
 #benchmark h3{font-size:clamp(34px,5vw,54px);margin:.15em 0}
 #benchmark table{width:100%;border-collapse:collapse;text-align:right;margin-top:1.25em;font:500 clamp(11px,1.8vw,15px) var(--mono)}
 #benchmark th{font:600 1.25em var(--bold)}
@@ -14,8 +14,9 @@
 .bench-actions button:hover,.bench-actions button:focus-visible{background:#ffbf58}
 .bench-actions a{color:var(--ivory);text-decoration:none;border-bottom:1px solid currentColor}
 .bench-actions a:hover{color:var(--gold)}
-@media(max-width:620px){
+@media(max-width:710px){
  #benchmark{padding:20px 14px;font-size:16px}
- #benchmark td:last-child{width:8.5em}
+ #benchmark td:last-child,#benchmark th:last-child{display:none}
+ #benchmark table{font-size:clamp(9px,2.2vw,13px)}
  #bench-status{font-size:14px}
 }

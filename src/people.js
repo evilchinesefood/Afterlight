@@ -11,7 +11,9 @@ function material(){
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  for(let i=0;i<n*n;i++){
   const x=i%n,y=i>>8
-  const c=Math.min(255,219+35*random()+6*sin(x*.245)+5*cos(y*.491)-12*((x+y)&1))
+  const weave=(((x+y)%6)<2?11:-4)+3*sin(x*PI*.5)
+  const stain=Math.max(0,.34*sin(.061*y-.023*x)+.29*cos(.21*x+.041*y)+.4*sin(.065*x+.052*y))
+  const c=Math.max(0,Math.min(255,216+40*random()+weave-54*stain*stain-9*((x+y)&1)))
   data.set([c,c,c,255],4*i)
  }
  const map=new T.DataTexture(data,n,n)
@@ -19,20 +21,37 @@ function material(){
  map.minFilter=T.LinearMipMapLinearFilter;map.magFilter=T.LinearFilter
  map.wrapS=map.wrapT=T.RepeatWrapping
  fabric=new T.MeshLambertMaterial({map,vertexColors:true})
+ // A soft key and a cool rim keep the face readable against backlit fog.
+ // All character panels share this material, including the fingertips.
+ fabric.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float rim=1.-max(0.,dot(normal,geometryViewDir));
+    float facingKey=max(0.,dot(normal,vec3(.38,.4,.832)));
+    outgoingLight+=diffuseColor.rgb*vec3(.39,.36,.31)*facingKey;
+    outgoingLight+=vec3(.036,.108,.139)*rim*rim;
+    #include <opaque_fragment>
+  `)
+ }
  return fabric
 }
 
 export function survivor(ctx,id,x,z){
- const medic=id==='mara'
+ const medic=id==='mara'||id==='hiker',rescued=id==='hiker',bandit=id==='raider'
  const root=new T.Group()
- root.name=medic?'Mara':'Cal'
+ root.name=rescued?'June':bandit?'Toll keeper':medic?'Mara':'Cal'
  root.position.set(x,0,z)
  root.scale.setScalar(medic?.966:1.046)
  ctx.scene.add(root)
- const ink=0x191a1c,cloth=medic?0x476761:0xd39730,trim=medic?0x88a097:0xf7c24c
- const sleeve=medic?0x405e5a:0x324550,boot=0x382f28,pants=medic?0x3d4c54:0x535347
- const skin=medic?0xe2a081:0xa1654c,blush=medic?0xbb7258:0x814431
- const hair=medic?0x534740:0x241c1b,white=0xfff1da,red=0xc5382c,brass=0xc4975f
+ if(ctx.shade){
+   const contact=new T.Mesh(new T.PlaneGeometry(1.12,.83),ctx.shade)
+   contact.position.set(0,.058,.018)
+   contact.rotation.x=-PI/2
+   root.add(contact)
+ }
+ const ink=0x191a1c,cloth=rescued?0x416f7d:bandit?0x933428:medic?0x476761:0xd39730,trim=rescued?0xedbd54:bandit?0x3a2725:medic?0x88a097:0xf7c24c
+ const sleeve=rescued?0x577987:bandit?0x292d32:medic?0x405e5a:0x324550,boot=0x382f28,pants=medic?0x3d4c54:0x535347
+ const skin=rescued?0xb47758:bandit?0xd49b7c:medic?0xe2a081:0xa1654c,blush=rescued?0x773c32:bandit?0xa36051:medic?0xbb7258:0x814431
+ const hair=rescued?0x211b1f:bandit?0x705e52:medic?0x534740:0x241c1b,white=0xfff1da,red=0xc5382c,brass=0xc4975f
  let parts=[],pivot=new T.Vector3()
  function start(x=0,y=0,z=0){pivot.set(x,y,z)}
  function finish(parent){
@@ -147,6 +166,30 @@ export function survivor(ctx,id,x,z){
   box(boot,.149,.848,.108,.098,.146,.055)
   box(brass,.15,.915,.142,.082,.02,.005)
  }
+ if(rescued){
+   // Rolled hood, storm flap, reflective yoke, piping and radio clip.
+   oval(0x243d46,0,1.392,-.06,.218,.112,.128)
+   loft(0x31525a,0,[[1.37,.175,.123],[1.429,.153,.128],[1.47,.153,.115]])
+   loft(0x57858a,0,[[1.444,.153,.129],[1.471,.157,.123]])
+   for(const s of [-1,1]){
+     seam(0xc4cdba,[.053*s,1.219,.15],[.141*s,1.239,.133],.007)
+     seam(0x2e434d,[.155*s,1.095,.11],[.194*s,1.285,.096],.008)
+     for(let i=0;i<5;i++)box(0xb6abb2,.127*s,1.105+i*.018,.129,.006,.008,.005)
+     box(0x162625,.148*s,1.311,.13,.054,.047,.036)
+     box(0x9a835f,.148*s,1.324,.153,.05,.012,.017)
+   }
+   box(0x312d2a,-.1,1.272,.151,.063,.107,.032)
+   box(0xaed49c,-.1,1.302,.172,.048,.019,.004)
+   box(ink,-.122,1.377,.155,.009,.121,.009)
+   for(let j=0;j<6;j++)box(0x808785,-.099,1.232+.009*j,.171,.043,.003,.003)
+   for(const s of [-1,1])box(0x322922,-.11+s*.089,1.026,.26,.017,.089,.015,-.11)
+   for(let i=0;i<6;i++)box(0xd6b482,.028,1.16-.025*i,.157,.006,.014,.006)
+ }
+ if(bandit){
+   loft(0x412623,0,[[1.388,.153,.113,0],[1.456,.131,.114,.004],[1.506,.126,.108,.014]])
+   for(let i=0;i<5;i++)box(0xae6241,.081-.025*i,1.428+.006*i,.105,.034,.009,.005,-.39)
+   for(let s of [-1,1])seam(ink,[s*.182,1.299,.095],[s*.143,1.005,.11],.014)
+ }
  const body=finish(root),arms=[]
  for(const s of [-1,1]){
   start(s*.207,1.34,0)
@@ -154,6 +197,12 @@ export function survivor(ctx,id,x,z){
    [1.085,.08,.079,.003,s*.273],[1.134,.064,.067,-.006,s*.267],[1.307,.081,.086,0,s*.238],
    [1.364,.085,.086,0,s*.214],[1.409,.055,.048,0,s*.195]])
   box(trim,s*.253,1.23,.004,.134,.034,.153,s*.155)
+  if(rescued||bandit){
+    loft(sleeve,0,[[.873,.059,.064,.151,s*.253],[.914,.074,.067,.135,s*.258],
+      [.936,.067,.063,.121,s*.259],[.972,.074,.067,.101,s*.263],[1.026,.067,.076,.054,s*.267]])
+    for(let j=0;j<2;j++)box(rescued?0xc8c8af:0x474b49,s*.258,1.17+.025*j,0,.157,.009,.169,s*.155)
+    seam(0x343635,[s*.314,.936,.099],[s*.339,1.085,.037],.005)
+  }
   box(ink,s*.252,.875,.144,.112,.047,.095,s*.153)
   if(s===-1)box(brass,s*.259,.883,.195,.057,.043,.018)
   const glove=medic?0x394643:0x503f2e
@@ -190,7 +239,24 @@ export function survivor(ctx,id,x,z){
   for(const s of [-1,1])oval(hair,s*.016,H+.057,.103,.02,.007,.007,-s*.2)
  }
  oval(hair,0,H+.143,-.031,.095,.123,.106,0,0,14)
- if(medic){
+ if(rescued){
+  // A wet wool cap with a ribbed fold and rolled knot of hair behind it.
+  oval(hair,-.034,H+.108,-.128,.068,.086,.071)
+  const wool=0x9f4b2c
+  loft(wool,0,[[H+.159,.097,.116,-.008],[H+.21,.103,.116,-.013],
+   [H+.263,.087,.091,-.03],[H+.293,.039,.041,-.042],[H+.294,.005,.006,-.049]],21)
+  loft(0xbc6038,0,[[H+.151,.105,.125,-.009],[H+.206,.108,.126,-.012]],24)
+  for(let i=0;i<37;i++){
+    const a=i*2*PI/37,u=.107*sin(a),v=.125*cos(a)
+    seam(i%3?wool:0xdd7541,[u,H+.154,v-.009],[u*1.013,H+.202,v-.01],.0021)
+  }
+  for(const s of [-1,1])for(let i=0;i<4;i++){
+    const w=i*.009
+    seam(hair,[s*(.068+w*.4),H+.169,.075-w],[s*(.081+w*.28),H+.082-i*.009,.042-w],.0038)
+  }
+  box(0xe1cc94,-.021,H+.183,.117,.047,.039,.006,0,-.17)
+  box(0x55271c,-.021,H+.183,.122,.031,.012,.004,0,-.17)
+ }else if(medic){
   oval(hair,-.018,H+.158,-.121,.072,.071,.063)
   for(let i=0;i<14;i++){
    const a=i*.33-2.1
@@ -205,6 +271,10 @@ export function survivor(ctx,id,x,z){
   }
   oval(hair,0,H+.24,0,.082,.043,.094)
  }
+ if(bandit){
+   oval(0x75281a,0,H+.068,.056,.112,.066,.078)
+   box(0xb34f2c,0,H+.065,.134,.082,.012,.008)
+ }
  const head=finish(body)
  start(0,H+.119,.101)
  for(const s of [-1,1]){
@@ -217,7 +287,7 @@ export function survivor(ctx,id,x,z){
  const eyes=finish(head)
  const phase=medic?0:2.4
  let last=0
- function update(t,player){
+ function update(t,player,settled=false){
   if(!root.visible)return
   const dx=player.x-root.position.x,dz=player.z-root.position.z,d=Math.hypot(dx,dz)
   const dt=t-last;last=t
@@ -233,6 +303,13 @@ export function survivor(ctx,id,x,z){
   head.rotation.x=.03+.04*sin(t*3.1+phase)-close*Math.atan2(player.y-1.639*root.scale.y,Math.max(d,.5))
   head.rotation.z=.048*sin(t+phase)
   for(let i=0;i<2;i++)arms[i].rotation.x=.032*sin(t*1.9+i*PI+phase)-close*(i?.16:.046)
+  if(rescued&&!settled){arms[1].rotation.x=-.4-1.81*(1-close);arms[1].rotation.z=sin(t*5)*.21}
+  if(bandit&&!settled){arms[0].rotation.x=-1.18*close;body.rotation.x+=.18*close}
+  if(settled){
+    arms[1].rotation.z=.02*sin(t+phase)
+    if(rescued){arms[1].rotation.x=-.65*close;head.rotation.x+=.092*sin(t*3)}
+    if(bandit){body.rotation.x+=.16;head.rotation.x+=.227}
+  }
   eyes.scale.y=.02+.98*Math.min(1,Math.abs((t+phase)%3.82-1.8)*16)
  }
  return {root,update}

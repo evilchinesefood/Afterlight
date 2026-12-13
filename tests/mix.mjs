@@ -4,14 +4,15 @@ import {chromium} from 'playwright'
 import fs from 'node:fs'
 const out=process.env.OUT||'/tmp/afterlight-frames'
 const events=JSON.parse(fs.readFileSync(out+'/events.json'))
+const seconds=fs.existsSync(out+'/timeline.json')?JSON.parse(fs.readFileSync(out+'/timeline.json')).seconds:27
 const browser=await chromium.launch({args:['--no-sandbox'],executablePath:process.env.CHROME||'/usr/bin/chromium'})
 try{
  const page=await browser.newPage()
  page.on('pageerror',e=>console.error(e))
  await page.goto(process.env.GAME_URL||'http://127.0.0.1:3000/')
- const file=await page.evaluate(async events=>{
+ const file=await page.evaluate(async ({events,seconds})=>{
   const {makeAudio}=await import('/src/audio.js')
-  const rate=48000,ctx=new OfflineAudioContext(2,rate*27,rate)
+  const rate=48000,ctx=new OfflineAudioContext(2,rate*seconds,rate)
   const audio=makeAudio(ctx)
   audio.start();await audio.ready;audio.volume(.98)
   const grouped=new Map()
@@ -36,6 +37,6 @@ try{
   const b64=[]
   for(let i=0;i<bytes.length;i+=24576)b64.push(btoa(String.fromCharCode(...bytes.subarray(i,i+24576))))
   return b64.join('')
- },events)
+ },{events,seconds})
  fs.writeFileSync(out+'/mix.pcm',Buffer.from(file,'base64'))
 }finally{await browser.close()}

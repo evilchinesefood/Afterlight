@@ -1,5 +1,5 @@
 import {chromium} from 'playwright'
-import {readFile} from 'node:fs/promises'
+import {readFile,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 // Exercise the same public path users can run on a real GPU. Leave an
@@ -13,10 +13,10 @@ try{
  page.setDefaultTimeout(100000)
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
- await page.addInitScript(()=>{
-   localStorage.afterlight=JSON.stringify({mode:'story',quality:'low',volume:80})
+ await page.addInitScript(quality=>{
+   localStorage.afterlight=JSON.stringify({mode:'story',quality,volume:80})
    localStorage['afterlight.16.extract']=JSON.stringify({version:1,mode:'extract',time:26,life:80})
- })
+ },process.env.QUALITY||'low')
  const url=new URL(process.env.GAME_URL||'http://127.0.0.1:3000/')
  url.searchParams.set('benchmark','1')
  await page.goto(url.href)
@@ -32,9 +32,16 @@ try{
  assert.equal(await page.evaluate(()=>!!window.lab),false)
  const [download]=await Promise.all([page.waitForEvent('download'),page.click('#save-results')])
  const data=JSON.parse(await readFile(await download.path(),'utf8'))
+ if(process.env.RESULT)await writeFile(process.env.RESULT,JSON.stringify(data,null,2)+'\n')
  assert.equal(data.scenes.length,3)
  for(const run of data.scenes){
    assert.equal(run.frames,run.frameTimesMs.length)
+   assert.equal(run.frames,run.profile.simulation.length)
+   assert.equal(run.frames,run.profile.submission.length)
+   assert.equal(run.profile.gpuSamples,run.profile.gpu.length)
+   assert.ok(run.profile.cpuMs>=0)
+   if(run.profile.gpuSamples)assert.ok(run.profile.gpuMs>0)
+   else assert.equal(run.profile.gpuMs,null)
    assert.ok(run.fps>0&&run.calls>0&&run.triangles>0)
    assert.ok(Math.abs(run.frameTimesMs.reduce((a,b)=>a+b,0)-run.seconds*1000)<1)
  }

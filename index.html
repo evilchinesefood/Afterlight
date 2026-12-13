@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<meta name="theme-color" content="#10100e"><title>Afterlight — Greyhaven</title>
-<link rel="preload" as="image" href="./cover.png">
+<meta name="theme-color" content="#10100e"><title>Afterlight — Blackout</title>
+<link rel="preload" as="image" href="./cover.webp">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fda337' d='m1 30 11-28h6L7 30zm10 0L22 2h6L17 30z'/%3E%3C/svg%3E">
 </head><body>
 <canvas id="world"></canvas>
@@ -22,12 +22,12 @@
 </div><div id="note"></div><div id="use" hidden></div>
 <div class="vitals"><div><i data-i="cross"></i><strong id="hp">100</strong><i data-i="kit"></i><span id="packs"></span><kbd>H</kbd></div><div class="bar"><div id="life"></div></div><div id="energy"></div></div>
 <div class="ammo"><small id="weapon"></small><div><strong id="mag"></strong><strong aria-hidden="true" class="digits"><span><b id="tens"></b></span><span><b id="ones"></b></span></strong><span>/</span><span id="reserve"></span></div><div id="bullets"></div></div>
-<div id="forecast"></div><div id="drivehint"></div><div id="bagstatus"></div><div id="refuge"></div><div id="charge"></div><div id="fps"></div></section>
+<div id="gridLine"></div><div id="receiverLine"></div><div id="soundLine"></div><div id="forecast"></div><div id="drivehint"></div><div id="bagstatus"></div><div id="refuge"></div><div id="charge"></div><div id="fps"></div></section>
 <section id="menu">
 <div id="cover"></div><div id="shade"></div><div id="sparks"></div>
 <main>
-<div id="title"><h1>AFTERLIGHT</h1><div id="tag">1.6 / The Last Broadcast</div>
-<div id="modes" role="group" aria-label="Game mode"><button data-mode="story">Story</button><button data-mode="extract">Extraction</button><button data-mode="endless">Endless</button></div>
+<div id="title"><h1>AFTERLIGHT</h1><div id="tag">1.7 / Blackout</div>
+<div id="modes" role="group" aria-label="Game mode"><button data-mode="blackout">Blackout</button><button data-mode="story">Story</button><button data-mode="extract">Extraction</button><button data-mode="endless">Endless</button></div>
 <p id="brief"></p><div id="resume" hidden><small id="slot"></small><button id="fresh">New run</button></div></div>
 <div id="result" hidden><small id="status"></small><h2 id="summary"></h2><p id="epilogue" hidden></p><p id="stats"></p></div>
 <nav><button class="primary" id="play"><i data-i="play"></i><span>Start survival</span></button>
@@ -39,6 +39,7 @@
 <footer><div id="location"><i data-i="pin"></i>Greyhaven, Oregon</div><div class="tools"><button id="sound" aria-label="Mute audio"></button><button id="expand" aria-label="Fullscreen"><i data-i="expand"></i></button></div></footer>
 </section>
 <dialog id="panel"><button id="close" aria-label="Close"><i data-i="close"></i></button><h3></h3><div id="help" hidden>
+<p>In Blackout, restore four power stations and defend the last one. Carry fuel to a yellow cabinet, press E and stay nearby for five seconds. Running generators attract infected and open local rare caches. J opens the field radio for tracking, skills, repairs and shelter upgrades. Move with the arrow keys and press Enter to confirm. Press C to crouch and L to throw a noise lure for one scrap.</p>
 <p>In Story, read camp logs and meet survivors. In Extraction, find two radio fuses in the city. Reach the relay in the northern forest, call for rescue and survive until evacuation. In Endless, look for a new drop each day. Press B near a doorway to install or remove boards. Supply caches replenish boards and charge. Press I to manage the pack with arrows and Enter. In a safehouse, secure a door, bring a ration and press G to sleep through the night.</p>
 <div id="bindings"></div></div>
 <div id="options" hidden>
@@ -51,7 +52,7 @@
 <div id="about" hidden><p>Afterlight is an original single-player survival game built with Three.js. Character parts, equipment, architecture and effects were created for this project. The soundscape combines original synthesis with CC0 voice recordings by artisticdude, Ogrebane and Vinrax.</p>
 <p>Surface scans by Poly Haven. Menu artwork generated with OpenAI. Type set in Caveat, Anton, Barlow Condensed and IBM Plex Mono. Icons by Lucide.</p>
 <a href="./ASSETS.txt" target="_blank">Sources &amp; licenses <i data-i="arrow"></i></a>
-<p><a id="watch" href="./watch.html" target="_blank" rel="noopener">Watch Close Quarters and compare frames <i data-i="arrow"></i></a></p></div>
+<p><a id="watch" href="./watch.html" target="_blank" rel="noopener">Watch Blackout and compare frames <i data-i="arrow"></i></a></p></div>
 </dialog>
 <div id="loading" hidden><div><small>GREYHAVEN &nbsp; / &nbsp; OREGON</small><h2>Last signal</h2><p>Search the city for two radio fuses, then call for rescue at the northern forest relay.</p><div class="progress"></div><small id="loadtext">Entering the city…</small></div></div>
 <script type="module" src="/src/main.js"></script></body></html>

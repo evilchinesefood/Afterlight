@@ -4,7 +4,7 @@ import {build} from 'esbuild'
 const bundle=await build({
   entryPoints:['src/main.js'],bundle:true,write:false,outdir:'dist',
   minify:true,format:'iife',define:{'import.meta.env.DEV':'false','import.meta.url':'""'},
-  loader:{'.woff':'dataurl','.woff2':'dataurl'},external:['/cover.png']
+  loader:{'.woff':'dataurl','.woff2':'dataurl'},external:['/cover.webp']
 })
 function data(file){
   const mime=file.endsWith('jpg')?'jpeg':file.split('.').pop()
@@ -16,7 +16,7 @@ for(let dir of ['world','buildings','forest']){
     assets[dir+'/'+f]=data(dir+'/'+f)
   }
 }
-const style=bundle.outputFiles.find(f=>f.path.endsWith('.css')).text.replace('/cover.png',data('cover.png'))
+const style=bundle.outputFiles.find(f=>f.path.endsWith('.css')).text.replace('/cover.webp',data('cover.webp'))
 const script=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text
 const notices=JSON.stringify(fs.readFileSync('public/ASSETS.txt','utf8'))
 let html=fs.readFileSync('index.html','utf8')

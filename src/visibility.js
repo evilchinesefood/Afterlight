@@ -64,14 +64,14 @@ export function visibleFaces(mesh,detail){
  const origin=new T.Vector3(),orientation=new T.Quaternion()
  const forward=new T.Vector3(),right=forward.clone(),up=forward.clone()
  let aspect=0,far=0
- let visible=0,preset,previous
+ let visible=0,preset,previous,revision
  function update(camera,height,fast,inView,occlusion){
    if(!inView){visible=0;version=-1;g.setDrawRange(0,0);return}
    const eye=camera.position,rot=camera.quaternion
    const focal=height*camera.projectionMatrix.elements[5]*.5
-   if(previous===occlusion&&version===ib.version&&preset===fast&&origin.distanceToSquared(eye)<.16&&
+   if(previous===occlusion&&revision===occlusion?.revision&&version===ib.version&&preset===fast&&origin.distanceToSquared(eye)<.16&&
        Math.abs(rot.dot(orientation))>.99955&&pixels===focal&&aspect===camera.aspect&&far===camera.far)return
-   previous=occlusion;preset=fast
+   previous=occlusion;revision=occlusion?.revision;preset=fast
    // Shared across batches. Prepare only when the index list changes.
    occlusion?.prepare(eye,camera.far)
    const hidden=occlusion?.hidden,hiddenFace=occlusion?.hiddenFace
@@ -141,7 +141,14 @@ export function visibleFaces(mesh,detail){
      }
      radii[i/7]=radius+.001
    }
-   mesh.onBeforeShadow=(renderer,object,camera,light)=>{
+   mesh.onBeforeShadow=(renderer,object,camera,light,geometry,material)=>{
+     // The narrow shoulder-mounted spot points down the camera frustum.
+     // The camera stream contains the front faces of its potential casters.
+     if(light.isPerspectiveCamera){
+       g.setIndex(live);g.setDrawRange(0,visible)
+       if(material&&single)material.side=T.FrontSide
+       return
+     }
      const m=clip.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse).elements
      const texel=(light.right-light.left)/renderer.getRenderTarget().width
      const limit=texel*texel*(preset?2:.25)

@@ -1,13 +1,14 @@
 {
   "name": "afterlight",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Afterlight — a first-person survival game in Three.js",
   "scripts": {
-    "test": "node tests/renderer.mjs && node tests/contacts.mjs && node tests/sim.mjs && node tests/route.mjs && node tests/cadence.mjs",
+    "test": "node tests/grid.mjs && node tests/renderer.mjs && node tests/contacts.mjs && node tests/sim.mjs && node tests/route.mjs && node tests/cadence.mjs",
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "offline": "node offline.mjs",
+    "package:offline": "node offline.mjs && python3 tools/offline-zip.py",
     "capture": "node tests/capture.mjs",
     "bench": "node tests/bench.mjs",
     "static": "vite preview --host 127.0.0.1 --port 4173",
@@ -15,7 +16,8 @@
     "motion": "node tests/move.mjs",
     "compare": "node tests/compare.mjs",
     "report": "node tests/report.mjs",
-    "reel": "node tests/reel.mjs && node tests/mix.mjs && node tests/encode.mjs"
+    "blackout": "node tests/blackout.mjs && node tests/blackout-route.mjs",
+    "reel": "node tests/blackout-reel.mjs && node tests/mix.mjs && node tests/encode.mjs"
   },
   "type": "module",
   "dependencies": {

@@ -1,4 +1,5 @@
 import {pairTimes,rookDuration} from './timing.js'
+import {bakeBlackout} from './blackout-audio.js'
 // Original game Foley. Render once to mono buffers, then vary layers independently.
 const SR = 32000, tau = 2*Math.PI
 const random = (a,b) => a+Math.random()*(b-a)
@@ -16,7 +17,7 @@ function resonator(hz, q) {
   }
 }
 
-function sound(length) {
+function sound(length,white=noise) {
   const data=new Float32Array(Math.ceil(SR*length))
   function mix(at,duration,fn) {
     const start=Math.round(SR*at)
@@ -27,7 +28,7 @@ function sound(length) {
   function burst(at,duration,level,hz,q=.65,attack=.001) {
     const filter=resonator(hz,q)
     const decay=Math.exp(-6.9/(SR*duration))
-    mix(at,duration,t=>filter(noise())*(level*=decay)*Math.min(t/attack,1))
+    mix(at,duration,t=>filter(white())*(level*=decay)*Math.min(t/attack,1))
   }
   function tone(at,duration,level,start,end=start,attack=.001) {
     const decay=Math.exp(-6.9/(SR*duration)), slide=Math.exp(-17/(SR*duration))
@@ -42,8 +43,8 @@ function sound(length) {
     const a=resonator(hz,q), b=resonator(hz*.7,q*1.4)
     let rough=0
     mix(at,duration,(t,u)=>{
-      rough=rough*.978+.022*noise()
-      return ((1-u)*a(noise())+u*b(noise()))*level*Math.sin(u*Math.PI)*(1+grit*rough*6)
+      rough=rough*.978+.022*white()
+      return ((1-u)*a(white())+u*b(white()))*level*Math.sin(u*Math.PI)*(1+grit*rough*6)
     })
   }
   // A cluster of inharmonic resonances and a second, duller contact.
@@ -412,6 +413,7 @@ export function synthesize() {
   bakeMovement(save)
   bakePlayer(save)
   bakeSignals(save)
+  bakeBlackout(save,sound,resonator,SR)
   let seed=0x7b6d29
   const environment=palette(()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296))
   return {clips,environment,seed,rate:SR}

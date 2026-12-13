@@ -35,7 +35,7 @@ export function districtMap(ctx,items){
    for(const a of items){
     const x=X(a.x),z=Z(a.z)
     if(a.type==='relay'){
-     if(ctx.mode==='endless')continue
+     if(ctx.mode==='endless'||ctx.mode==='blackout')continue
      rect(x,z,20,20,gold);label(siege<0?'RADIO RELAY':'EXTRACTION',x+110,z,gold,25)
     }else{
      const site=ctx.sites.find(s=>s.x===a.x&&s.z===a.z)
@@ -63,7 +63,7 @@ export function districtMap(ctx,items){
    label('■  CACHE',312,1480,paper,25)
    label('+  SAFEHOUSE',552,1480,mint,25)
    label('V  TRUCK',810,1480,'#94c7ff',25)
-   label(ctx.mode==='endless'?'◆  RELIEF':fuses+' / 2  FUSES',1045,1480,gold,25)
+   label(ctx.mode==='blackout'?'J   RADIO':ctx.mode==='endless'?'◆  RELIEF':fuses+' / 2  FUSES',1045,1480,gold,25)
    label('[ M ]  CLOSE',1265,1480,paper,25)
  }
 }

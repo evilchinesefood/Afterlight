@@ -5,7 +5,24 @@
 // only controls which plane we try. It never quantizes the plane test.
 const span=256,scale=32,stride=13,margin=.411
 export function makeOcclusion(boxes){
-  const walls=boxes.filter(b=>b.occluder&&!b.initial)
+  const permanent=boxes.filter(b=>b.occluder&&!b.initial)
+  const walls=[...permanent]
+  // A closed door and an intact infill are opaque. The latter can share a
+  // wider rectangle with contiguous side walls, up to their common height.
+  // Remove this rectangle as soon as that panel is breached.
+  for(const panel of boxes){
+    if(!panel.shutter)continue
+    const {min,max}=panel
+    const dir=max.x-min.x>max.z-min.z?'x':'z',across=dir==='x'?'z':'x'
+    const lo={x:min.x,y:min.y,z:min.z},hi={x:max.x,y:max.y,z:max.z}
+    for(const wall of permanent){
+      const a=wall.min,b=wall.max
+      if(a.y>min.y||b.y<max.y||a[across]>min[across]||b[across]<max[across])continue
+      if(Math.abs(b[dir]-min[dir])<.00001)lo[dir]=a[dir]
+      if(Math.abs(a[dir]-max[dir])<.00001)hi[dir]=b[dir]
+    }
+    walls.push({min:lo,max:hi,panel})
+  }
   // The upper storey overlaps its supporting walls. Join only matching
   // solid footprints and never change the collision boxes themselves.
   const upper=walls.filter(b=>b.min.y>3)
@@ -18,7 +35,7 @@ export function makeOcclusion(boxes){
   }
   const slots=new Int32Array(8*span)
   const planes=new Float64Array(1+walls.length*2*stride)
-  let n=1,ex,ey,ez,reach
+  let n=1,ex,ey,ez,reach,revision=0
   // Move the eye to the worst corner of the +/- 40 cm reuse interval
   // for each slope. Leave an extra 11 mm for rounding and small seams.
   const lo=(x,d)=>(x+margin)/(x+margin>0?d-margin:d+margin)
@@ -42,7 +59,8 @@ export function makeOcclusion(boxes){
     if(ex===eye.x&&ey===eye.y&&ez===eye.z&&reach===far)return
     ex=eye.x;ey=eye.y;ez=eye.z;reach=far
     n=1;slots.fill(0)
-    for(const {min,max} of walls){
+    for(const {min,max,panel} of walls){
+      if(panel?.gone)continue
       if(min.x>ex+far||max.x<ex-far||min.z>ez+far||max.z<ez-far)continue
       const x0=min.x-ex+.012,x1=max.x-ex-.012,z0=min.z-ez+.012,z1=max.z-ez-.012
       const b=min.y-ey+.012,t=(height.get(min)??max.y)-ey-.012
@@ -99,5 +117,5 @@ export function makeOcclusion(boxes){
     return n>1&&(face(off,z,x,y,pos,idx,start,count,false)||face(off+span*2,x,z,y,pos,idx,start,count,true)||
       y+ey>2.65&&(face(span*4-off,z,x,y,pos,idx,start,count,false)||face(span*6-off,x,z,y,pos,idx,start,count,true)))
   }
-  return {prepare,hidden,hiddenFace}
+  return {prepare,hidden,hiddenFace,invalidate(){ex=undefined;revision++},get revision(){return revision}}
 }

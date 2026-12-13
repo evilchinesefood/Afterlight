@@ -24,7 +24,7 @@ function batcher(scene){
  // beyond the building, submitting entire rooms that are out of view.
  const frustum=new T.Frustum(),clip=new T.Matrix4()
  scene.onBeforeRender=(renderer,scene,camera)=>{
-   const shadow=renderer.shadowMap.needsUpdate
+   const shadow=renderer.shadowMap.needsUpdate&&scene.userData.sunRefresh!==false
    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
    frustum.setFromProjectionMatrix(clip)
    if(camera.layers.isEnabled(1))forestView(camera,frustum,shadow)
@@ -107,6 +107,7 @@ function batcher(scene){
     if(!partsHere.some(({box})=>box?.kind==='glass'))mesh.layers.set(1)
     geo.computeBoundingBox()
     const detail=idx.length-end
+    if(!end)mesh.castShadow=false
     const filter=idx.length>=72&&mat.side!==T.BackSide?visibleFaces(mesh,detail):null
     batches.push({mesh,box:geo.boundingBox,detail,filter})
     mesh.matrixAutoUpdate=false;mesh.matrixWorldAutoUpdate=false;scene.add(mesh)
@@ -115,7 +116,7 @@ function batcher(scene){
  }
  return {add,bake}
 }
-function collision(add){
+function collision(add,scene){
  const cells=new Map(),boxes=[],ray=new T.Ray(),hit=new V()
  const key=(x,z)=>Math.floor(x/6)+1000*Math.floor(z/6)
  function solid(x,z,w,d,h,kind,hp=0,bottom=0,object){
@@ -169,6 +170,7 @@ function collision(add){
   return box?{box,dist}:null
  }
  function hide(b,gone=true){
+  if(b.shutter&&b.gone!==gone)scene.userData.occlusion?.invalidate()
   b.gone=gone
   for(let {ib,start,original} of b.ranges){
     if(gone)ib.array.fill(0,start,start+original.length)
@@ -197,6 +199,13 @@ const groundLighting=`
   if(spotLights[0].color.r>0.){
     IncidentLight beam;
     getSpotLightInfo(spotLights[0],-vViewPosition,beam);
+    beam.color*=1./(1.+.124*max(0.,beam.color.r-4.));
+    #if defined(USE_SHADOWMAP) && NUM_SPOT_LIGHT_SHADOWS > 0
+      SpotLightShadow torch=spotLightShadows[0];
+      if(beam.visible && torch.shadowIntensity>0.)
+        beam.color*=getShadow(spotShadowMap[0],torch.shadowMapSize,torch.shadowIntensity,
+                              torch.shadowBias,torch.shadowRadius,vSpotLightCoord[0]);
+    #endif
     ambient+=beam.color*max(0.,dot(N,beam.direction));
   }
   vec3 V=normalize(vViewPosition);
@@ -340,7 +349,7 @@ export function createWorld(scene){
  function shadow(x,z,w,d,opacity=.7){
   const o=new T.Mesh(new T.PlaneGeometry(w,d),shade);o.rotation.x=-PI/2;o.position.set(x,.035,z);add(o)
  }
- const ctx={scene,add,shadow,shade,...collision(add),sites:[]}
+ const ctx={scene,add,shadow,shade,...collision(add,scene),sites:[]}
  ground(ctx)
  const names=['WESTERN ARMS','PHARMACY','ORBIT DINER','NORTH BANK','MARKET','AUTO PARTS','STAR HOTEL','BLUE BIRD','HARDWARE','MEDICAL','METRO','HAVEN','QUICK STOP','GOLDEN GATE','DEPOT','VIDEOTAPE']
  let i=0

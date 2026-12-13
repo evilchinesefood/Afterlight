@@ -244,7 +244,7 @@ function batch(scene,geometry,material,entries,radius,shadow,
   // its prefix. Keep offscreen casters for the light only, so a refresh
   // does not submit the rest of the forest to the camera as well.
   if(shadow)mesh.onAfterShadow=()=>{mesh.count=inView}
-  function show(frustum,eye,light) {
+  function show(frustum,eye,light,hidden) {
     let count=0,first=capacity,last=-1
     function write(entry){
       if(uploaded[count]!==entry){
@@ -262,6 +262,7 @@ function batch(scene,geometry,material,entries,radius,shadow,
       const pad=.7+.05*eye.distanceTo(sphere.center)
       sphere.radius=entry.radius+pad
       if(frustum.intersectsSphere(sphere)&&
+          (!hidden||!hidden(entry.bx-eye.x,entry.by-eye.y,entry.bz-eye.z,entry.radius+.18))&&
           (!tall||frustum.intersectsBox(box.copy(entry.box).expandByScalar(pad+.05*entry.radius)))){
         write(entry)
       }else if(light&&shadow&&light.intersectsSphere(sphere))offscreen.push(entry)
@@ -573,7 +574,7 @@ export function forest(ctx) {
   const rock=new T.IcosahedronGeometry(1,1)
   sets.push(batch(ctx.scene,rock,stone,boulders,54,true,{minSize:.012}))
   const sun=ctx.scene.children.find(o=>o.isDirectionalLight&&o.castShadow)
-  let px=1e4,pz=1e4,fast,wide=0,tall=0
+  let px=1e4,pz=1e4,fast,wide=0,tall=0,occlusion,revision
   const eye=v(0,0,0),facing=new T.Quaternion()
   return function refresh(camera,frustum,shadow) {
     const {x,z}=camera.position,proj=camera.projectionMatrix.elements
@@ -583,7 +584,7 @@ export function forest(ctx) {
       fast=ctx.scene.userData.fast
       px=x;pz=z
       for(const set of sets)set.gather(x,z)
-    }else if(!shadow&&eye.distanceToSquared(camera.position)<.25&&
+    }else if(!shadow&&occlusion===ctx.scene.userData.occlusion&&revision===occlusion?.revision&&eye.distanceToSquared(camera.position)<.16&&
       Math.abs(facing.dot(camera.quaternion))>.9997&&proj[0]>=wide&&proj[5]>=tall)return
     eye.copy(camera.position);facing.copy(camera.quaternion)
     wide=proj[0];tall=proj[5]
@@ -591,6 +592,9 @@ export function forest(ctx) {
     // the shadow atlas. Prepare it now to skip distant offscreen casters.
     if(shadow)sun.shadow.updateMatrices(sun)
     const light=shadow&&sun.shadow.getFrustum()
-    for(const set of sets)set.show(frustum,eye,light)
+    occlusion=ctx.scene.userData.occlusion
+    revision=occlusion?.revision
+    occlusion?.prepare(eye,camera.far)
+    for(const set of sets)set.show(frustum,eye,light,occlusion?.hidden)
   }
 }

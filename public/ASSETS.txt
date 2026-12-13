@@ -7,6 +7,16 @@ Original work
 -------------
 The following assets were created specifically for Afterlight. There is no external asset license for these items.
 
+* Version 1.7 Blackout — new assets were created for this release. No new third-party files or dependencies.
+  - src/utility-art.js, src/evidence.js and src/havens.js — original generator cabinets, switches, labels, enamel and patina atlas, fuel cans, caches, locker, workbench, charger, lit festoons and physical damage fragments. Passing trucks reuse Afterlight's original vehicle kit in src/drive.js.
+  - src/rooms.js and src/room-art.js — furnishings and original artwork for 20 premises. Hand-painted canvas charts, desk clues, shelves, screens, evacuation notices, floor and wall finishes.
+  - src/people.js, src/infected.js and src/infected-motion.js — procedural encounter characters, hair and clothing variations, posture, attack timing, individual collapse animation and wear.
+  - src/glove-gear.js and src/view.js — original finger panels, glove seams, forearm kit, live wrist display, reach and crouch motion.
+  - src/sky.js, src/wet.js, src/street.js, src/render.js, src/effects.js and src/shadow-budget.js — rain layers, reflection shaders, lightning, district lights, flashlight occlusion and dynamic shadow control.
+  - src/blackout-audio.js, src/synthesis.js and src/audio.js — generated radio signals, convoy flyby, generator loop and switches, workbench, cache and progression cues. No recorded samples.
+  - src/radio.js, src/radio.css, src/map.js and index.html — original field radio artwork, signal scope, equipment, shelter, storage, skill and transmission displays. Icons and fonts under the existing licenses below.
+  - tests/blackout-reel.mjs, tests/mix.mjs and tests/encode.mjs — in-engine capture, original titles and a synchronized mix of Afterlight sound events. Documentation and screenshots in reports/blackout use the same game assets.
+
 * Close Quarters update — original artwork, animation and sound implementation for Afterlight. No new third-party assets or dependencies.
   - src/view.js and src/readout.js — Vale dial, Rook inlays and lights, NYX glass, engraved housing, luminous readouts and glove motion. The inspection poses, partial pickups and interrupted reloads are original animations.
   - src/infected.js, src/horde.js and src/contacts.js — directional hit reactions and pose-based contact shapes on the existing original characters.
@@ -41,7 +51,7 @@ The following assets were created specifically for Afterlight. There is no exter
 * src/ambience.js — original Web Audio sound design. Wind, urban and forest beds, sirens, birds, insects, branches, weather, impacts and destruction for glass, masonry, wood and metal.
 * tests/report.mjs, compare.mjs and reports/1.1 and 1.2 — original comparison page and in-engine stills. The page uses the Anton font listed below.
 * tests/reel.mjs and mix.mjs — original in-engine sequence, titles and sound mix using the same assets and sound events as gameplay.
-* public/cover.png — original title artwork generated with OpenAI ImageGen for this project, subject to applicable OpenAI output terms https://openai.com/policies/terms-of-use/ . Only used on the menu.
+* public/cover.webp — original 1.7 Blackout title artwork generated with OpenAI ImageGen for this project, subject to applicable OpenAI output terms https://openai.com/policies/terms-of-use/ . Used on the menu and in release materials.
 
 Audio recordings
 ----------------

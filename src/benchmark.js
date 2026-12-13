@@ -1,4 +1,5 @@
 import './benchmark.css'
+import {frameSampler} from './frame-sampler.js'
 
 // Match the real-time route in tests/potato.mjs. The regular game loop
 // schedules each frame before this observer, including on Adaptive.
@@ -24,6 +25,7 @@ async function measure(api,scene,frame,progress){
  const times=[],initialShots=api.state.fireId,pos=camera.position.clone()
  let t=0,calls=0,triangles=0,distance=0,low=Infinity,high=0,minSize,maxSize
  const initialActors=horde.list.length
+ game.sampler=frameSampler(renderer.getContext())
  const start=await frame()
  let prev=start
  game.start()
@@ -43,11 +45,13 @@ async function measure(api,scene,frame,progress){
    if(progress.textContent!==seconds+'s')progress.textContent=seconds+'s'
  }
  game.pause()
+ const profile=game.sampler.finish()
+ game.sampler=null
  if(distance<.1||(fight&&api.state.fireId-initialShots<2))throw Error('The scene did not complete.')
  const frameTimesMs=times.map(x=>+x.toFixed(3))
  times.sort((a,b)=>a-b)
  const n=times.length
- return {scene,fps:n/t,p95:times[Math.floor(.95*n)],calls:calls/n,minSize,maxSize,
+ return {scene,profile,budgetPercent:100*times.filter(v=>v<=16.85).length/n,fps:n/t,p95:times[Math.floor(.95*n)],calls:calls/n,minSize,maxSize,
    frames:n,seconds:t,meanMs:t*1000/n,triangles:triangles/n,initialActors,
    shots:api.state.fireId-initialShots,distance,frameTimesMs}
 }
@@ -81,6 +85,8 @@ export async function benchmark(api){
  }finally{
    listeners.abort()
    api.game.pause()
+   api.game.sampler?.finish()
+   api.game.sampler=null
    status.remove()
  }
  const preset={low:'Performance',auto:'Adaptive',high:'High'}[api.opts.quality]
@@ -94,20 +100,20 @@ export async function benchmark(api){
    <h3 id="bench-title">${reason?'Test interrupted':'Frame report'}</h3>
    ${reason?'':`<div>${preset} &nbsp; · &nbsp; ${innerWidth}×${innerHeight} window &nbsp; · &nbsp; ${software?'Software WebGL':'WebGL 2'}</div>
    <table>
-     <thead><tr><th>Scene</th><th>Avg FPS</th><th>P95 ms</th><th>Calls</th><th>Render size</th></tr></thead>
+     <thead><tr><th>Scene</th><th>Avg FPS</th><th>P95 ms</th><th>CPU ms</th><th>GPU ms</th><th>Calls</th><th>Render size</th></tr></thead>
      <tbody>${results.map(r=>`<tr><th scope="row">${r.scene}</th>
-       <td>${r.fps.toFixed(1)}</td><td>${r.p95.toFixed(1)}</td><td>${Math.round(r.calls)}</td>
+       <td>${r.fps.toFixed(1)}</td><td>${r.p95.toFixed(1)}</td><td>${r.profile.cpuMs?.toFixed(1)??'—'}</td><td>${r.profile.gpuMs?.toFixed(1)??'—'}</td><td>${Math.round(r.calls)}</td>
        <td>${r.minSize}${r.minSize!==r.maxSize?' – '+r.maxSize:''}</td></tr>`).join('')}</tbody>
    </table>`}
    <p></p><div class="bench-actions"><button>Run again</button><a>Back to game</a></div>`
- dialog.querySelector('p').textContent=reason||'Each scene ran for six seconds. 95% of frames took at most the P95 time. Aim for 16.7 ms or less at 60 FPS. Calls are average draw calls per frame.'
+ dialog.querySelector('p').textContent=reason||'Each route ran for six seconds. P95 covers 95% of frames. Aim for 16.7 ms at 60 FPS. CPU work overlaps GPU work. A dash means the browser did not return GPU timings.'
  dialog.querySelector('button').onclick=()=>location.reload()
  const back=new URL(location.href)
  back.searchParams.delete('benchmark')
  dialog.querySelector('a').href=back.href
  if(!reason){
    // A local file only. No account data, save slots or network requests.
-   const data={preset,viewport:[innerWidth,innerHeight],software:info?!!software:null,
+   const data={version:'1.7',preset,viewport:[innerWidth,innerHeight],software:info?!!software:null,
      audio:!api.opts.muted&&api.opts.volume>0,scenes:results}
    const file=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'})
    const link=document.createElement('a')

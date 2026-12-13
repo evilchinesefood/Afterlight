@@ -1,7 +1,35 @@
 import * as T from 'three'
 
-// Tileable cloud density and stars. Build both once, with continuous
-// derivatives at the texture seams, rather than running six octaves per pixel.
+// The spare alpha channel stores a forked lightning channel. Subdivide
+// long leaps first, then add smaller deviations to the descending branches.
+function lightningMap(pixels,size,random){
+ function fork(x,y,u,v,spread,level,energy){
+   if(level){
+     const a=(x+u)*.5+(random()-.5)*spread,b=(y+v)*.5
+     fork(x,y,a,b,spread*.58,level-1,energy)
+     fork(a,b,u,v,spread*.58,level-1,energy)
+     if(energy>.9&&level===4&&random()>.19){
+       const shift=(.07+.235*random())*size*(Math.floor(b*8/size)%2?1:-1)
+       fork(a,b,a+shift,b-size*(.076+.21*random()),size*.102,5,.37+.37*random())
+     }
+     return
+   }
+   const steps=Math.max(1,Math.ceil(Math.max(Math.abs(x-u),Math.abs(y-v))))
+   for(let i=0;i<=steps;i++){
+     const sx=x+(u-x)*i/steps,sy=y+(v-y)*i/steps
+     const cx=Math.round(sx),cy=Math.round(sy)
+     if(cx<3||cy<3||cx>=size-3||cy>=size-3)continue
+     for(let j=cy-2;j<=cy+2;j++)for(let k=cx-2;k<=cx+2;k++){
+       const index=4*(j*size+k)+3,d=(k-sx)**2+(j-sy)**2
+       pixels[index]=Math.max(pixels[index],255*energy/(1+d*2.4))
+     }
+   }
+ }
+ fork(size*.57,size-5,size*.46,3,size*.27,7,1)
+}
+
+// Tileable cloud density and stars. Build once with continuous derivatives
+// at the texture seams. The cloud field moves independently of the bolts.
 function weatherMap(){
  const size=512,src=new Float32Array(size*size),rgba=new Uint8Array(src.length*4)
  let state=769
@@ -21,11 +49,11 @@ function weatherMap(){
        if(scale===1){
          rgba[i+1]=src[i>>2]>.9965?255:0
          rgba[i+2]=random()*255
-         rgba[i+3]=255
        }
      }
    }
  }
+ lightningMap(rgba,size,random)
  const tex=new T.DataTexture(rgba,size,size)
  tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter
  tex.generateMipmaps=true;tex.wrapS=tex.wrapT=T.RepeatWrapping
@@ -36,8 +64,9 @@ function weatherMap(){
 const skyFragment=`
  varying vec3 dir;
  uniform sampler2D field;
- uniform float clock,night,dusk,rain,bolt;
- uniform vec3 horizon,zenith,axis;
+ uniform float clock,night,dusk,rain,bolt,detailed;
+ uniform vec3 horizon,zenith,axis,skyglow;
+ uniform vec4 strike;
  void main(){
    vec3 ray=normalize(dir);
    float h=max(0.,ray.y);
@@ -57,13 +86,47 @@ const skyFragment=`
    if(night>.01){
       vec2 stars=ray.xz/(1.+h)*.83;
       vec2 sampleGB=texture2D(field,stars).gb;
-      sky+=vec3(.6,.8,1.)*sampleGB.x*sampleGB.y*smoothstep(.03,.45,h)*night;
+      sky+=vec3(.6,.8,1.)*sampleGB.x*sampleGB.y*smoothstep(.03,.45,h)*night*(1.-.84*rain);
       moon*=.76+.55*texture2D(field,ray.xy*2.6).r;
    }
    vec3 scatter=mix(sun,moon,night);
    scatter*=1.-.69*veil;
    vec3 c=mix(sky,deck,veil)+scatter*smoothstep(-.04,.18,h);
-   c+=bolt*vec3(.43,.61,.98)*(.22+veil);
+   // A lower bank of moving cloud hides a portion of the sky during
+   // showers. Sunlit edges retain a copper tint through the blue hour.
+   if(detailed>.5&&rain>.01){
+     vec2 scud=uv*vec2(.59,1.04)+wind*2.3+vec2(.28,.15);
+     float body=texture2D(field,scud).r;
+     float edge=texture2D(field,scud+axis.xz*.016).r;
+     float mass=.74*body+.26*cloud;
+     float thickness=smoothstep(.32,.71,mass+.105*rain);
+     float coverage=rain*smoothstep(.018,.28,h)*thickness;
+     float forward=max(dot(axis,ray),0.);
+     float rim=max(0.,body-edge)*(.33+forward*forward);
+     vec3 lining=mix(vec3(.41,.58,.77),vec3(1.6,.51,.12),dusk);
+     lining=mix(lining,vec3(.21,.36,.54),night);
+     vec3 base=mix(vec3(.093,.132,.2),vec3(.009,.016,.029),night);
+     vec3 under=base*(1.32-.69*thickness)+lining*(.4*rim+.063*(1.-thickness));
+     c=mix(c,under,.83*coverage);
+     c+=lining*rim*coverage*.54;
+   }
+   // Low cloud catches a little spill from restored districts at night.
+   float spill=skyglow.z+max(0.,dot(skyglow.xy,ray.xz));
+   c+=vec3(1.,.395,.115)*spill*(1.-smoothstep(.01,.34,h))*(.44+.56*veil);
+   if(bolt>0.){
+     float toward=max(0.,dot(ray.xz,strike.xy));
+     float lobe=toward*toward;
+     lobe*=lobe;
+     vec3 light=vec3(.43,.61,.98)*bolt;
+     c+=light*(.22+veil)*(.32+.49*lobe);
+     if(toward>.7){
+       vec2 coord=vec2(dot(ray.xz,vec2(-strike.y,strike.x))*strike.z+.5,h*strike.w);
+       float arc=texture2D(field,coord).a;
+       float bounds=(1.-smoothstep(.36,.49,abs(coord.x-.5)))*
+                    (1.-smoothstep(.62,.98,coord.y))*smoothstep(.0,.048,h);
+       c+=light*arc*bounds*12.;
+     }
+   }
    gl_FragColor=vec4(c,1.);
  }
 `
@@ -74,7 +137,10 @@ export function sky(scene,sun,skyLight){
  const axis=new T.Vector3(),previous=new T.Vector3()
  scene.userData.lightAxis=axis
  const horizon=scene.fog.color,zenith=new T.Color()
+ const strike=scene.userData.strike=new T.Vector4(0,-1,2,1.65)
+ const skyglow=scene.userData.skyglow=new T.Vector3()
  const uniforms={field:{value:weatherMap()},horizon:{value:horizon},zenith:{value:zenith},axis:{value:axis},
+   strike:{value:strike},skyglow:{value:skyglow},detailed:{value:0},
    clock:{value:0},night:{value:0},dusk:{value:0},rain:{value:0},bolt:{value:0}}
  // Interpolate the ray itself across the viewport. The camera rotation
  // applies equally to the live view and the wider cached field of view.
@@ -118,6 +184,12 @@ export function sky(scene,sun,skyLight){
    scene.fog.density=(balanced?.019:low?.025:.0147)+fog*.014+rain*.004+night*.002
    uniforms.clock.value=state.time;uniforms.dusk.value=dusk;uniforms.night.value=night
    uniforms.rain.value=rain;uniforms.bolt.value=lightning
+   uniforms.detailed.value=low?0:1
+   if(lightning>0){
+     // Both return strokes share the same path, even across save/load.
+     const event=Math.floor((state.time+9.1)/19.7),angle=(event-4)*2.58+.063
+     strike.set(sin(angle),-cos(angle),event%2?-2.54:2.1,1.75+.31*sin(event))
+   }
    sun.color.copy(C.noon).lerp(C.gold,evening).lerp(C.copper,dusk).lerp(C.silver,night)
    sun.intensity=(1-night)*(2.3+day*1.67)*clear+night*(.86-rain*.22)+lightning*3.1
    sun.shadow.intensity=.95-.17*rain-.12*night

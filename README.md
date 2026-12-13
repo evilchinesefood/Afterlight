@@ -1,12 +1,31 @@
-# Afterlight
+# Afterlight 1.7 · Blackout
 
-[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Watch Close Quarters](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Trailer](media/trailer/Afterlight.mp4) · [Run benchmark](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Screenshots](reports/close-quarters/after/) · [Asset credits](public/ASSETS.txt)
+[Play Afterlight online](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Watch Blackout](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Release report](reports/blackout/) · [Run benchmark](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Screenshots](reports/blackout/features/) · [Asset credits](public/ASSETS.txt)
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
 
+[![Afterlight 1.7 gameplay](reports/blackout/poster.jpg)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html)
+
+## 1.7 · Blackout
+
+The lights are going out in Greyhaven. Each circuit you bring back powers a neighborhood, opens locked caches and gives the infected a new sound to follow. Blackout is the fourth game mode. Your Story, Extraction and Endless saves have their own slots.
+
+1. **Start the first generator.** You begin at dusk with one can of fuel. Approach the yellow cabinet on Main Street, press **E**, then stay within 12 metres for five seconds. Leave too soon and the circuit trips. You can restart a primed cabinet for free.
+2. **Pick a route.** Use **J** to pause and open the radio. Track fuel, a cache or any remaining circuit. Check **M** for movement on the roads. West End, East District and Pine Watch can be tackled in any order. The very last circuit becomes your defense site.
+3. **Listen for 91.3 FM.** Press **Y** to pin a live call. A blue flare might lead to June. A red one might be an ambush. Watch for a relief convoy on the highway and an emergency transmission from a substation. Calls have deadlines and their order changes between runs.
+4. **Keep quiet.** Toggle crouch with **C**. Running, driving, shooting and leaving generators on can draw a roaming pack. A flashlight makes you easier to spot. Throw a six-second noise lure with **L** at the cost of one scrap.
+5. **Build a refuge.** Inside Orbit Diner, Haven or Pine Watch, open **J**. Add a light and charger, reinforced doors, a workbench and a 24-item locker. Stores are local. A broken window or damaged barricade stays that way when you save and return.
+6. **Hold the line.** Stay within 15 metres of your fourth station for 45 seconds to finish. Stepping out pauses the clock. You can save during the defense with **K**.
+
+Open the **Equipment** channel to see jacket, boots and lamp condition. Repair worn gear at a workbench. Five dangerous caches contain rare and relic gear. Each requires power in its district. Earn XP for helping people, restoring power and surviving. Spend points across ten ranks in Soft Steps, Second Wind and Salvager. Progress belongs to the current run.
+
+The new radio, shelters, field gear and traveling hordes also appear in the older modes. Their original objectives and endings still apply. Choose **Blackout** on the menu if your browser remembers another mode.
+
+[Download the Blackout video with sound](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.7-Blackout.mp4) · [Field guide (PDF)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.7-Blackout.pdf) · [Compare frames and timing](reports/blackout/) · [Data](reports/blackout/metrics.json)
+
 ## Quick start
 
-Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. For offline play, [download Close Quarters](https://raw.githubusercontent.com/evilchinesefood/Afterlight/main/releases/close-quarters/Afterlight.zip), extract the ZIP and open Afterlight.html in a desktop browser. Offline progress stays separate from the web game. For development, install Node.js 22.12 or newer and run these commands from the checkout.
+Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. For offline play, [download Afterlight 1.7](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.7-Blackout.zip), extract the ZIP and open Afterlight.html in a desktop browser. Offline progress stays separate from the web game. For development, install Node.js 22.12 or newer and run these commands from the checkout.
 
 ```sh
 npm ci
@@ -22,6 +41,10 @@ Press **X** to inspect any of the three first-person models. Aiming, firing, spr
 In the main menu, choose **Settings → Test this device** to run the city, forest and 17-infected fight on your own hardware. **Save results** downloads the measurements as JSON, including frame times and the range of internal render sizes. The benchmark leaves your saves in place.
 
 ## Renderer update
+
+Blackout culls more of the world behind intact doors and walls and skips work for hidden infected. Opening or breaking a surface updates visibility. The sun and flashlight have separate shadow budgets. High includes moving infected in the flashlight shadow map. Adaptive reacts faster during a sustained slowdown and waits for stable motion before trying a larger image again.
+
+The built-in test now reports simulation and drawing work on the CPU plus independent WebGL timing where supported. These measurements overlap. The results download includes the raw samples. A missing GPU time means the browser did not provide a usable timer.
 
 Adaptive adjusts the internal 3D image size to the measured frame rate. The HUD stays at display resolution. At 16∶9 on hardware WebGL the game starts at up to 1280 × 720 and can increase to 1600 × 900 after several stable seconds. On software WebGL it starts at up to 640 × 360. Opening fullscreen preserves the same pixel budget. A single slow frame won't trigger a resize.
 
@@ -44,7 +67,7 @@ The tags `v1.0.0` through `v1.6.0` preserve the original release source archives
 - **Extraction** keeps the original open route. Collect two fuses, signal the northern relay and survive in range for 45 seconds.
 - **Endless** tracks the highest calendar day reached. Each midnight brings a new relief drop, rotating between the city, highway, forest and east district. The case supplies food, medical supplies, charge, boards and ammunition. Away from the player, supply caches refresh and the threat increases over the first seven days. There is no final extraction.
 
-The game keeps one local save per mode in browser storage. It saves every 20 simulated seconds, when leaving a conversation, on pause and on page hide. K saves manually. To continue, choose the same mode on the same browser and origin. A standalone file and a hosted game can have different save locations. Private browsing or disabled storage may prevent persistence. Story and Extraction let you retry from your last checkpoint after death. Finishing either mode clears that checkpoint. Death ends an Endless run and keeps your day record. New run replaces the save for the selected mode.
+The game keeps one local save per mode in browser storage. It saves every 20 simulated seconds, when leaving a conversation, on pause and on page hide. K saves manually. To continue, choose the same mode on the same browser and origin. A standalone file and a hosted game can have different save locations. Private browsing or disabled storage may prevent persistence. Story, Extraction and Blackout let you retry from your last checkpoint after death. Finishing one of those modes clears that checkpoint. Death ends an Endless run and keeps your day record. New run replaces the save for the selected mode.
 
 ## 1.5 · Dead City
 
@@ -60,7 +83,7 @@ Scavenge street-level food, medical kits, batteries and components. Each new cal
 
 ## 1.3 · Nightfall
 
-Greyhaven now starts at 15:30. A full day lasts eight minutes. Lightning precedes thunder, the power grid fails by district, dusk screams herald a larger horde, and stormy nights give way to dawn. Check the clock and weather at the upper right. The flashlight has about 128 seconds of charge. Supply caches recharge it. Face an entrance within 2.55 metres and press B to place or recover boards. Shelter reduces exposure, but noise still draws a crowd. Doors can be breached.
+Greyhaven starts at 15:30 in the original modes. Blackout opens at 17:54. A full day lasts eight minutes. Lightning precedes thunder, the power grid fails by district, dusk screams herald a larger horde, and stormy nights give way to dawn. Check the clock and weather at the upper right. The flashlight has about 128 seconds of charge. Supply caches recharge it. Face an entrance within 2.55 metres and press B to place or recover boards. Shelter reduces exposure, but noise still draws a crowd. Doors can be breached.
 
 High graphics add shadow-aware volumetric scattering. Wet asphalt uses procedural reflected silhouettes and light streaks. New vegetation, facial detail, animated poses and camera motion are original. Street culling, cached static depth, offscreen animation and foliage filtering reduce redundant rendering. The collision grid now also handles ray queries.
 
@@ -89,7 +112,11 @@ Start at Main Street with a V09 Vale pistol. Check the map for the Rook 12 shotg
 | WASD, mouse | Move and look |
 | Left / right mouse | Fire / aim |
 | Shift / Space | Sprint / jump |
-| E | Search, open or activate |
+| E | Search, open, activate or reply to an encounter |
+| C / L | Toggle crouch / throw a noise lure |
+| J / Y | Field radio / track live call |
+| A or D, W or S, Enter | Radio channel, selection and action |
+| R in Locker | Withdraw one item. Enter deposits one. |
 | R / F | Reload / shove |
 | X | Inspect the equipped model. Tap again to lower it. |
 | 1, 2, 3 or wheel | Switch between recovered guns |
@@ -109,7 +136,7 @@ The arrow keys can turn the view if pointer lock is unavailable. Doors, glazed s
 
 ## Build
 
-Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev` to serve the project on port 3000. `npm run build` creates the web version in dist. `npm run offline` creates dist/Afterlight.html. Run the offline command after the web build, since Vite clears dist.
+Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev` to serve the project on port 3000. `npm run build` creates the web version in dist. `npm run offline` creates dist/Afterlight.html. Run the offline command after the web build, since Vite clears dist. Use `npm run package:offline` with Python 3 to verify and refresh the ZIP in `releases/1.7/`. A web release bundles the checked-in ZIP, field guide and clip under `dist/downloads/`. Refresh the release files before the final web build.
 
 The asset and license register is in public/ASSETS.txt. All gameplay is rendered from live geometry and textures. The title illustration appears only in the menu.
 
@@ -127,9 +154,21 @@ Run `node tests/renderer.mjs` for deterministic checks of resolution changes, ca
 PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
 ```
 
+### 1.7 · Blackout performance
+
+We compared the shared Extraction route against Close Quarters at `c0b5df7`. The test alternated 12 runs per build and scene on a four-core CPU allocation with software WebGL, audio on, a 1280 × 720 window and a fixed 704 × 396 drawing buffer. The CPU-only host missed 60 FPS in all three scenes. The city got faster. The forest and fight averages fell slightly. [Results, machine details and raw data](reports/blackout/) include separate CPU and WebGL timings.
+
+| Scene | Previous FPS | 1.7 FPS | Mean frame time | P95 |
+|---|---:|---:|---:|---:|
+| City | 24.76 | 26.26 | 40.4 → 38.1 ms | 83.2 → 66.7 ms |
+| Forest | 33.29 | 31.72 | 30.0 → 31.5 ms | 66.6 → 66.7 ms |
+| 17 infected | 22.00 | 21.63 | 45.4 → 46.2 ms | 83.2 → 75.0 ms |
+
+A separate Adaptive test at Pine Watch averaged 27.7 FPS during the opening of the Blackout defense. It included rain, 17 infected, a moving flashlight and all four circuits. The wall visibility check matched all 264 reference views. The menu illustration now uses a 316 KB WebP at the original dimensions.
+
 ### Close Quarters update
 
-[Watch with sound and compare frames](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Full report and screenshots](reports/close-quarters/) · [Six-page PDF](reports/close-quarters/Afterlight-Close-Quarters.pdf) · [Raw measurements](reports/close-quarters/metrics.json)· [Download the MP4](https://raw.githubusercontent.com/evilchinesefood/Afterlight/main/media/Afterlight-Close-Quarters.mp4)
+[Watch Close Quarters with sound](media/Afterlight-Close-Quarters.mp4) · [Full report and screenshots](reports/close-quarters/) · [Six-page PDF](reports/close-quarters/Afterlight-Close-Quarters.pdf) · [Raw measurements](reports/close-quarters/metrics.json)· [Download the MP4](https://raw.githubusercontent.com/evilchinesefood/Afterlight/main/media/Afterlight-Close-Quarters.mp4)
 
 Compared with `f7411c0` in Chromium 156 on Mesa llvmpipe with a four-core CPU quota. Each build completed 12 six-second runs per scene, with audio enabled and a fixed 704 × 396 render size in a 1280 × 720 window. **The software renderer missed 60 FPS in all three scenes.** Startup took 15.7 s → 10.4 s on average.
 
@@ -246,6 +285,7 @@ The combat test includes brief movement and substantial stationary time. Continu
 - Run `npm run report` after the web build to generate dist/compare.html and the standalone interactive comparison in the parent directory. The comparison uses the measured runs saved in reports. Run `npm run compare` against the development server to save fresh screenshots under /tmp/afterlight-review or set SHOTS to another directory.
 - Run `npm run motion` with the development server up for two 7-second strafing and turning tests. The report goes to /tmp/afterlight-motion.json.
 - Run `npm run combat` with the development server up to measure real-time movement, firing, switching and reloading for 11.5 seconds. The report goes to `/tmp/afterlight-combat.json`. The test checks that all three guns fired and reloaded.
-- Run `npm run reel` after the benchmark with FFmpeg installed. This creates `../Afterlight-Close-Quarters.mp4`. It captures a scripted in-engine sequence on High, stepping the simulation at 60 Hz and saving 30 frames per second. The Web Audio engine replays the logged events in an offline stereo mix for synchronization. The end card shows the independent live combat result. The video playback rate does not measure browser performance.
+- Run `npm run reel` with the dev server running, Chromium and FFmpeg installed. This uses `reports/blackout/metrics.json` for the closing card and creates `../Afterlight-1.7-Blackout.mp4`. It captures a scripted in-engine sequence on High, stepping the simulation at 60 Hz and saving 30 frames per second. The Web Audio engine replays the logged events in an offline stereo mix for synchronization. The end card shows the three independent real-time results. The video playback rate does not measure browser performance.
 - Set `GAME_URL` to override the development server URL, including its trailing slash. On a Linux desktop, `MESA=1` launches the benchmark and scene capture in headed Chromium with OpenGL. Check the renderer name in the report to see which device was used.
+- `npm test` covers the grid, equipment, event shuffle, rendering and simulation. Run `npm run blackout` against the development server for encounter fixtures and a full four-station route. Use `GAME_URL=http://127.0.0.1:4173/ node tests/play-blackout.mjs` against the production preview to verify saves and radio controls with normal browser input.
 - For a short production smoke test, build both versions, run `npm run static`, then `npm run bench`. This script opens the standalone file over HTTP on port 4173, checks firing, pause and resume, and measures 14 frames after warm-up.

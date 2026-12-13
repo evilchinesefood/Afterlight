@@ -1,3 +1,4 @@
+import {expedition} from './expedition'
 import {pairTimes,pairStart,rookDuration,cancelTime,inspectTime} from './timing.js'
 import {broadcast} from './broadcast'
 import {makeDrop} from './drops'
@@ -18,7 +19,7 @@ const arms=[
  {name:'Rook 12',mag:6,delay:.78,load:rookDuration,damage:24,spread:.079,kick:.082,steady:1,bloom:0,recover:0},
  {name:'NYX 4',mag:30,delay:.095,load:1.85,damage:31,spread:.018,kick:.021,steady:.52,bloom:.36,recover:1.62}
 ]
-const welcome='M   Map    ·    E   Search    ·    I   Pack    ·    B   Boards'
+const welcome='J   Radio    ·    M   Map    ·    E   Search    ·    C   Crouch'
 const impactResult=['','hit','critical','kill','critical-kill']
 const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 function text(id,v){const el=$(id);if(el.textContent!==String(v))el.textContent=v}
@@ -65,7 +66,7 @@ export async function createGame(opts,audio,end,profiling=false){
  const ctx=createWorld(scene),fx=effects(ctx),loot=caches(ctx),bear=compass(),map=districtMap(ctx,loot.items)
  const climate=ctx.climate=climateAt(0),doors=thresholds(ctx)
  const supplies=survival(ctx),allItems=[...loot.items,...supplies.items]
- let battery,boards,anchor
+ let battery,boards,anchor,sneak=0,crouched=false,reach=0
  const vital=()=>({charge:battery,life,packs,boards,stamina})
  function manage(action){
    const s=vital(),out=action(s)
@@ -82,12 +83,12 @@ export async function createGame(opts,audio,end,profiling=false){
  }
  function sleep(){
    if(!supplies.rest){tell('Rest at a green safehouse marker');return}
-   if(siege>=0||nearest<6){tell('Cannot rest  ·  Danger nearby');return}
+   if(siege>=0||field.surge||nearest<6){tell('Cannot rest  ·  Danger nearby');return}
    if(climate.hour>6&&climate.hour<17){tell('Rest after 17:00');return}
    if(!ctx.barricades.some(b=>b.distanceToPoint(p)<20)){tell('Barricade a safehouse door first');return}
    if(!supplies.bag.food){tell('Need one ration to rest');return}
    supplies.bag.food--;supplies.bag.used--;supplies.bag.hunger=Math.min(100,supplies.bag.hunger+25)
-   time+=((6.75-climate.hour+24)%24)*20;climateAt(time,climate)
+   time+=((6.75-climate.hour+24)%24)*20;updateClimate()
    life=Math.min(100,life+45);stamina=100;torch=false;noise=90
    renderer.shadowMap.needsUpdate=true;audio.play('heal');tell('Dawn  ·  Rested and recovered',4)
  }
@@ -114,7 +115,7 @@ export async function createGame(opts,audio,end,profiling=false){
  function tell(s,duration=1.8){note=s;notice=duration}
  function damage(amount){
   if(invuln>0)return
-  life=Math.max(0,life-amount);hurt=1;invuln=.42;audio.play('hurt')
+  life=Math.max(0,life-field.injured(amount));hurt=1;invuln=.42;audio.play('hurt')
  }
  function pan(pos){
    const dx=pos.x-p.x,dz=pos.z-p.z
@@ -128,31 +129,42 @@ export async function createGame(opts,audio,end,profiling=false){
  }
  function breakPart(b,dmg,point,vec=up){
   if(b.gone)return
+  dmg=field.reinforce(b,dmg)
   const destroy=b.hp>0&&(b.hp-=dmg)<=0
   const kind=b.surface||(b.kind==='prop'||b.kind==='relay'?'metal':b.kind==='wall'&&!b.initial?'stone':b.kind)
   fx.burst(point,vec,kind,destroy?b:null,destroy?50:9,b)
+  field.remember(b,point,destroy,kind)
   if(destroy){
     broken++;ctx.hide(b);if(b.kind==="barricade")doors.sync()
     if(kind!=='glass')renderer.shadowMap.needsUpdate=true
   }
   audio.play(kind==='door'?'wood':kind==='wall'?'stone':kind,+destroy,pan(point))
  }
- Object.assign(ctx,{audio,pan,hurt:damage,break:breakPart})
+ Object.assign(ctx,{player:p,audio,pan,hurt:damage,break:breakPart})
  const drive=ctx.drive=vehicles(ctx)
  const story=broadcast(ctx),drop=makeDrop(ctx)
  const horde=makeHorde(ctx)
- let mode=opts.mode||'extract',endless,isStory,seed,checkpoint,bestDay,lastSupply
+ let mode=opts.mode||'extract',endless,isStory,blackout,seed,checkpoint,bestDay,lastSupply
+ const field=expedition(ctx,supplies,horde,doors,{tell,save,manage,people:()=>isStory?story.people:[],relief(small){
+   reserve[0]+=small?18:30;reserve[1]+=small?5:12;reserve[2]+=small?24:60;packs++
+   if(!small){boards++;battery=100}
+ }})
+ function updateClimate(){climateAt(time+(blackout?48:0),climate)}
  function target(){
+   const pin=siege<0&&field.target()
+   if(pin)return pin
    return endless?drop.target:isStory&&siege<0?story.objective(fuses).target:null
  }
- ctx.mapExtras=({g,label,rect,X,Z,gold})=>{
+ ctx.mapExtras=api=>{
+   const {g,label,rect,X,Z,gold}=api
+   field.showMap(api)
    const a=target()
    if(!a)return
    const x=X(a.x),z=Z(a.z)
    g.strokeStyle=gold;g.lineWidth=5;g.beginPath();g.arc(x,z,21,0,2*PI);g.stroke()
    const lx=x+(x<780?88:-88)
-   rect(lx,z,128,35,'#141613')
-   label(endless?'RELIEF':a.name.toUpperCase(),lx,z,gold,22)
+   rect(lx,z,142,35,'#141613')
+   label(a===drop.target?'RELIEF':(a.name||('type' in a?'FM 91.3':'Fuel')).toUpperCase(),lx,z,gold,21,'Barlow Condensed',134)
  }
  function answer(code){
    if(!story.active)return
@@ -177,7 +189,7 @@ export async function createGame(opts,audio,end,profiling=false){
    })
    return {version:1,mode,time,day:climate.day,life,stamina,packs,boards,battery,torch,noise,kills,fuses,siege,broken,index,
     mag:[...mag],reserve:[...reserve],owned:[...owned],p:p.toArray(),yaw,pitch,jump,airborne,velocity,seed,
-    edits,loot:loot.items.map(a=>a.taken),supplies:supplies.snapshot(),story:structuredClone(story.snapshot()),
+    blackout:field.snapshot,crouched,sneak,edits,loot:loot.items.map(a=>a.taken),supplies:supplies.snapshot(),story:structuredClone(story.snapshot()),
     drive:drive.snapshot(),horde:horde.snapshot(),drop:drop.snapshot()}
  }
  function save(){
@@ -195,12 +207,14 @@ export async function createGame(opts,audio,end,profiling=false){
      if(b.gone!==gone)ctx.hide(b,gone)
      b.hp=hp
    }
+   crouched=!!data.crouched;sneak=data.sneak||0
    p.fromArray(data.p);camera.rotation.set(pitch,yaw,0,'YXZ');camera.getWorldDirection(dir)
    loot.items.forEach((a,i)=>a.taken=data.loot[i])
-   climateAt(time,climate);doors.sync()
+   updateClimate();doors.sync()
    drive.restore(data.drive);supplies.restore(data.supplies);story.restore(structuredClone(data.story))
    if(!horde.restore(data.horde))throw Error('Invalid horde save')
    drop.restore(data.drop);syncDrops();loot.update(time,p)
+   field.reset(seed,time,p,data.blackout)
    supplies.tick(p,0,0,climate.day);indoor=surface(p)===2
    checkpoint=time;renderer.shadowMap.needsUpdate=true
    tell('Resumed  ·  Day '+climate.day+'   /   '+climate.clock)
@@ -208,7 +222,8 @@ export async function createGame(opts,audio,end,profiling=false){
  }
  function reset(nextMode,restoring=false){
   if(typeof nextMode==='string')mode=nextMode
-  ctx.mode=mode;endless=mode==='endless';isStory=mode==='story'
+  ctx.mode=mode;endless=mode==='endless';isStory=mode==='story';blackout=mode==='blackout'
+  crouched=false;sneak=reach=0
   ctx.people=isStory?story.people:[]
   seed=Math.floor(rand()*2147483647);checkpoint=lastSupply=0;bestDay=record()
   story.reset();drop.reset()
@@ -222,13 +237,14 @@ export async function createGame(opts,audio,end,profiling=false){
   index=loading=cool=kick=flash=heal=shove=yaw=pitch=lookX=lookY=step=jump=velocity=0
   walk=aim=run=sway=recoil=hurt=invuln=hit=lockout=0
   mapping=torch=win=false;interact=null;nearest=100
-  ctx.resetWorld();drive.reset();doors.reset();supplies.reset();battery=100;boards=2;anchor=null;ctx.sheltered=ctx.indoor=false;climateAt(0,climate);fx.reset();loot.reset();if(!restoring)horde.reset()
-  if(endless)for(const item of loot.items)if(['fuse','relay'].includes(item.type))item.taken=true
+  ctx.resetWorld();drive.reset();doors.reset();supplies.reset();battery=100;boards=2;anchor=null;ctx.sheltered=ctx.indoor=false;updateClimate();fx.reset();loot.reset();if(!restoring)horde.reset()
+  if(!restoring)field.reset(seed,time,p)
+  if(endless||blackout)for(const item of loot.items)if(['fuse','relay'].includes(item.type))item.taken=true
   syncDrops()
-  if(isStory){yaw=PI;camera.rotation.set(0,yaw,0,'YXZ')}
+  if(isStory||blackout){yaw=isStory?PI:.9;camera.rotation.set(0,yaw,0,'YXZ');camera.getWorldDirection(dir)}
   loot.update(time,p)
   renderer.shadowMap.needsUpdate=true
-  tell(welcome,5)
+  tell(blackout?'E   Start generator   ·   J   Field radio   ·   M   Map':welcome,6)
  }
  const inWoods=()=>Math.max(Math.abs(p.x),Math.abs(p.z))>72
  function zone(){
@@ -256,7 +272,7 @@ export async function createGame(opts,audio,end,profiling=false){
   audio.play('reload',index,0,loadStart)
  }
  function take(item){
-   if(supplies.items.includes(item)){tell(manage(s=>supplies.take(item,s)));return}
+   if(supplies.items.includes(item)){tell(manage(s=>supplies.take(item,s)));if(item.taken)field.scavenge(item.type);return}
    const t=item.type
    if(t==='relay'){
     if(isStory&&story.objective(fuses).index<5){tell(story.objective(fuses).title);return}
@@ -270,17 +286,20 @@ export async function createGame(opts,audio,end,profiling=false){
     if(typeof t==='number'){owned[t]=true;reserve[t]+=t===1?18:90;change(t);msg=arms[t].name+'  +  Ammo'}
     if(t==='supply'){reserve[0]+=24;reserve[1]+=8;reserve[2]+=45;packs++;battery=100;boards++;msg='Ammo  +  Medkit  +  Charge  +  Boards'}
     if(t==='fuse'||t==='med')reserve[0]+=12
-    tell(msg);audio.play('pickup')
+    field.scavenge(t)
+    tell(t==='supply'?'Ammo, medicine, boards  ·  +1 fuel':msg);audio.play('pickup')
    }
    item.taken=true;item.o.visible=false
  }
  function actions(carry){
    interact=null
    if(pressed.has('KeyK'))tell(save()?'Progress saved':'Cannot save  ·  Check browser storage')
+   if(pressed.has('KeyY'))field.signal()
    if(pressed.has('KeyV')){
     const facing=drive.toggle(p,yaw)
     if(facing!=null){
      yaw=facing;pitch=ctx.driving?-.135:0;torch=false;airborne=false
+     crouched=false;sneak=reach=0
      velocity=jump=aim=run=walk=0;camera.rotation.set(pitch,yaw,0,'YXZ');camera.getWorldDirection(dir)
      clearInput()
      tell(ctx.driving?'W S   Drive   ·   A D   Turn   ·   Space   Brake':'On foot')
@@ -291,10 +310,19 @@ export async function createGame(opts,audio,end,profiling=false){
      if(pressed.has('KeyM'))mapping=!mapping
      pressed.clear();click=firing=scope=false;return
    }
+   if(pressed.has('KeyC'))crouched=!crouched
+   if(pressed.has('KeyL')){field.noiseLure(dir);reach=1}
+   // Keep proximity pickup, but give the object under the reticle priority
+   // when two supplies, or a station and a supply, overlap.
+   function score(a,d){
+     const dx=a.x-p.x,dz=a.z-p.z
+     const alignment=(dir.x*dx+dir.z*dz)/Math.max(.001,Math.hypot(dx,dz)*Math.hypot(dir.x,dir.z))
+     return d-(alignment>.92?1.5+.8*alignment:Math.max(0,alignment)*.6)
+   }
    let best=Infinity
    for(const a of allItems){
     if(a.taken||a.d>2.35)continue
-    const priority=a.d-(loot.items.includes(a)?.45:0)
+    const priority=score(a,a.d)-(loot.items.includes(a)?.34:0)
     if(priority>=best)continue
     v.set(a.x,1,a.z).sub(p)
     const limit=v.length()-.3
@@ -314,14 +342,22 @@ export async function createGame(opts,audio,end,profiling=false){
      const n=Math.min(2,bag.capacity-bag.used);bag.food+=n;bag.used+=n
      tell('Relief  ·  Ammo, charge, food and medicine',3);audio.play('pickup')
    }}
+   if(!interact||best!==Infinity){
+     const other=field.prompt()
+     if(other){
+       const a=other.source
+       if(!interact||score(a,meters(a.x,a.z,p))<best)interact=other
+     }
+   }
    if(isStory)interact=story.prompt(p,dir,fuses)||interact
-   if(pressed.has('KeyE')&&interact){interact.use();interact=null}
+   if(pressed.has('KeyE')&&interact){reach=1;interact.use();interact=null}
    if(story.active){mapping=false;clearInput();return}
    if(pressed.has('KeyQ'))tell(manage(s=>supplies.use(0,s)))
    if(pressed.has('KeyG'))sleep()
    if(pressed.has('KeyM'))mapping=!mapping
    if(pressed.has('KeyT')){
-    if(battery>0)torch=!torch
+    if(!field.lightUse())tell('Lamp broken  ·  Repair at a workbench')
+    else if(battery>0)torch=!torch
     else tell('Flashlight empty  ·  Search supplies')
    }
    anchor=doors.nearby(p,dir)
@@ -355,7 +391,7 @@ export async function createGame(opts,audio,end,profiling=false){
    if(pressed.has('KeyF')&&!shove&&!heal&&!holster&&!swap){
     if(loading)audio.cancelReload?.()
     returning=loadStart=0;shove=1;loading=0;cool=.48;audio.play('shove')
-    shoot(true)
+    field.shove();shoot(true)
    }else if((buffered>0||(firing&&index===2&&(mag[index]||reserve[index])))&&cool<=0&&!loading&&!holster&&!swap&&!heal&&!shove){
     buffered=0
     if(mag[index]>0)shoot(false,carry)
@@ -411,7 +447,7 @@ export async function createGame(opts,audio,end,profiling=false){
      target.damage(melee?42:gun.damage*(head?3:1),vector,point)
      fx.burst(point,vector,'blood',null,head?16:9)
      const killed=target.hp<=0
-     if(killed){kills++;audio.play('kill',1,pan(point))}
+     if(killed){kills++;field.defeated(target);audio.play('kill',1,pan(point))}
      else if(!score)audio.play('hit',1,pan(point))
      score=Math.max(score,(killed?3:1)+Number(head&&!melee))
     }else if(solid)breakPart(solid.box,melee?36:gun.damage,point,vector)
@@ -436,12 +472,14 @@ export async function createGame(opts,audio,end,profiling=false){
   yaw+=dt*2*(held('ArrowLeft')-held('ArrowRight'));pitch=clamp(pitch+dt*1.5*(held('ArrowUp')-held('ArrowDown')),-1.45,1.45)
   const x=held('KeyD')-held('KeyA'),z=held('KeyS')-held('KeyW')
   const moving=!!(x||z)
-  let fast=moving&&(held('ShiftLeft')||held('ShiftRight'))&&!scope&&!firing&&!click&&!buffered&&!lockout&&stamina>0
-  if(fast){stamina=Math.max(0,stamina-13*dt);if(stamina===0)lockout=1}
+  if(held('ShiftLeft')||held('ShiftRight')||pressed.has('Space'))crouched=false
+  sneak=damp(sneak,+crouched,13,dt)
+  let fast=moving&&!crouched&&(held('ShiftLeft')||held('ShiftRight'))&&!scope&&!firing&&!click&&!buffered&&!lockout&&stamina>0
+  if(fast){stamina=Math.max(0,stamina-field.sprintCost()*dt);if(stamina===0)lockout=1}
   else{stamina=Math.min(100,stamina+(supplies.bag.hunger<20?4:10)*dt);if(stamina>21)lockout=0}
   run=damp(run,+fast,10,dt)
   aim=damp(aim,scope&&!loading&&!holster&&!swap&&!shove&&!heal?1:0,17,dt)
-  v.set(x,0,z).normalize().applyAxisAngle(up,yaw).multiplyScalar(dt*(3.85+run*2.82-1.74*aim))
+  v.set(x,0,z).normalize().applyAxisAngle(up,yaw).multiplyScalar(dt*(3.85+run*2.82-1.74*aim)*(1-.52*sneak))
   const oldX=p.x,oldZ=p.z
   ctx.move(p,v.x,v.z,.32,jump)
   for(const person of ctx.people){
@@ -491,14 +529,15 @@ export async function createGame(opts,audio,end,profiling=false){
    step-=stride
    if(step<=0){foot*=-1;audio.play('step',terrain,.14*foot);step+=1}
   }
-  const bob=walk*(1-.72*aim),u=(time-landed)/.057
+  const bob=walk*(1-.72*aim)*(1-.53*sneak),u=(time-landed)/.057
   const settle=u<9?.036*u*Math.exp(1-u):0
-  p.y=1.62+jump-Math.cos(sway*2)*.022*bob-settle
+  p.y=1.62-.536*sneak+jump-Math.cos(sway*2)*.022*bob-settle
   camera.rotation.set(pitch+recoil, yaw+recoil*.11,Math.sin(sway)*bob*.006+hurt*.04,'YXZ')
   camera.getWorldDirection(dir)
  }
  function tick(dt){
-   if(story.active||supplies.open)return
+   if(story.active||supplies.open||field.radio.active)return
+   reach=Math.max(0,reach-2*dt)
    time+=dt;noise+=dt;notice-=dt;hit-=dt;invuln-=dt
    // Carry fractional ticks only for an input already waiting for its
    // cooldown. An idle frame or a brand-new click earns no time credit.
@@ -544,15 +583,18 @@ export async function createGame(opts,audio,end,profiling=false){
    // buffer would expire between the simulation step and presentation.
    if(cool||loading||holster||swap||heal||shove)buffered=Math.max(0,buffered-dt)
    if(holster||swap||heal||shove)reloadBuffer=Math.max(0,reloadBuffer-dt)
-   climateAt(time,climate)
+   updateClimate()
    move(dt);supplies.tick(p,dt,run,climate.day);ctx.indoor=indoor;loot.update(time,p);syncDrops();actions(carry)
    if(story.active)return
    ctx.sheltered=indoor&&(!!supplies.site||ctx.barricades.some(b=>b.distanceToPoint(p)<12))
+   field.step(dt,time,p,dir,{run,walk,sneak,noise,torch,siege:siege>=0})
+   if(field.state.completion)win=true
+   if(torch&&!field.lightUse())torch=false
    if(torch){
-     battery=Math.max(0,battery-dt*.78)
+     battery=Math.max(0,battery-dt*field.lightUse())
      if(!battery){torch=false;tell('Flashlight empty  ·  Search supplies')}
    }
-   horde.update(dt,time,p,siege>=0,noise)
+   horde.update(dt,time,p,siege>=0||field.surge,noise)
    nearest=100
    for(let z of horde.list){
     if(z.hp<=0)continue
@@ -592,7 +634,8 @@ export async function createGame(opts,audio,end,profiling=false){
   }
   text('hp',life);$('life').style.width=life+'%';$('energy').style.transform='scaleX('+(stamina*.01).toFixed(3)+')';text('packs',packs)
   text('kills',kills);text('elapsed',clock(time));text('zone',zone())
-  text('mission',endless?(drop.target?'Reach the relief drop':'Survive  ·  Best day '+bestDay):isStory&&siege<0?story.objective(fuses).title:siege>=0?(meters(14,-105,p)>18?'Return to relay':'Hold the relay  ·  '+clock(Math.ceil(siege))):fuses>=2?'Activate the forest relay':'Find radio fuses  ·  '+fuses+' / 2')
+  field.hud()
+  text('mission',siege<0&&field.goal()|| (endless?(drop.target?'Reach the relief drop':'Survive  ·  Best day '+bestDay):isStory&&siege<0?story.objective(fuses).title:siege>=0?(meters(14,-105,p)>18?'Return to relay':'Hold the relay  ·  '+clock(Math.ceil(siege))):fuses>=2?'Activate the forest relay':'Find radio fuses  ·  '+fuses+' / 2'))
   text('note',notice>0?note:!n&&!loading?(reserve[index]?'R   Reload':'No ammo  ·  F   Shove'):'')
   if($('use').hidden!==!interact)$('use').hidden=!interact
   if(interact&&$('use').textContent!=='E'+interact.label)$('use').innerHTML='<kbd>E</kbd>'+interact.label
@@ -621,29 +664,38 @@ export async function createGame(opts,audio,end,profiling=false){
   hud()
   story.update(time,p,isStory)
   ctx.updateStreet?.(time,climate,p)
+  field.draw(time,p)
   // Present the flash at full strength once, even on multi-step frames.
   const pulse=presentedShot!==fireId&&flash>0?1:flash
   presentedShot=fireId
-  render({dt,rawDt,time,climate,driving:ctx.driving,airborne,landing:clamp(1-(time-landed)*4,0,1),stamina,stride:sway,strafe:+keys.has('KeyD')-+keys.has('KeyA'),advancing:+keys.has('KeyW')-+keys.has('KeyS'),index,holster,fireId,ammo:mag[index],reserve:reserve[index],dry,inspect,loadStart,returning,move:walk,run,aim,kick,flash:pulse,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
+  render({dt,rawDt,time,climate,sneak,interact:reach,battery,lampStrength:field.lampStrength(),gridStamp:scene.userData.gridStamp,driving:ctx.driving,airborne,landing:clamp(1-(time-landed)*4,0,1),stamina,stride:sway,strafe:+keys.has('KeyD')-+keys.has('KeyA'),advancing:+keys.has('KeyW')-+keys.has('KeyS'),index,holster,fireId,ammo:mag[index],reserve:reserve[index],dry,inspect,loadStart,returning,move:walk,run,aim,kick,flash:pulse,reload:loading,swap,lookX,lookY,heal,shove,torch,damage:Math.max(hurt,(1-life/26)*.52)})
   lookX=lookY=0
  }
  function loop(now){
    if(!active)return
-   if(story.active||supplies.open){last=now;request=requestAnimationFrame(loop);return}
+   if(story.active||supplies.open||field.radio.active){last=now;request=requestAnimationFrame(loop);return}
    const raw=Math.max(.001,(now-last)*.001),dt=Math.min(raw,.1)
    last=now;elapsed+=raw;frames++
    if(elapsed>.65){fps=Math.round(frames/elapsed);elapsed=frames=0}
    // Keep gameplay near wall time through short stalls without allowing
    // a single large movement or an unbounded backlog of updates.
+   const timer=game.sampler
+   timer?.begin()
    const steps=Math.ceil(dt/.034)
-   for(let i=0;i<steps&&life>0&&!win;i++)tick(dt/steps)
+   for(let i=0;i<steps&&life>0&&!win;i++){
+     ctx.intermediate=i<steps-1
+     tick(dt/steps)
+   }
+   ctx.intermediate=false
    if(time-checkpoint>20&&life>0&&!win&&!save())tell("Cannot save  ·  Check browser storage")
+   timer?.render()
    draw(dt,raw)
+   timer?.end()
    if(life<=0||win)end(win&&life>0)
    else request=requestAnimationFrame(loop)
  }
  function mouse(e){
-  if(!active||story.active||supplies.open)return
+  if(!active||story.active||supplies.open||field.radio.active)return
   const gain=opts.sens*.000028*(1-.42*aim)
   lookX+=e.movementX;lookY+=e.movementY
   yaw-=e.movementX*gain;pitch=clamp(pitch-e.movementY*gain,-1.45,1.45)
@@ -653,6 +705,14 @@ export async function createGame(opts,audio,end,profiling=false){
   window.addEventListener('keydown',e=>{
    if(active){
     if(story.active){e.preventDefault();if(!e.repeat)answer(e.code);return}
+    if(field.radio.active||e.code==='KeyJ'&&!supplies.open){
+     e.preventDefault()
+     if(e.repeat)return
+     clearInput();mapping=false;drive.stopSound()
+     if(field.radio.active)field.radio.input(e.code)
+     else field.radio.open()
+     return
+    }
     if((e.code==='KeyI'||supplies.open)){
      e.preventDefault();if(!e.repeat)bagKey(e.code);return
     }
@@ -663,7 +723,7 @@ export async function createGame(opts,audio,end,profiling=false){
   })
   window.addEventListener('keyup',e=>keys.delete(e.code))
   $('world').onmousedown=e=>{
-    if(!active||story.active||supplies.open)return
+    if(!active||story.active||supplies.open||field.radio.active)return
     if(!document.pointerLockElement)$('world').requestPointerLock?.()?.catch(()=>{})
     if(e.button===0)trigger(true)
     if(e.button===2)scope=true
@@ -671,15 +731,15 @@ export async function createGame(opts,audio,end,profiling=false){
   window.addEventListener('mouseup',e=>{if(e.button===0)trigger(false);if(e.button===2)scope=false})
   $('world').oncontextmenu=e=>e.preventDefault()
   $('world').onwheel=e=>{
-    if(!active||story.active||supplies.open)return
+    if(!active||story.active||supplies.open||field.radio.active)return
     for(let i=1;i<=3;i++){let n=(index+i*Math.sign(e.deltaY)+3)%3;if(owned[n]){change(n);break}}
   }
  }
  const game={
-  reset,zone,save,restore,get ending(){return story.ending},
-  stats:()=>clock(time)+' survived  ·  '+kills+' kills  ·  '+(endless?'Day '+climate.day+'  /  Best '+bestDay:fuses+' fuses'),
+  reset,zone,save,restore,get ending(){return blackout&&field.state.completion?['Lights on','All four districts hold. Lights return to Greyhaven.'+(field.state.assisted?' You saved '+field.state.assisted+' survivor'+(field.state.assisted===1?'':'s')+' along the way.':'')]:story.ending},
+  stats:()=>clock(time)+' survived  ·  '+kills+' kills  ·  '+ (blackout?field.online+' / 4 circuits':endless?'Day '+climate.day+'  /  Best '+bestDay:fuses+' fuses'),
   start(){if(!time)audio.play('draw',index);active=true;frames=elapsed=0;last=performance.now();request=requestAnimationFrame(loop)},
-  pause(){drive.stopSound();active=false;mapping=false;supplies.toggle(false);cancelAnimationFrame(request);clearInput()}
+  pause(){drive.stopSound();audio.generator?.(0,0);field.radio.close();active=false;mapping=false;supplies.toggle(false);cancelAnimationFrame(request);clearInput()}
  }
  if(opts.quality==='high')loadNormals(scene)
  reset();await Promise.all([ready,audio.ready])
@@ -691,9 +751,9 @@ export async function createGame(opts,audio,end,profiling=false){
    unlock(){owned.fill(true);reserve.fill(99)},look(a,b=0){yaw=a;pitch=b;move(0)},
    get state(){return {life,fireId}}}
  if(import.meta.env.DEV&&location.search.includes('test')){
-   window.lab={story,drop,snapshot,restore,answer,game,opts,ctx,audio,renderer,damage,climate,doors,drive,supplies,bagKey,setTime(t){time=t;climateAt(t,climate);renderer.shadowMap.needsUpdate=true},
+   window.lab={story,field,breakPart,drop,snapshot,restore,answer,game,opts,ctx,audio,renderer,damage,climate,doors,drive,supplies,bagKey,setTime(t){time=t;updateClimate();renderer.shadowMap.needsUpdate=true},
     trigger,unlock(){owned.fill(true);reserve.fill(99)},setAim(on){scope=on},camera,horde,loot,tick,draw,keys,pressed,reset,shoot,change,
-    look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,packs,battery,boards,torch,indoor,loading,swap,holster,fireId,inspect,loadStart,returning,dry,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
+    look(a,b=0){yaw=a;pitch=b;move(0)},get state(){return {time,life,kills,packs,battery,boards,torch,crouched,sneak,indoor,loading,swap,holster,fireId,inspect,loadStart,returning,dry,mag,reserve,owned,index,fuses,broken,siege,win,interact:interact?.label,stats:renderer.info.render}}}
  }
  return game
 }

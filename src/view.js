@@ -2,6 +2,7 @@
 import * as T from 'three'
 import {readout,panel,prism} from './readout.js'
 import {pairTimes,rookDuration,cancelTime,inspectTime} from './timing.js'
+import {sew,shell,finger,reachPalm,curlDigits,gauge,watchFace} from './glove-gear.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -86,6 +87,7 @@ function finish(cloth) {
         ctx.fillRect(x,y,rnd()*3,rnd()*4)
       }
     }
+    if(cloth)sew(ctx)
   })
 }
 function woodGrain(){
@@ -280,17 +282,9 @@ const bevel=[
   41,42,37,42,38,37,6,42,5,38,42,6
 ]
 function simpleIndices(geometry) {
+  if(geometry.userData.stitches)return geometry.userData.stitches
   if(geometry.type==='RoundedBoxGeometry')return bevel
   const out=[]
-  // Keep the wrinkle profile and use alternating segments around each ring.
-  if(geometry.userData.ring){
-    const n=geometry.userData.ring
-    for(let i=0;i<geometry.index.count;i+=12){
-      const a=geometry.index.array[i]
-      out.push(a,a+2,a+n,a+2,a+n+2,a+n)
-    }
-    return out
-  }
   if(geometry.type==='SphereGeometry'){
     const {widthSegments:w,heightSegments:h}=geometry.parameters
     for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
@@ -319,12 +313,15 @@ function simpleIndices(geometry) {
 // meshes are still available for a quality switch without rebuilding.
 function lightweight(sets,mats){
   const indices=[],lights=[],attributes={position:[],normal:[],uv:[],color:[]},finish=[]
+  let meter,joints
   for(const [name,parts] of Object.entries(sets)){
     const {rim=0,finishID=-1}=mats[name].userData
     for(const full of parts){
       const part=full.userData.coarse??full
       if(part.userData.microThread)continue
-      if(part.userData.lamp!=null)lights.push([finish.length/3,part.userData.lamp])
+      const start=finish.length/3
+      if(part.userData.lamp!=null)lights.push([start,part.userData.lamp])
+      if(part.userData.meter)meter=start
       const remap=new Int32Array(part.attributes.position.count).fill(-1)
       for(const i of simpleIndices(part)){
         if(remap[i]===-1){
@@ -338,12 +335,15 @@ function lightweight(sets,mats){
         }
         indices.push(remap[i])
       }
+      if(part.userData.joint!=null)(joints??=[]).push([part.userData.joint,start,finish.length/3])
     }
   }
   const small=new T.BufferGeometry()
   for(const key in attributes)small.setAttribute(key,new T.Float32BufferAttribute(attributes[key],key==='uv'?2:3))
   small.setAttribute('finishData',new T.Float32BufferAttribute(finish,3))
   if(lights.length)small.userData.lights=lights
+  if(meter!=null)small.userData.meter=meter
+  if(joints)small.userData.joints=joints
   return small.setIndex(indices)
 }
 function batch(parent,mats) {
@@ -353,7 +353,9 @@ function batch(parent,mats) {
     const color=new T.Color(c), {position,normal,uv}=geo.attributes
     const rgb=new Float32Array(position.count*3)
     const wear=new Float32Array(position.count)
-    const offset=rnd()
+    const offset=rnd(),woven=type===fabric
+    if(woven)scaleV=Math.min(.46,scaleV)
+    const originV=woven?.012+(.46-scaleV)*offset:offset
     for(let i=0;i<position.count;i++) {
       const max=Math.max(Math.abs(normal.getX(i)),Math.abs(normal.getY(i)),Math.abs(normal.getZ(i)))
       const cast=geo.type==='RoundedBoxGeometry'||geo.type==='ExtrudeGeometry'
@@ -363,7 +365,7 @@ function batch(parent,mats) {
       rgb[3*i]=color.r*tint+bright
       rgb[3*i+1]=color.g*tint+bright
       rgb[3*i+2]=color.b*tint+bright
-      uv.setXY(i,offset+uv.getX(i)*scaleU,offset+uv.getY(i)*scaleV)
+      if(!geo.userData.pattern)uv.setXY(i,offset+uv.getX(i)*scaleU,originV+uv.getY(i)*scaleV)
     }
     geo.setAttribute('color',new T.BufferAttribute(rgb,3))
     geo.setAttribute('patina',new T.BufferAttribute(wear,1))
@@ -380,7 +382,7 @@ function batch(parent,mats) {
       const shade=new Float32Array(24*3)
       for(let k=0;k<24;k++){
         const id=Math.floor(k/4)*16+5
-        coords.setXY(k,offset+coords.getX(k)*scaleU,offset+coords.getY(k)*scaleV)
+        coords.setXY(k,offset+coords.getX(k)*scaleU,originV+coords.getY(k)*scaleV)
         shade.set(rgb.subarray(id*3,id*3+3),k*3)
       }
       simple.setAttribute('color',new T.BufferAttribute(shade,3))
@@ -431,12 +433,15 @@ function batch(parent,mats) {
     let small=lightweight(sets,mats)
     for(const [name,parts] of Object.entries(sets)) {
       const mesh=new T.Mesh(mergeGeometries(parts),mats[name])
-      if(name===glow){
+      if(name===glow||name===fabric){
         const lights=[]
         let offset=0
         for(const part of parts){
           if(part.userData.lamp!=null)lights.push([offset,part.userData.lamp])
-          offset+=part.attributes.position.count
+          if(part.userData.meter)mesh.geometry.userData.meter=offset
+          const end=offset+part.attributes.position.count
+          if(part.userData.joint!=null)(mesh.geometry.userData.joints??=[]).push([part.userData.joint,offset,end])
+          offset=end
         }
         if(lights.length)mesh.geometry.userData.lights=lights
       }
@@ -867,25 +872,7 @@ function sleeve(b,from,to,left){
   const place=(geo,c,type=fabric)=>{
     b.piece(geo,type,c,from.x,from.y,from.z,rot.x,rot.y,rot.z,1.53,len/28)
   }
-  const profile=[[0,3.7],[2,4.68],[3,5.02],[5,5.24],[5.32,4.87],[6.35,5.98],[7,6.26],[8.8,6.64],[10,5.8],[11,6.54],[13,6.29],[15.3,7.34],[17.7,7.03],[20,6.62],[23,7.63],[25,7.2],[26.4,7.56],[30,7.99],[32,8.4],[34,7.38],[39,8.21],[44,8.85],[50,9],[len,9]]
-  const pos=[],uv=[],idx=[],N=24
-  for(let j=0;j<profile.length;j++){
-    const [z,r]=profile[j]
-    for(let k=0;k<=N;k++){
-      const a=k*PI*2/N,p=j*(N+1)+k
-      const g=j<=4?0:1
-      const f=r+g*(.35*Math.cos(a*4+z*.31)+.16*Math.cos(a*7-z*.12)+.13*Math.cos(2*a+z))
-      pos.push(Math.cos(a)*f,Math.sin(a)*f*.92,z+g*(.92*Math.cos(a+z*.11)+.19*Math.sin(a*3+z*.31)))
-      uv.push(k/N,z/len)
-      if(k<N&&j+1<profile.length) idx.push(p,p+1,p+N+1,p+1,p+N+2,p+N+1)
-    }
-  }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  g.setIndex(idx);g.computeVertexNormals()
-  g.userData.ring=N+1
-  place(g,0x70624b)
+  shell(place,len,left)
   function band(z,r,d,c,t=polymer){
     const band=new T.CylinderGeometry(r,r,d,28,1,d<.5).rotateX(PI/2).translate(0,0,z)
     place(band,c,t)
@@ -894,17 +881,23 @@ function sleeve(b,from,to,left){
   band(3.64,5.68,2.98,0x494639,fabric)
   for(let z of [2.47,4.84])band(z,5.76,.15,0xb69366,fabric)
   band(7.38,6.73,1.1,0x302f29,fabric)
-  // Double-stitched knit cuffs, ridged side tabs and an illuminated meter.
-  for(let i=0;i<15;i++){
-    const a=.37+i*.16
-    for(let z of [2.83,4.52]) place(new T.BoxGeometry(.55,.23,.18).rotateZ(a-PI*.5).translate(5.69*Math.cos(a),5.69*Math.sin(a),z),0xd0a067)
+  // Flat embroidery follows the webbing and disappears at lower resolution.
+  const staples=[]
+  for(let i=0;i<17;i++){
+    const a=.3+i*.16
+    for(const z of [2.83,4.52]){
+      staples.push(new T.PlaneGeometry(.54,.19).rotateX(PI*.5)
+        .rotateZ(a+PI*.5).translate(5.732*Math.cos(a),5.732*Math.sin(a),z))
+    }
   }
+  const thread=mergeGeometries(staples)
+  thread.userData.microThread=true
+  place(thread,0xd2ac72)
   place(new RoundedBoxGeometry(4.73,1.41,3.62,1,.41).translate(0,5.57,3.61),0x252626,polymer)
   for(let i=0;i<5;i++)place(new T.BoxGeometry(.43,.28,2.41).translate(-1.45+i*.77,6.29,3.61),i===0?0xdd7b28:0x555146,polymer)
   if(left) {
     band(11.8,7.07,4.16,ink,fabric)
-    band(11.75,7.21,3.59,0xf79a33,fabric)
-    band(11.06,7.23,.46,ink,fabric)
+    for(const z of [9.85,13.64])band(z,7.24,.19,ink,fabric)
     place(new RoundedBoxGeometry(5.8,2.3,5.6,1,.81).translate(0,6.93,11.9),black)
     place(new RoundedBoxGeometry(4.26,.5,3.58,1,.33).translate(0,8.01,11.9),ink,steel)
     for(let side of [-1,1]){
@@ -913,48 +906,22 @@ function sleeve(b,from,to,left){
       for(let z of [9.75,14.08])place(new T.CylinderGeometry(.24,.24,.26,8).translate(side*2.27,8.07,z),ash,steel)
     }
     place(new T.BoxGeometry(3.77,.21,.28).translate(0,8.26,13.39),0x77736b,steel)
-    for(let j=0;j<4;j++)place(new T.BoxGeometry(.52,.18,1.66).translate(-1.28+.86*j,8.36,11.9),j===3?orange:mint,glow)
+    watchFace(place)
   }
 }
 
 function hand(parent,mats,left,index,b=batch(parent,mats)) {
   const tight=index===0
   const tan=0xa7895b, dark=0x383632, suede=0x876447
-  function seam(points,width=.065,thread=0xc2986b){
-    let c=new T.CatmullRomCurve3(points.map(v=>vec(...v)))
-    b.piece(new T.TubeGeometry(c,15,width*2.4,6),fabric,0x241e18,0,0,0,0,0,0,1,.046)
-    for(let i=0;i<17;i++){
-      let a=c.getPoint(i/17),h=c.getPoint((i+.62)/17),d=h.clone().sub(a)
-      let g=new T.CylinderGeometry(width*2.63,width*2.63,d.length(),5)
-      g.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),d.normalize()))
-      g.userData.microThread=true
-      b.piece(g,fabric,thread,...a.lerp(h,.5).toArray())
-    }
-  }
-  function finger(points,r=1) {
-    let prev
-    for(const [x,y,z] of points) {
-      const v=vec(x,y,z)
-      if(prev) {
-        const d=v.clone().sub(prev),mid=v.clone().lerp(prev,.5)
-        const geo=new T.CylinderGeometry(.92*r,r,d.length()+.5,10)
-        geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(vec(0,1,0),d.normalize()))
-        b.piece(geo,fabric,suede,mid.x,mid.y,mid.z)
-      }
-      b.pad(fabric,dark,x,y,z,r,r,r)
-      prev=v
-    }
-  }
+  const digit=(points,r,back)=>finger(b,points,r,back||(!left?[1,0,0]:tight?[-1,0,0]:[0,-1,0]))
   if(!left) {
     sleeve(b,vec(4,-8.6,7.94),vec(29,-22,61),false)
     b.pad(fabric,suede,3.46,-7.71,3.16,3.64,5.63,7.1,.05,-.13,-.21)
     b.pad(fabric,tan,1.87,-6.64,6.1,3.99,3.82,2.95,-.15,.16)
     b.pad(fabric,dark,.45,-6,4,4.68,4.61,3.58,-.15,.16)
-    for(let i=0;i<3;i++)finger([[4,-5.88-2.24*i,-1+i*.47],[3,-6.21-2.24*i,-4+i*.58],[.24,-6.21-2.24*i,-4.55+i*.59],[-2,-6.21-2.24*i,-2.6+i*.7]],1.18)
-    finger([[4.22,-4.15,-1],[4.44,-3.87,-4.64],[2.42,-4.12,-6.04],[.63,-4.12,-6.86]],1.19)
-    finger([[.47,-4.42,5.66],[-2.63,-4.67,4.49],[-3.84,-4.29,1.47],[-3.67,-4.16,-1.63]],1.59)
-
-
+    for(let i=0;i<3;i++)digit([[4,-5.88-2.24*i,-1+i*.47],[3,-6.21-2.24*i,-4+i*.58],[.24,-6.21-2.24*i,-4.55+i*.59],[-2,-6.21-2.24*i,-2.6+i*.7]],1.18)
+    digit([[4.22,-4.15,-1],[4.44,-3.87,-4.64],[2.42,-4.12,-6.04],[.63,-4.12,-6.86]],1.19)
+    digit([[.47,-4.42,5.66],[-2.63,-4.67,4.49],[-3.84,-4.29,1.47],[-3.67,-4.16,-1.63]],1.59,[0,1,0])
     b.box(polymer,dark,1.62,-6.64,8.31,6.7,4.23,1.66,.71,.18,-.23,-.34)
     for(let j=0;j<3;j++)b.box(polymer,j===0?0x9b6a3d:0x5b4b38,1.89,-5.51-j*1.12,9.32,4.26,.71,.71,.31,.13,-.24,-.34)
     b.box(polymer,dark,5.54,-7.74,2.25,2.97,8.56,7,.99,-.19,-.26,-.21)
@@ -964,10 +931,10 @@ function hand(parent,mats,left,index,b=batch(parent,mats)) {
     b.pad(fabric,dark,-4.79,-8.38,2.21,3.53,4.79,4.9,-.7,.43,.38)
     for(let i=0;i<4;i++) {
       let y=-5.74-i*2.03,z=-5.76+i*.58
-      finger([[-5.51,y,z+4],[-4.87,y,z],[-1.25,y,z-1.15],[1.84,y,z-.71]],1.19)
+      digit([[-5.51,y,z+4],[-4.87,y,z],[-1.25,y,z-1.15],[1.84,y,z-.71]],1.19)
       b.pad(polymer,dark,-7.12,y+.19,z+1.21,1.31,1.16,2.31,.02,.21)
     }
-    finger([[-5.63,-6.74,.35],[-5.89,-4.55,-2.74],[-5.36,-3.58,-5.6],[-4.34,-3.58,-8.04]],1.47)
+    digit([[-5.63,-6.74,.35],[-5.89,-4.55,-2.74],[-5.36,-3.58,-5.6],[-4.34,-3.58,-8.04]],1.47,[-.5,1,0])
     b.pad(fabric,0x544537,-6.44,-4.42,-3.26,1.27,1.13,2.04,.28,.15)
     b.pad(fabric,dark,-5.93,-5.91,1.16,2.61,2.48,3.91,.65,-.16,.38)
     b.pad(fabric,dark,-6.73,-5.92,1.28,2.42,2.41,3.37,.55,-.15,.38)
@@ -979,8 +946,6 @@ function hand(parent,mats,left,index,b=batch(parent,mats)) {
     }
     for(let i=0;i<4;i++)b.box(polymer,i===0?0xc48b50:0x74644c,-6.89-i*.05,-3.37-i*.49,2.74+i*.61,2.62,.26,.38,.11,.69,-.11,.38)
     b.box(polymer,orange,-7.06,-5.61,5.42,1.53,.26,.37,.08,.69,-.11,.38)
-    seam([[-7.71,-5.77,-5.22],[-7.15,-3.58,-3.12],[-7.46,-3.79,.31],[-7.94,-4.85,2.5],[-7.64,-6.73,4.86]],.061)
-    seam([[-5.32,-4.59,-1.61],[-4.38,-3.92,1.47],[-4.18,-5.56,3.66],[-4.41,-7.76,5.61]],.055)
     b.box(polymer,dark,-7.82,-8.35,.1,1.21,6.9,5.73,.63,-.23,-.23,.38)
     for(let j=0;j<4;j++){
       b.box(polymer,dark,-6.71-j*.46,-7.34-j*.77,4.36,5.23,.68,1.16,.31,.02,-.13,-.59)
@@ -994,13 +959,12 @@ function hand(parent,mats,left,index,b=batch(parent,mats)) {
     b.pad(fabric,dark,-5.39,y-3.94,z+1.87,2.81,4.67,6.5,.41,-.18,.28)
     for(let i=0;i<4;i++){
       const dz=z-4.37+i*2.41
-      finger([[-4.04,y-5.7,dz],[.6,y-6.25,dz],[4.86,y-4.53,dz],[5.19,y-1.27,dz]],1.38)
+      digit([[-4.04,y-5.7,dz],[.6,y-6.25,dz],[4.86,y-4.53,dz],[5.19,y-1.27,dz]],1.38)
       b.pad(polymer,dark,-7.53,y-4.3,dz+.44,1.54,2.79,1.4,.18,.14,.48)
     }
-    finger([[-6.45,y-4.58,z+4],[-6.66,y-.7,z+.4],[-5.7,y+1.31,z-3.83],[-4.99,y+2.06,z-6.61]],1.76)
+    digit([[-6.45,y-4.58,z+4],[-6.66,y-.7,z+.4],[-5.7,y+1.31,z-3.83],[-4.99,y+2.06,z-6.61]],1.76,[-.6,1,0])
     b.pad(fabric,tan,-7.37,y+.15,z-.88,1.4,1.64,3.45,.42,-.09)
     b.pad(polymer,dark,-6.05,y+1.95,z-4.64,1.54,1.56,2.85,.37,-.14)
-    seam([[-7.74,y+.48,z-5.86],[-8.61,y+.61,z-1.01],[-8.43,y-1.28,z+2.18],[-7.06,y-3.81,z+6.22]],.064)
     b.box(polymer,0x3d3b32,-7.83,y-3.77,z+3.81,2.41,4.86,6.41,.93,.28,-.14,.51)
     for(let i=0;i<4;i++)b.box(polymer,i===0?0xd39a57:0x8c7454,-8.87,y-2.07-i*.64,z+2.23+i*1.17,1.26,.57,.84,.19,.27,-.13,.51)
     b.box(polymer,dark,-7.64,y-5.62,z+4.15,2,5.26,6.14,.96,.52,-.08,.61)
@@ -1337,10 +1301,49 @@ const motion=[
 const push=t=>(.46+.54*ease(t,0,.073))*(1-ease(t,.082,.61))-.111*beat(t,.46,.68,.96)
 const lift=t=>(.13+.87*ease(t,0,.134))*(1-ease(t,.14,.72))-.105*beat(t,.51,.738,1)
 const twist=t=>beat(t,0,.206,.8)-.17*beat(t,.56,.81,1.08)
+
+// Let go below the frame, then bring the open palm up from the player's
+// left. This avoids stretching the shoulder across the middle of the view.
+function reachGesture(camera,mats,meters){
+  const wrist=group(camera),b=batch(wrist,mats),digits=[[],[]]
+  wrist.scale.setScalar(.01);wrist.visible=false
+  sleeve(b,vec(),vec(-5,-13,58),true)
+  reachPalm(b)
+  b.bake()
+  for(const child of wrist.children){
+    for(const [i,g] of [child.geometry,mats.smallBatches.get(child.geometry)].entries()){
+      if(!g)continue
+      if(g.userData.meter!=null)meters.push(gauge(g))
+      const bend=curlDigits(g)
+      if(bend)digits[i].push(bend)
+    }
+  }
+  return (t,low,model,index,root,spread)=>{
+    const slide=beat(t,0,.18,1,.84)
+    model.support.visible=slide<1
+    if(slide>0&&slide<1)grasp(model.support,grip[index],-9*slide,-51*slide,6*slide,.14*slide)
+    const lower=beat(t,0,.31,1,.64)
+    root.position.x+=.089*lower*spread
+    root.position.y-=.134*lower
+    root.rotation.x-=.23*lower
+    root.rotation.z-=.151*lower
+    const extension=beat(t,.11,.481,.926,.565)
+    // At the hand camera's fixed vertical FOV even the fingertips stay
+    // below the frame for the first 30%. Skip those draws and pose uploads.
+    wrist.visible=extension>.3
+    if(!wrist.visible)return
+    const close=beat(t,.46,.653,.95,.78)
+    wrist.position.set((-.165+.069*extension-.032*close)*spread,-.423+.311*extension-.02*close,-.27-.143*extension)
+    wrist.rotation.set(.075+.25*extension-.056*close,-.306-.19*extension+.041*close,.14-.78*extension+.30*close,'YXZ')
+    for(const bend of digits[+low])bend(.2*(1-extension)*(1-close)+close)
+  }
+}
+
 export function makeView(camera) {
   const mats=surfaces()
   const root=group(camera)
   root.scale.setScalar(.01)
+  const meters=[]
   const models=[pistol,shotgun,carbine].map((create,i)=>{
     const body=group(root),anim=group(body),support=group(body)
     const fixed=create(body,anim,mats)
@@ -1350,11 +1353,15 @@ export function makeView(camera) {
     body.traverse(o=>{
       const small=mats.smallBatches.get(o.geometry)
       if(small)o.onBeforeRender=viewRanges(small)
-      for(const g of [o.geometry,small])if(g?.userData.lights)indicators.push(readout(g))
+      for(const g of [o.geometry,small]){
+        if(g?.userData.lights)indicators.push(readout(g))
+        if(g?.userData.meter!=null)meters.push(gauge(g))
+      }
     })
     body.visible=false
     return {body,anim,support,prop,indicators,lastCount:-1}
   })
+  const reach=reachGesture(camera,mats,meters)
   const fx=effects(camera,mats), flare=fireball(root)
   const light=new T.PointLight(0xffab4d,0,1.28,1.8)
   root.add(light)
@@ -1367,10 +1374,12 @@ export function makeView(camera) {
   let mx=0,my=0,phase=0,prevKick=0,prevId,age=2,previous=-1,lastTime=-1,side=0
   let tailAge=2,tailSide=0,study=0,studyTurn=0
   let lateral=0,forward=0,followX=0,followZ=0,air=0,breath=0,exertion=0,sprint=0
+  let crouch=0,shoulder=0,using=false,lastUse=0,lastBattery=-1
   const damp=T.MathUtils.damp
   const muzzle=vec(),ndc=vec()
   function update({low=false,index=0,time=0,dt=.016,move=0,run=0,aim=0,kick=0,reload=0,swap=0,holster=0,flash=0,fireId,lookX=0,lookY=0,shove=0,heal=0,
-    ammo,reserve=0,inspect=0,loadStart=0,returning=0,dry=0,airborne=false,landing=0,stamina=100,stride,strafe=0,advancing=0,climate,torch=false}) {
+    ammo,reserve=0,inspect=0,loadStart=0,returning=0,dry=0,airborne=false,landing=0,stamina=100,stride,strafe=0,advancing=0,climate,torch=false,
+    sneak=0,interact=0,battery=100}) {
     if(fast!==low){
       fast=low
       for(const b of batches){
@@ -1382,19 +1391,27 @@ export function makeView(camera) {
     }
     const [x,y,z,yaw,pitch,sight,barrelY,barrelZ]=pose[index]
     const model=models[index]
+    const wasUsing=using
     ammo??=[12,6,30][index]
     if(model.lastCount!==ammo){
       for(const update of model.indicators)update(index,ammo)
       model.lastCount=ammo
     }
+    const charge=Math.ceil(battery/25)
+    if(lastBattery!==charge){
+      for(const meter of meters)meter(battery)
+      lastBattery=charge
+    }
     if(time<lastTime){
       fx.clear();study=studyTurn=0;prevId=undefined;age=tailAge=2;mx=my=phase=0
       lateral=forward=followX=followZ=air=breath=exertion=sprint=0
+      crouch=shoulder=lastUse=0;using=false
     }
     if(index!==previous){
       if(previous>=0)models[previous].body.visible=false
       models[index].body.visible=true
-      age=tailAge=2;study=studyTurn=0
+      model.support.visible=true
+      age=tailAge=2;study=studyTurn=0;using=false
     }
     const event=fireId==null?kick>prevKick&&kick>.1:fireId!==prevId&&(prevId!=null||flash>0)
     age+=dt;tailAge+=dt
@@ -1416,12 +1433,17 @@ export function makeView(camera) {
     air=damp(air,+airborne,airborne?9:19,dt)
     exertion=damp(exertion,Math.max(run,clamp((67-stamina)/67)),run?2.1:.67,dt)
     breath+=dt*(1.48+exertion*1.94)
-    phase=stride??phase+dt*(8.49+run*4.1)*move
+    // Tuck in on a quiet step. The collar follows the wrist with a short
+    // delay, so standing back up releases the weight before the next step.
+    crouch=damp(crouch,clamp(sneak),18,dt)
+    shoulder=damp(shoulder,crouch,9,dt)
+    const sink=crouch-shoulder,gait=move*(1-.61*crouch)
+    phase=stride??phase+dt*(8.49+run*4.1)*move*(1-.23*crouch)
     const free=1-aim
     const breathe=(Math.sin(breath)-.13*Math.sin(2*breath))*(.21+.24*exertion)*(1-.46*move)
     const plant=Math.cos(2*phase-.68)
-    const stepY=move*(.036-plant*.38-.17*Math.max(plant,0)**3)*(1+run*.61)
-    const stepX=Math.sin(phase-.45)*move*(.63+.39*run)
+    const stepY=gait*(.036-plant*.38-.17*Math.max(plant,0)**3)*(1+run*.61)
+    const stepX=Math.sin(phase-.45)*gait*(.63+.39*run)
     const lagX=lateral-followX,lagZ=forward-followZ
     const land=clamp(landing)
     const dip=(land*land-.34*land)*1.42
@@ -1470,6 +1492,14 @@ export function makeView(camera) {
         -.655*draw+.46*stow+.064*drawSettle+.22*run+free*(stepX*.025-.025*lateral-.034*lagX+.017*air)-.041*pump+.009*sway,
       'YXZ'
     )
+    if(shoulder>.001||crouch>.001){
+      const easeIn=free*(1-load)*(1-lower)
+      root.position.x-=easeIn*shoulder*.018*spread
+      root.position.y+=easeIn*(shoulder*.005+.029*sink)
+      root.position.z+=easeIn*shoulder*.013
+      root.rotation.z+=easeIn*(.077*shoulder+.104*sink)
+      root.rotation.x-=easeIn*(.025*crouch-.051*sink)
+    }
     // Inspection is a presentation gesture, never an input lock. Rotate
     // around the held model, then catch the light on the return stroke.
     if(inspect>0){
@@ -1491,6 +1521,12 @@ export function makeView(camera) {
       root.rotation.x+=snap*.013;root.position.z+=snap*.0026
     }
     fingers(model,index,reload,age,slide,brace,ammo,reserve,loadStart,blend)
+    // A new interaction starts once. Interrupts yield immediately to play
+    // and never replay the end of a pickup after a switch or action.
+    if(interact>lastUse)using=true
+    if(!interact||event||aim>.05||inspect||reload||holster||swap||shove||heal||dry)using=false
+    lastUse=interact
+    if(using||wasUsing)reach(using?1-clamp(interact):1,low,model,index,root,spread)
     root.updateMatrix()
     muzzle.set(0,barrelY,barrelZ).applyMatrix4(root.matrix)
     if(event)fx.emit(muzzle,index)

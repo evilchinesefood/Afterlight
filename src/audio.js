@@ -106,6 +106,7 @@ export function makeAudio(context) {
   let ac, clips, mixer, ambience, voices, live=false, volumeLevel=.82
   let ready=Promise.resolve()
   let reloadTrack, lastStep=-2, lastLanding=-2, lastUpdate=-1, lastBurst=-1
+  let motor
   let rain=0, forest=0, inside=false, surface=0, foot=1, exertion=0
   let nextPulse=0, nextBreath=0
   const previous={}
@@ -138,7 +139,46 @@ export function makeAudio(context) {
     p.connect(mixer.bus)
     if(wet) p.connect(mixer.echo)
     source.start(ac.currentTime+delay,offset)
-    return {source,gain}
+    return {source,gain,p}
+  }
+  // One audible station at a time. Distance rolls off the upper bands and
+  // the environment bus ducks under impacts. Release the loop out of range.
+  function generator(strength=0,pan=0) {
+    if(!clips)return
+    const level=clamp(strength),side=Math.max(-1,Math.min(1,pan))
+    if(!level){
+      if(!motor)return
+      const now=ac.currentTime
+      motor.gain.gain.setTargetAtTime(0,now,.023)
+      motor.source.stop(now+.14)
+      motor=null
+      return
+    }
+    if(!live)return
+    const now=ac.currentTime
+    if(!motor){
+      const source=ac.createBufferSource(),filter=ac.createBiquadFilter()
+      const gain=ac.createGain(),p=ac.createStereoPanner()
+      source.buffer=clips.generator
+      source.loop=true
+      filter.type='lowpass'
+      filter.Q.value=-4
+      gain.gain.value=0
+      p.pan.value=side
+      source.connect(filter).connect(gain).connect(p).connect(mixer.environment)
+      source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();p.disconnect()}
+      source.start(now)
+      motor={source,filter,gain,p,level:-1,side}
+    }
+    if(Math.abs(level-motor.level)>.002){
+      motor.gain.gain.setTargetAtTime(level,now,.072)
+      motor.filter.frequency.setTargetAtTime(203+level*2510,now,.102)
+      motor.level=level
+    }
+    if(Math.abs(side-motor.side)>.003){
+      motor.p.pan.setTargetAtTime(side,now,.048)
+      motor.side=side
+    }
   }
   function interruptReload() {
     if(!reloadTrack) return
@@ -224,11 +264,31 @@ export function makeAudio(context) {
       case 'groan': case 'growl': case 'attack':
         voices.play(name,param,pan)
         break
+      case 'radio':
+        emit('radio'+i,1,-.13,1,0,false)
+        if(i===2){
+          const side=pan>0?.82:-.82
+          const pass=emit('convoy',inside?.49:.91,side,1,.14)
+          const when=ac.currentTime+.14
+          pass.p.pan.setValueAtTime(side,when+.26)
+          pass.p.pan.linearRampToValueAtTime(-side,when+1.81)
+        }
+        break
+      case 'grid':
+        emit(i?'grid1':'grid0',1,pan)
+        break
+      case 'repair': case 'restore': case 'upgrade': case 'cache': case 'failure':
+        emit(name==='repair'?'restore':name,1,pan,random(.97,1.03))
+        break
+      case 'rank':
+        emit(name,1,0,1,0,false)
+        break
       case 'shove': case 'hurt':
         emit(name,1,pan,random(.937,1.061))
         emit(variant('grunt'),name==='hurt'?1.23:.91,0,random(.9,1.09),.034,false)
         break
       case 'win': case 'lose':
+        generator(0)
         exertion=0
         emit(name)
         break
@@ -277,7 +337,7 @@ export function makeAudio(context) {
       volumeLevel=clamp(value)
       if(mixer) mixer.master.gain.setTargetAtTime(volumeLevel,ac.currentTime,.023)
     },
-    play,update,cancelReload:interruptReload
+    play,update,generator,cancelReload:interruptReload
   }
 }
 

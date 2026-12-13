@@ -92,15 +92,20 @@ function pool(max){
 function makeSquall(ctx){
  const {scene}=ctx
  const roofs=texture(512,(g,s)=>{
+   // Cover the full East district. Both outer columns stay dry in the
+   // mask, so sampling its clamped edge never shelters open countryside.
+   g.translate(-64,0)
    g.fillStyle='#fff'
    for(const {x,z} of ctx.sites)g.fillRect(s/2+Math.round(2*x)-19,s/2+Math.round(2*z)-20,38,40)
    for(const a of ctx.havens||[])g.fillRect(s/2+2*(a.cx-a.hw),s/2+2*(a.cz-a.hd),4*a.hw,4*a.hd)
  })
  roofs.flipY=false;roofs.minFilter=roofs.magFilter=T.NearestFilter;roofs.generateMipmaps=false
- const common={roof:{value:roofs},t:{value:0},wet:{value:0},glow:{value:1}}
+ const common={roof:{value:roofs},t:{value:0},wet:{value:0},glow:{value:1},
+   gust:{value:new T.Vector2()},tint:{value:new T.Vector3()},detailed:{value:0}}
  const field=`
   uniform sampler2D roof;
-  uniform float t,wet,glow;
+  uniform float t,wet,glow,detailed;
+  uniform vec2 gust;
   varying float alpha;
   vec3 drop(vec3 seed,float span,out float cycle){
     float progress=t*(.98+.54*seed.x)+seed.y;
@@ -109,8 +114,8 @@ function makeSquall(ctx){
     vec2 at=cameraPosition.xz;
     vec2 hit=mod(p-at+span*.5,span)+at-span*.5;
     float h=max(0.,.73-cycle);
-    vec2 xz=hit-h*vec2(2.32+.64*sin(t*1.12),.34);
-    float inside=texture2D(roof,xz/256.+.5).r;
+    vec2 xz=hit-h*gust;
+    float inside=texture2D(roof,xz/256.+vec2(.375,.5)).r;
     alpha=wet*glow*(1.-inside)*(1.-smoothstep(span*.34,span*.50,distance(at,hit)));
     return vec3(xz.x,h*12.,xz.y);
   }`
@@ -129,11 +134,27 @@ function makeSquall(ctx){
      float cycle;
      vec3 p=drop(position,24.,cycle);
      float tail=mod(float(gl_VertexID),2.);
-     p+=tail*vec3(-.054,.286,-.008)*(.7+.66*position.z);
-     alpha*=step(cycle,.73)*(.13+.14*position.x)*(1.-.78*tail);
+     if(alpha<.002||(cycle>=.73&&detailed<.5)){
+       gl_Position=vec4(3.,3.,3.,1.);
+       return;
+     }
+     if(cycle<.73){
+       // Suppress the huge streak a drop would leave across the near plane.
+       alpha*=smoothstep(.22,.91,distance(cameraPosition,p));
+       float dt=tail*.024*(.6+.82*position.z);
+       p+=dt*vec3(-gust.x,12.,-gust.y);
+       alpha*=(.14+.16*position.x)*(1.-.84*tail);
+     }else{
+       // Reuse the same line for a droplet kicked up from the ring.
+       // Its two endpoints follow consecutive positions on the same arc.
+       float age=clamp((cycle-.73)/.27-tail*.093,0.,1.);
+       p.xz+=age*vec2(.04+.13*(position.z-.5),.19*(position.x-.5));
+       p.y+=.016+age*(1.-age)*(.14+.26*position.y);
+       alpha*=(1.-age)*(.52-.38*tail);
+     }
      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
-   fragmentShader:'varying float alpha;void main(){gl_FragColor=vec4(.72,.85,.97,alpha);}'
+   fragmentShader:'varying float alpha;uniform vec3 tint;void main(){gl_FragColor=vec4(tint,alpha);}'
  }))
  // Tiny expanding rings and contact glints per impact.
  const quads=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry())
@@ -143,23 +164,40 @@ function makeSquall(ctx){
    vertexShader:field+`
     attribute vec3 seed;
     varying vec2 offset;
+    varying float age;
     void main(){
      float cycle;
      vec3 p=drop(seed,24.,cycle);
-     float age=max(0.,(cycle-.73)/.27);
+     if(cycle<.73||alpha<.002){
+       gl_Position=vec4(3.,3.,3.,1.);
+       return;
+     }
+     age=(cycle-.73)/.27;
      offset=position.xy*2.;
-     p.xz+=offset*vec2(1.,-1.)*(.033+.115*age);
+     float radius=(.041+.162*age)*(.79+.36*seed.z);
+     p.xz+=offset*vec2(1.,-1.)*radius;
      p.y+=.018;
-     alpha*=step(.73,cycle)*(1.-age)*.38;
+     alpha*=(1.-age)*.43;
      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
    fragmentShader:`
     varying vec2 offset;
-    varying float alpha;
+    varying float alpha,age;
+    uniform float detailed;
+    uniform vec3 tint;
     void main(){
       float d=length(offset);
-      float ring=1.-smoothstep(.04,.25,abs(d-.74));
-      gl_FragColor=vec4(.58,.79,1.,alpha*(ring+.5*max(0.,1.-d*3.)));
+      float ring=1.-smoothstep(.04,.21,abs(d-.77));
+      if(detailed>.5){
+        // The leading wave leaves a thinner rebound. A pixel footprint
+        // avoids flicker on grazing rings near the far edge of the field.
+        float width=clamp(fwidth(d)*.56,.075,.23);
+        float lead=1.-smoothstep(.025,width+.042,abs(d-.78));
+        float echo=1.-smoothstep(.015,width+.03,abs(d-.38-age*.11));
+        ring=(lead+.43*echo)*(.86+.36*offset.y);
+      }
+      float crown=max(0.,1.-d*3.1)*max(0.,1.-age*2.9);
+      gl_FragColor=vec4(tint,alpha*(ring+1.24*crown));
     }`
  }))
  for(const o of [streaks,splash]){
@@ -172,11 +210,16 @@ function makeSquall(ctx){
    flash=f>.05
    streaks.visible=splash.visible=wet>.015
    if(!streaks.visible)return
-   const count=scene.userData.fast?760:n
+   const fast=scene.userData.fast,level=Math.sqrt(wet)
+   const count=Math.round((fast?760:n)*(.42+.58*level))
    lines.setDrawRange(0,count*2)
    quads.instanceCount=count
-   common.t.value=t;common.wet.value=Math.sqrt(wet)
-   common.glow.value=(1-.48*(c?.night??0)+1.55*f)*(scene.userData.fast?.83:1)
+   common.t.value=t;common.wet.value=level
+   common.detailed.value=fast?0:1
+   common.gust.value.set(2.32+.64*Math.sin(t*1.12),.34+.19*Math.sin(t*.84))
+   const warm=(c?.dusk??0)*(1-(c?.night??0))
+   common.tint.value.set(.69+.32*warm,.84-.06*warm,.99-.34*warm)
+   common.glow.value=(1-.435*(c?.night??0)+1.36*f)*(fast?.8:1)
  }
 }
 

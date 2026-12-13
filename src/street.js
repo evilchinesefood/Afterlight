@@ -563,7 +563,7 @@ export function street(ctx) {
     add()
     ctx.solid(x,z,.32,.32,5.83,'prop')
   }
-  function lamp(x,z,angle){
+  function lamp(x,z,angle,deferred=false){
     begin(x,z,angle)
     rod([0,0,0],[0,5.744,0],.071,iron,8,0,1)
     rod([0,0,0],[0,.726,0],.153,iron,8,0,1)
@@ -575,7 +575,8 @@ export function street(ctx) {
     box(2.04,6.324,0,.581,.078,.286,0x949289)
     source(2.04,6.266,0,lamps.length%4===3?0xadcfff:0xffbc69,lamps.length)
     add()
-    ctx.solid(x,z,.216,.216,6.12,'prop')
+    if(deferred)(ctx.pineLights??=[]).push([x,z])
+    else ctx.solid(x,z,.216,.216,6.12,'prop')
   }
   function wire(p,q,sag){
     let prev=p
@@ -723,6 +724,9 @@ export function street(ctx) {
   }
   car(84,-3.8,PI*.42,0xc5c4ac,'wagon')
   car(121,3.52,-PI*.39,0xb85832,'sedan')
+  // Append collider IDs after legacy doors so 1.6 snapshots stay valid.
+  lamp(-5.21,-91,0,true)
+  lamp(5.25,-103,PI,true)
   const updateLights=streetLights(ctx,lamps)
   ctx.updateStreet=(time,climate,eye)=>{
     updateLights(time,climate,eye)

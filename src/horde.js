@@ -118,7 +118,7 @@ export function makeHorde(ctx) {
     ctx.scene.add(root)
     const zed={
       root,height,speed,variant,seed:actor.seed,contact:actor.contact,
-      ability:0,rest:0,
+      ability:0,rest:0,group:-1,nextPose:0,offscreen:false,
       hp:Math.round((brute?154:siren?66:stalker?60:81)+52*(height-1.7)+random(-9,11)),
       alert, attack:0, cooldown:0, age:0, corpse:0, pain:0, stagger:0,
       growl:random(.75,3.3), wander:random(0,TAU),
@@ -147,6 +147,16 @@ export function makeHorde(ctx) {
     if(!cast.includes(type)||list.length>=17)return null
     const zed=spawn(x,z,45000+spawnIndex++,1.21,yaw,alert,type)
     groundShadows()
+    return zed
+  }
+  // A migrating pack borrows from the resident cast just like a normal
+  // arrival. Do not build meshes or allocate another palette in combat.
+  function join(x,z,yaw,group=-1,angry=false){
+    if(list.length>=17||!spares.length||!ctx.clear(x,z,.42)||nearPerson(ctx,x,z,1.5))return
+    for(const a of list)if((a.root.position.x-x)**2+(a.root.position.z-z)**2<1.3)return
+    const zed=spawn(x,z,50000+spawnIndex++,1.16+(spawnIndex%5)*.134,yaw,angry?10:0)
+    zed.group=group
+    zed.nextCheck=0
     return zed
   }
   function reset() {
@@ -218,7 +228,10 @@ export function makeHorde(ctx) {
     const difficulty=clamp(time/215,0,1)+late*.42
     const {night=0,dusk=0}=ctx.climate||{}
     const pressure=Math.max(.68*dusk,night)
-    const quiet=ctx.sheltered&&!siege&&!ctx.driving&&noise>3.5
+    const senses=ctx.senses
+    const hiding=senses?.sneak>.62&&!senses.lit&&noise>3.5
+    const quiet=(ctx.sheltered||hiding)&&!siege&&!ctx.driving&&noise>3.5
+    const diversion=!siege&&senses?.lure?.until>time&&time>=senses.lure.land?senses.lure:null
     distantVoices(dt,pressure)
     const cap=siege?12:Math.min(14,6+Math.floor(difficulty*5+pressure*4)+(ctx.driving?3:0))
     if(siege&&!wasSiege) spawnTime=0
@@ -229,7 +242,7 @@ export function makeHorde(ctx) {
     for(let i=list.length-1;i>=0;i--) {
       const z=list[i],p=z.root.position
       const delX=player.x-p.x,delZ=player.z-p.z
-      const dist=Math.hypot(delX,delZ)||.001
+      const dist=Math.sqrt(delX*delX+delZ*delZ)||.001
       z.age+=dt
       if(dist>48||z.corpse>5.8||(list.length>14&&z.corpse>1.5)) {
         list.splice(i,1)
@@ -254,19 +267,26 @@ export function makeHorde(ctx) {
       z.cooldown-=dt
       z.pain=Math.max(0,z.pain-dt)
       z.stagger=Math.max(0,z.stagger-dt)
-      z.alert=Math.max(0,z.alert-dt*(quiet?2.4:1))
+      z.alert=Math.max(0,z.alert-dt*(quiet?(hiding?3.8:2.4):1))
       z.growl-=dt
-      if(siege||ctx.driving||hear&&dist<39||dist<(quiet?2.2:7.6+night*4))z.alert=15
+      const sighted=senses?.lit&&-(delX*senses.dx+delZ*senses.dz)>dist*.86
+      const sound=quiet?1.64:Math.max(2.46,senses?.radius??7.6)
+      if(siege||ctx.driving||hear&&dist<39||dist<sound+(quiet?0:night*3.5))z.alert=15
       let moveX=delX/dist,moveZ=delZ/dist
       const check=time>=z.nextCheck
       if(check) {
         z.nextCheck=time+random(.13,.23)
         // Sight and movement share the same local obstacle test.
         const open=paths.direct(p,moveX,moveZ,dist)
-        if(open&&dist<(quiet?6:18+difficulty*5+night*7))z.alert=11
-        z.goal=open?null:paths.next(p,player)
+        const sees=quiet?(hiding?3.5:6):sighted?32:18+difficulty*5+night*7
+        if(open&&dist<sees)z.alert=11
+        z.goal=open||z.alert<=0?null:paths.next(p,player)
       }
-      const hunting=z.alert>0
+      // A loud decoy attracts the nearest walkers until another shot
+      // rings out. The target is a location, never an invisible player.
+      const lure=diversion&&!hear&&dist>3&&!z.attack&&!z.ability&&
+        (p.x-diversion.x)**2+(p.z-diversion.z)**2<21*21
+      const hunting=z.alert>0&&!lure
       if(z.growl<=0&&dist<24) {
         const voice=hunting&&(dist<5||Math.random()<.44)?'growl':'groan'
         ctx.audio.play(voice,clamp(1.15-dist*.045,.14,1)*(z.goal?.62:1),ctx.pan(p))
@@ -353,6 +373,11 @@ export function makeHorde(ctx) {
           }
         }
         if(z.attack||dist<.86||z.stagger)speed=0
+      } else if(lure||z.group>=0&&senses?.packs[z.group]){
+        const pack=lure?diversion:senses.packs[z.group]
+        const x=pack.x-p.x,depth=pack.z-p.z,n=Math.hypot(x,depth)||.001
+        moveX=x/n;moveZ=depth/n
+        speed=z.stagger?0:Math.min(z.speed*(lure?1.28:1.06),Math.max(0,n-.36))
       } else {
         const yaw=z.wander+Math.sin(time*.34+z.wander)*.71
         moveX=Math.sin(yaw);moveZ=Math.cos(yaw)
@@ -368,7 +393,7 @@ export function makeHorde(ctx) {
         const x=p.x-other.root.position.x,z0=p.z-other.root.position.z
         const r2=x*x+z0*z0
         if(r2>.81||r2<.000001)continue
-        const f=(.9-Math.sqrt(r2))*4.4/Math.sqrt(r2)
+        const f=3.96/Math.sqrt(r2)-4.4
         vx+=x*f
         vz+=z0*f
       }
@@ -386,9 +411,16 @@ export function makeHorde(ctx) {
       const wasX=p.x,wasZ=p.z
       ctx.move(p,vx*dt,vz*dt,bodyRadius)
       separate(p)
-      const actual=Math.hypot(p.x-wasX,p.z-wasZ)/(dt||1)
+      const actual=Math.sqrt((p.x-wasX)**2+(p.z-wasZ)**2)/(dt||1)
       if(speed>0&&actual<.12)z.nextCheck=Math.min(z.nextCheck,time+.076)
-      z.animate(time,Math.min(actual,4.85),z.attack,z.pain/.27,0,special)
+      // Coalesce intermediate simulation steps. Close encounters, attacks,
+      // visible hit reactions and their contact volumes still update in full.
+      if(!ctx.intermediate||dist<4||z.attack||z.pain){
+        if(time>=z.nextPose||dist<12||!z.offscreen&&z.nextPose-time>.073||z.attack||z.pain||special){
+          z.animate(time,Math.min(actual,4.85),z.attack,z.pain/.27,0,special)
+          z.nextPose=z.offscreen&&dist>15?time+.12:dist>24?time+.073:dist>15?time+.038:time
+        }
+      }
     }
     spawnTime-=dt
     if(active<cap&&spawnTime<=0&&list.length<17){
@@ -396,12 +428,12 @@ export function makeHorde(ctx) {
         spawnTime=ctx.driving?.71:siege?(active<7?.47:1.41):active<3?.81:(random(2.64,4.21)-1.04*difficulty)*(1-.38*pressure)
       else spawnTime=.4
     }
-    groundShadows()
+    if(!ctx.intermediate)groundShadows()
   }
   // Snapshots intentionally contain only game data. Preserve the seed of
   // the actual pooled model, rather than the seed of the latest spawn event.
   const fields=['hp','speed','alert','attack','cooldown','age','corpse','pain',
-    'stagger','growl','wander','pushX','pushZ','ability','rest','dashX',
+    'group','stagger','growl','wander','pushX','pushZ','ability','rest','dashX',
     'dashZ','swingX','swingZ']
   function snapshot(){
     return {
@@ -452,7 +484,7 @@ export function makeHorde(ctx) {
     paths.reset();groundShadows()
     return true
   }
-  return {list,reset,update,spawnVariant,snapshot,restore}
+  return {list,reset,update,spawnVariant,snapshot,restore,join}
 }
 
 // A single breadth-first field shared by the entire horde. Solids are

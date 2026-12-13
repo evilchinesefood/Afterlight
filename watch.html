@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c1010">
-<title>Close Quarters · Afterlight</title>
+<title>Blackout 1.7 · Afterlight</title>
 <meta name="description" content="Watch Afterlight in motion, compare the city and forest, and check the results of the 17-infected performance test.">
 <link rel="stylesheet" href="./src/watch.css">
 </head>
@@ -16,20 +16,20 @@
 <main>
  <section class="screen" aria-labelledby="film-title">
    <div class="player">
-     <video controls playsinline preload="metadata" aria-label="Close Quarters gameplay with game audio" aria-describedby="caption" poster="./reports/close-quarters/poster.jpg" src="./media/Afterlight-Close-Quarters.mp4"></video>
+     <video controls playsinline preload="metadata" aria-label="Blackout 1.7 gameplay with game audio" aria-describedby="caption" poster="./reports/blackout/poster.jpg" src="./media/Afterlight-1.7-Blackout.mp4"></video>
      <button id="start" hidden aria-label="Play with sound"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 5l19 11L9 27z"/></svg></button>
    </div>
    <div class="intro">
-     <p class="label">Gameplay &nbsp; / &nbsp; Greyhaven</p>
-     <h1 id="film-title">Close <br>Quarters</h1>
-     <p id="caption">Three new inspections, an interrupted reload and a fight on the forest road. Listen for the glass breaking and the infected closing in.</p>
-     <a id="download" download="Afterlight-Close-Quarters.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Download MP4 <small>720p</small></a>
+     <p class="label">1.7 &nbsp; / &nbsp; Greyhaven</p>
+     <h1 id="film-title">Blackout</h1>
+     <p id="caption">The grid is down. Follow a distress call, bring a shelter back online and hold the last generator as the horde reaches Pine Watch.</p>
+     <a id="download" download="Afterlight-1.7-Blackout.mp4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Download MP4 <small>720p</small></a>
    </div>
  </section>
  <section class="bench" aria-labelledby="performance">
    <div>
      <p class="label">Performance preset</p>
-     <h2 id="performance">Live benchmark</h2>
+     <h2 id="performance">Frame report</h2>
      <p id="method"></p>
      <a class="link" href="./?benchmark=1">Test this device <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
    </div>
@@ -48,6 +48,7 @@
        <button data-scene="city" aria-pressed="true">City</button>
        <button data-scene="forest" aria-pressed="false">Forest</button>
        <button data-scene="horde" aria-pressed="false">Horde</button>
+       <button data-scene="rain" aria-pressed="false">Storm</button>
      </div>
    </div>
    <div class="show">
@@ -61,7 +62,9 @@
  </section>
 </main>
 <footer>
- <a href="https://github.com/evilchinesefood/Afterlight/tree/main/reports/close-quarters">Full results <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
+ <a id="guide" download="Afterlight-1.7-Blackout.pdf">Field guide · PDF</a>
+ <a id="offline" download="Afterlight-1.7-Blackout.zip">Offline game · ZIP</a>
+ <a href="https://github.com/evilchinesefood/Afterlight/tree/main/reports/blackout">Full results <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
  <a href="./ASSETS.txt">Asset credits</a>
  <a href="https://github.com/evilchinesefood/Afterlight">GitHub <svg class="arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M3 3h10v10" stroke="currentColor" stroke-width="2" fill="none"/></svg></a>
 </footer>

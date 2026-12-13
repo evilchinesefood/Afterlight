@@ -1,3 +1,4 @@
+import {shadowBudget} from './shadow-budget'
 import {resolution} from './quality'
 import {makeTracers} from './tracers'
 import * as T from 'three'
@@ -11,7 +12,11 @@ const vec=(...a)=>new T.Vector3(...a)
 const lighting=T.ShaderChunk.lights_fragment_begin.replace(
  'spotLight = spotLights[ i ];',
  'spotLight = spotLights[ i ]; if (spotLight.color.r > 0.0) {'
-).replace(/(getSpotLightInfo[\s\S]*?RE_Direct\(.*?;)/,'$1\n }')
+).replace('getSpotLightInfo( spotLight, geometryPosition, directLight );',`
+   getSpotLightInfo( spotLight, geometryPosition, directLight );
+   // Roll off near-field glare on faces and labels without losing reach.
+   directLight.color*=1./(1.+.124*max(0.,directLight.color.r-4.));
+ `).replace(/(getSpotLightInfo[\s\S]*?RE_Direct\(.*?;)/,'$1\n }')
 function optimizeLighting(mat){
  const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey.bind(mat)
  const autoKey=mat.customProgramCacheKey===T.Material.prototype.customProgramCacheKey
@@ -320,7 +325,7 @@ export function display(canvas,opts){
  // Avoid an expensive full-resolution first scene on CPU-based WebGL.
  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info')
  const software=!!info&&/swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
- const startFast=opts.quality!=='high',sample=resolution(software)
+ const startFast=opts.quality!=='high',sample=resolution(software),budget=shadowBudget(software)
  const initial=sample(opts.quality,innerWidth,innerHeight,devicePixelRatio,0,false)
  renderer.setSize(Math.max(1,Math.round(innerWidth*initial)),Math.max(1,Math.round(innerHeight*initial)),false)
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=startFast?T.BasicShadowMap:T.PCFSoftShadowMap
@@ -330,11 +335,25 @@ export function display(canvas,opts){
  const sun=new T.DirectionalLight(0xffb66c,3.38)
  const skyLight=new T.HemisphereLight(0xcedeef,0x9c9079,1.54)
  scene.add(sun,sun.target,skyLight)
- sun.castShadow=true
+ sun.castShadow=true;sun.shadow.autoUpdate=false
  Object.assign(sun.shadow.camera,{near:.5,far:145,left:-37,right:37,top:37,bottom:-37})
  sun.shadow.mapSize.setScalar(startFast?1024:2048);sun.shadow.bias=-.00032;sun.shadow.normalBias=.035
  const dome=sky(scene,sun,skyLight),fwd=vec()
  const lamp=new T.SpotLight(0xfff1d7,0,35,.5,.76,1.36)
+ lamp.castShadow=true
+ lamp.shadow.autoUpdate=false
+ lamp.shadow.camera.near=.18
+ lamp.shadow.focus=1.08
+ lamp.shadow.bias=-.00024;lamp.shadow.normalBias=.021
+ const lampOffset=vec(),beamEye=vec(),beamDir=vec()
+ let sampledAt=-1
+ // A fresh atlas is allocated only when the budget actually changes.
+ function resizeAtlas(light,size){
+   const s=light.shadow
+   if(s.mapSize.x===size)return
+   s.map?.dispose();s.map=null;s.mapSize.setScalar(size)
+   renderer.shadowMap.needsUpdate=true
+ }
  scene.add(lamp,lamp.target)
  for(const o of scene.children)if(o.isLight)o.layers.enable(1)
  camera.layers.enable(1)
@@ -351,7 +370,7 @@ export function display(canvas,opts){
  let lastX=1e3,lastZ=1e3
  let cached=false,steady=0,previousW=0,previousH=0
  const origin=vec(),rotation=new T.Quaternion()
- let lastTorch,cachedFov,bakedAt=-10,bakedWeather=-1
+ let lastTorch,lastGrid=-1,cachedFov,bakedAt=-10,bakedWeather=-1
  function render(state){
    const {dt,rawDt=dt,time,damage,flash,aim,torch}=state
    const ratio=sample(opts.quality,innerWidth,innerHeight,devicePixelRatio,rawDt,cached)
@@ -368,12 +387,7 @@ export function display(canvas,opts){
      scene.userData.fast=low
      cached=false;steady=0
      renderer.shadowMap.needsUpdate=true
-     const size=low?1024:2048
-     if(sun.shadow.mapSize.x!==size){
-       sun.shadow.map?.dispose();sun.shadow.map=null
-       sun.shadow.mapSize.setScalar(size)
-       renderer.shadowMap.type=low?T.BasicShadowMap:T.PCFSoftShadowMap
-     }
+     renderer.shadowMap.type=low?T.BasicShadowMap:T.PCFSoftShadowMap
      scene.traverse(obj=>{
        const mat=obj.material
        if(!mat||mat.userData.fast===low)return
@@ -391,6 +405,8 @@ export function display(canvas,opts){
        }
      })
    }
+   const plan=budget(opts.quality,rawDt,cached)
+   resizeAtlas(sun,plan.solar);resizeAtlas(lamp,plan.spot)
    const far=balanced?88:low?56:230
    if(camera.far!==far){camera.far=far;cached=false;steady=0}
    if(w!==canvas.width||h!==canvas.height){renderer.setSize(w,h,false);fx.resize(w,h)}
@@ -401,14 +417,32 @@ export function display(canvas,opts){
    camera.getWorldDirection(fwd)
    const shifted=dome.update(state,camera,fwd,low,balanced)
    const climate=scene.userData.climate
-   if(shifted||Math.hypot(p.x-lastX,p.z-lastZ)>10||renderer.shadowMap.needsUpdate){
+   const refreshSun=shifted||Math.hypot(p.x-lastX,p.z-lastZ)>10||renderer.shadowMap.needsUpdate
+   scene.userData.sunRefresh=sun.shadow.needsUpdate=refreshSun
+   if(refreshSun){
     lastX=p.x;lastZ=p.z
     sun.target.position.set(p.x,0,p.z);sun.position.copy(sun.target.position).addScaledVector(dome.axis,68)
     renderer.shadowMap.needsUpdate=true
    }
-   const beam=torch?40+climate.night*29:0
-   lamp.position.copy(p);lamp.intensity=flash*52+beam
-   lamp.target.position.copy(p).add(fwd)
+   if(lastGrid!==state.gridStamp){cached=false;steady=0;lastGrid=state.gridStamp}
+   const beam=torch?(40+climate.night*29)*(state.lampStrength||1):0
+   // Offset the beam from the eye so door frames, trunks and moving
+   // silhouettes cast visible shadows. Converge at nine metres.
+   lampOffset.set(.29,-.21,-.06).applyQuaternion(camera.quaternion)
+   lamp.position.copy(p).add(lampOffset);lamp.intensity=flash*52+beam
+   lamp.target.position.copy(p).addScaledVector(fwd,9)
+   lamp.shadow.intensity=torch?.9:0
+   const turnBeam=fwd.dot(beamDir)
+   const moved=beamEye.distanceToSquared(p)
+   const refreshSpot=!lamp.shadow.map||torch&&(
+     !lastTorch||refreshSun||sampledAt>time||turnBeam<.994||moved>.19||
+     time-sampledAt>=plan.period-.0001&&(!low||turnBeam<.99995||moved>.0009))
+   lamp.shadow.needsUpdate=refreshSpot
+   scene.userData.castActors=refreshSpot&&torch&&!low
+   if(refreshSpot){
+     renderer.shadowMap.needsUpdate=true
+     beamEye.copy(p);beamDir.copy(fwd);sampledAt=time
+   }
    const weather=climate.night*1.3+climate.dusk*.3+climate.outage*.3+climate.fog*.45+climate.rain*.75+(climate.lightning||0)*2
    if(cached&&(Math.abs(time-bakedAt)>1.15||Math.abs(bakedWeather-weather)>.075))cached=false
    const muzzle=view.update(state)

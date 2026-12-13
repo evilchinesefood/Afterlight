@@ -404,6 +404,7 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
       obj.position.x=X;obj.position.z=Z;obj.rotation.y+=rot
     }
     const b=ctx.solid(X,Z,cos?W:D,cos?D:W,H,kind,hp,yBottom,obj)
+    if(hp&&obj&&(kind==='door'||kind==='wall'))b.shutter=true
     if(kind==='wall'&&!hp&&H>=1&&Math.max(W,D)>.72)b.occluder=true
     if(kind==='prop')b.surface=hp===42||H===1.83?'metal':'wood'
     if(kind==='wall'&&!hp&&Math.min(W,D)<.1)b.surface='metal'

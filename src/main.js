@@ -29,13 +29,14 @@ for(let i=0;i<74;i++){
  b.style.cssText='left:'+rnd()*96+'%;top:'+(42+rnd()*87)+'%;width:'+s+'px;height:'+s*.65+'px;animation-duration:'+(6+rnd()*13)+'s;animation-delay:-'+rnd()*20+'s'
  $('sparks').append(b)
 }
-$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1 2 3 / Wheel'],['Inspect','X'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Barricade / remove','B'],['Backpack / eat','I / Q'],['Rest at safehouse','G'],['Enter / exit truck','V'],['Drive / brake','WASD / Space'],['Save run','K'],['Dialogue','1 / 2 / 3'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
+$('bindings').innerHTML=[['Move','W A S D'],['Look','Mouse'],['Fire / Aim','LMB / RMB'],['Sprint / Jump','Shift / Space'],['Search / Open / Activate','E'],['Reload / Shove','R / F'],['Weapons','1 2 3 / Wheel'],['Inspect','X'],['Crouch / throw noise lure','C / L'],['Field radio / track call','J / Y'],['Radio navigation','Arrows / Enter'],['Withdraw from locker','R'],['Use medkit','H'],['District map','M / Tab'],['Flashlight','T'],['Barricade / remove','B'],['Backpack / eat','I / Q'],['Rest at safehouse','G'],['Enter / exit truck','V'],['Drive / brake','WASD / Space'],['Save run','K'],['Dialogue','1 / 2 / 3'],['Pause','Esc / P']].map(([a,b])=>'<div>'+a+'<kbd>'+b+'</kbd></div>').join('')
 let saved={}
 try{saved=JSON.parse(localStorage.afterlight||"{}")}catch{}
 const opts=Object.assign({volume:65,sens:80,quality:'auto',showfps:false,muted:false},saved)
 const profiling=new URLSearchParams(location.search).get("benchmark")==="1"
 let game,audio,ended=false,playing=false,loading=false
 const modes={
+ blackout:['Blackout','Restore four power stations. Hold the last one through the storm.'],
  story:['The last broadcast','Find the missing convoy. Decide who gets out.'],
  extract:['Last signal','Recover two fuses and hold the forest relay for rescue.'],
  endless:['Endless survival','Survive as many days as you can. Find daily relief drops.']
@@ -70,7 +71,7 @@ if(profiling){
  $('play').querySelector('span').textContent='Run benchmark'
  $('exit').hidden=false
  update()
-}else select(import.meta.env.DEV&&location.search.includes('test')?'extract':Object.hasOwn(modes,opts.mode)?opts.mode:'story')
+}else select(import.meta.env.DEV&&location.search.includes('test')?'extract':Object.hasOwn(modes,opts.mode)?opts.mode:'blackout')
 window.addEventListener('pagehide',()=>{if(playing)game.save()})
 function update(){
  if(!profiling)try{localStorage.afterlight=JSON.stringify(opts)}catch{}

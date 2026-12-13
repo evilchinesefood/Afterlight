@@ -1,3 +1,4 @@
+import {infectedMotion} from './infected-motion.js'
 import {contacts} from './contacts.js'
 import * as T from 'three';
 
@@ -13,6 +14,17 @@ function randomSource(s) {
   };
 }
 let shared;
+// Ring angles are identical across every contour of every character.
+const circles=[];
+function circle(n){
+  if(circles[n])return circles[n];
+  const table=circles[n]=new Float64Array(3*n);
+  for(let j=0;j<n;j++){
+    const a=tau*j/n;
+    table[3*j]=a;table[3*j+1]=sin(a);table[3*j+2]=cos(a);
+  }
+  return table;
+}
 function weathered() {
   if (shared) return shared;
   const rand = randomSource(4121), n = 512, pixels = new Uint8Array(n*n*4);
@@ -87,15 +99,26 @@ function weathered() {
     // Each vertex belongs to one joint. The skeleton stays in model space,
     // so one matrix fetch replaces the standard four-way skinning blend.
     shader.vertexShader='attribute float stain; varying float stainLevel; varying float glint;\n'+shader.vertexShader
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nglint=step(abs(uv.y-.012),.0001); stainLevel=stain;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nglint=max(-stain,0.); stainLevel=max(stain,0.);')
       .replace('#include <skinbase_vertex>', 'mat4 jointMatrix = getBoneMatrix(skinIndex.x);')
       .replace('#include <skinnormal_vertex>', 'objectNormal = mat3(jointMatrix) * objectNormal;')
       .replace('#include <skinning_vertex>', 'transformed = (jointMatrix * vec4(transformed,1.)).xyz;');
     // Preserve dynamic light, shadow, fog and eye highlights in both modes.
     // At gameplay resolution use diffuse lighting and the color texture's
     // fabric grain instead of per-fragment microfacet and bump evaluation.
-    if(shared.userData.fast)
+    if(shared.userData.fast){
       shader.fragmentShader=T.ShaderLib.lambert.fragmentShader.replace('#include <normal_fragment_maps>', '');
+    }else{
+      // A single byte per full-detail vertex separates brass, cloth,
+      // leather, skin and glass. Fast crowds need no additional fields.
+      shader.vertexShader='attribute float polish; varying float sheenMask;\n'+shader.vertexShader
+        .replace('#include <uv_vertex>','#include <uv_vertex>\nsheenMask=polish;');
+      shader.fragmentShader='varying float sheenMask;\n'+shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          roughnessFactor *= max(.22,1.-sheenMask-.21*wet);
+        `);
+    }
     shader.fragmentShader='varying float stainLevel; varying float glint;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>', `
         vec4 fabric = texture2D(map, vMapUv);
@@ -174,12 +197,13 @@ export function createInfected(seed=1,variant='walker') {
   const rnd = randomSource((Math.imul(seed * 101001,23917)^12389475)>>>0);
   const choose = arr => arr[(rnd()*arr.length)|0];
   const range = (a,b) => a+rnd()*(b-a);
-  const bones=[], pos=[], stains=[], indices=[], joints=[], weights=[], colors=[], uv=[];
+  const bones=[], pos=[], stains=[], polish=[], indices=[], joints=[], weights=[], colors=[], uv=[];
   const near=[], mid=[], far=[], distant=[];
-  function bone(parent,x,y,z) {
+  function bone(parent,x,y,z,zone='body') {
     const b=new T.Bone();
     b.position.set(x,y,z);
     b.userData.joint=bones.length;
+    b.userData.zone=zone;
     bones.push(b);
     if (parent) parent.add(b);
     b.userData.origin = new T.Vector3(x,y,z).add(parent?.userData.origin || new T.Vector3());
@@ -191,10 +215,44 @@ export function createInfected(seed=1,variant='walker') {
     return cache.get(c);
   }
   const tint = (c,k) => paint(c).clone().multiplyScalar(k).getHex();
-  const eye=0xfff1bc,iris=0x533e28;
+  // Separate seeds keep established body types and outfits stable in old
+  // saves. Individual complexion, dress and gait can evolve independently.
+  const style=randomSource((Math.imul(seed,48271)^0x75e654d1)>>>0);
+  const shape=style(),wear=style(),age=style(),damage=style(),wrinkle=style();
+  const bite=style(),socket=style(),amber=style(),septum=style();
+  const offsetU=style(),offsetV=style();
+  const eye=amber>.76?0xd7edf1:amber<.19?0xfcbb77:0xfff1bc,iris=0x533e28;
+  const jawWidth=.865+.303*shape, faceLength=1.12-.225*shape;
+  const eyeSpread=.91+.194*socket, mouthWidth=.81+bite*.27;
+  const facialHair=style(),headgear=style(),grooming=style();
+  // Close trim shares the skin and the same draw. The smallest seams are
+  // only authored for the unabridged close view.
+  let closeTrim=0, hairLock=false, metal=false;
   const vertex = (b,xyz,c,tone,u,v) => {
     const {x,y,z}=b.userData.origin;
-    pos.push(x+xyz[0],y+xyz[1],z+xyz[2]);
+    let [dx,dy,dz]=xyz;
+    if(b===head||b===jaw){
+      // Apply the same continuous deformation across the skull, teeth,
+      // accessories and articulated jaw, preserving the hinge between them.
+      const py=dy+(b===jaw?.055:0),pz=dz+(b===jaw?.022:0);
+      const lower=clamp((.1-py)*20), enamel=clamp((pz-.083)*22);
+      const brow=clamp(1-Math.abs(py-.101)*28)*enamel;
+      const nose=clamp(1-Math.abs(dx)*37)*clamp(1-Math.abs(py-.072)*25)*enamel;
+      const mouth=lower*enamel;
+      dx*=1+lower*(jawWidth-1)+brow*(eyeSpread-1)+mouth*(mouthWidth-1);
+      dx+=(septum-.5)*.012*nose;
+      dz+=nose*(septum-.5)*.023;
+      dy=(py-.066)*faceLength+.066-(b===jaw?.055:0);
+      dy+=brow*(.11-Math.abs(dx))*(age-.5)*.084;
+      if(b===head&&(c===skin||c===pallor)){
+        // Cooler temples, sunken cheeks and greying at the beard line.
+        const shade=clamp(1-Math.abs(py-.058)*39)*clamp((Math.abs(dx)-.038)*25);
+        dz-=shade*.012*(1-shape);
+        tone*=1-.4*shade;
+        tone*=1-.28*age*clamp(1-Math.abs(py-.097)*20)*clamp((pz-.045)*16);
+      }
+    }
+    pos.push(x+dx,y+dy,z+dz);
     const ink=paint(c);
     colors.push(ink.r*tone,ink.g*tone,ink.b*tone);
     joints.push(b.userData.joint,0,0,0);
@@ -206,13 +264,22 @@ export function createInfected(seed=1,variant='walker') {
     } else if (b===spine) {
       exposure=clamp(.55+xyz[1]*1.13+xyz[0]*injured);
     } else if (b===hips) exposure=.71;
-    else if (legs.some(l=>l.shin===b||l.foot===b||l.thigh===b)) exposure=.57;
-    else if (arms.some(a=>a.hand===b)) exposure=1.41;
+    else if (b.userData.zone==='leg'||b.userData.zone==='foot') exposure=.57;
+    else if (b.userData.zone==='hand') exposure=1.41;
     else exposure=.86;
-    stains.push(c===eye||c===black||c===boneWhite||c===hair?0:exposure);
-    const scale=b===head||b===jaw?2.3:1.48;
+    if(b===spine||b===hips)exposure*=.7+wear*.46;
+    if(hairLock||c===hair||c===boneWhite||c===black||c===iris)exposure=0;
+    // Negative stain encodes an eye light. This avoids accidental glowing
+    // textile vertices when a texture origin happens to cross the eye UV.
+    stains.push(c===eye?-(.65+.36*amber):exposure);
+    const face=b===head||b===jaw;
+    polish.push(c===eye||c===iris?196:metal?145:hairLock||c===hair?81:
+      c===skin||c===pallor||face?59:c===boneWhite||c===raw?104:c===clot||c===shoes||c===belt?68:
+      outfit==='biker'&&c===jacket?71:16);
+    const scale=face?2.3:1.48;
     const baseV=b===spine?.131:b===head?.21:.789;
-    uv.push(.34+u*.1+(xyz[0]+xyz[2]*.53)*scale,c===eye?.012:baseV+v*.02+xyz[1]*scale);
+    if(hairLock)uv.push(offsetU+u*.05+(dx+dz*.67)*7,baseV+offsetV+dy*.49);
+    else uv.push(offsetU+u*.1+(dx+dz*.53)*scale,c===eye?.012:baseV+offsetV+v*.02+dy*scale);
   };
   // The coarser meshes share the original normals, stains, UVs and joints.
   // Connect fewer rings and spokes, omitting subpixel trim and small wounds.
@@ -235,16 +302,18 @@ export function createInfected(seed=1,variant='walker') {
   // Horizontal contours from bottom to top. Each contour specifies vertical
   // offset, half width, half depth, front offset, side offset, and occlusion.
   function loft(b,c,rows,n=10,warp=null) {
-    let first=pos.length/3;
+    const first=pos.length/3,table=circle(n),zone=b.userData.zone;
+    let width=0;
     const u0=rnd(), v0=range(.07,.35), stretch=range(1,1.65);
     for(let i=0;i<rows.length;i++) {
       const [y,rx,rz=rx,z=0,x=0,shade=1] = rows[i];
+      width=Math.max(width,rx);
+      const v=v0+Math.abs(y-rows[0][0])*.89;
       for(let j=0;j<n;j++) {
-        const a=tau*j/n;
-        let p=[x+rx*sin(a),y,z+rz*cos(a)];
+        const a=table[j*3],dx=rx*table[j*3+1],dz=z+rz*table[j*3+2];
+        let p=[x+dx,y,dz];
         if(warp) p=warp(p,a,i,j);
-        const u=u0+(z+rz*cos(a)+x+rx*sin(a)*1.4)*stretch;
-        const v=v0+Math.abs(y-rows[0][0])*.89;
+        const u=u0+(dz+x+dx*1.4)*stretch;
         vertex(b,p,c,shade*range(.80,1.1)*(p[3]??1),u,v);
         if(i>0) {
           const l=first+n*(i-1)+j, r=l+(j===n-1?1-n:1);
@@ -253,64 +322,83 @@ export function createInfected(seed=1,variant='walker') {
       }
     }
     const top=first+n*(rows.length-1);
-    // Tiny stitches, veins and hair locks end inside the surrounding
-    // surface. Reinvest their end caps in the larger clothing details.
-    if(rows.length!==2||rows[0][1]>.017||rows[1][1]>.017)
+    // Internal bevels tuck into other surfaces. Omit the caps on these
+    // small fittings, stitches, open bands and tapered quills.
+    const sleeve=rows.length===2&&(b===hips||b===spine||zone==='lower');
+    if((rows.length>2&&width>.017||rows.length===2&&width>.017&&!sleeve)||c===eye||c===iris)
       for(let i=1;i<n-1;i++) indices.push(first,first+i+1,first+i,top,top+i,top+i+1);
-    const width=rows.reduce((w,r)=>Math.max(w,r[1]),0);
+    if(closeTrim===2)return;
     // Preserve hair tufts and the eye glint in the intermediate mesh,
     // then spend the remaining triangles on the silhouette and joints.
     const tuft=c===hair && rows.length===2 && width>.012 && first%3===0;
-    const palm=arms.some(a=>a.hand===b) && width>=.03;
+    const palm=zone==='hand'&&width>=.03;
     const body=width>=.065;
     const highlight=c===eye && width>.003;
     // A closed ring on the inside of a shoulder, hip or knee is hidden
     // by its adjoining limb. Keep caps on exposed details and omit them
     // on the internal joins. Preserve hair, fingers, tooth and eye shapes.
     const face=b===head||b===jaw;
-    const hairline=face&&c===hair&&rows.length>2;
+    const hairline=b===head&&c===hair&&rows.length>2&&n>=14;
     const gaze=c===eye||c===iris;
     const primary=b===hips&&width>=.1||b===spine&&width>=.135||
-      legs.some(l=>b===l.thigh||b===l.shin)&&rows.length>=7||
-      arms.some(a=>b===a.upper||b===a.lower)&&rows.length>=4&&width>.05;
-    const quill=stalker&&b===spine&&width>=.034;
+      zone==='leg'&&rows.length>=7||
+      (zone==='upper'||zone==='lower')&&rows.length>=4&&width>.05;
+    const quill=stalker&&b===spine&&width>=.034&&rows.length===2&&rows[1][1]<.003;
     const cap=(rows.length>2||width>=.03)&&(!primary||b===spine||b===hips||rows.length<9);
-    if(width>=(face?.0045:.009)||gaze){
+    const ankle=zone==='foot';
+    // The waistband and cuffs overlap the surfaces underneath them.
+    // Avoid drawing internal caps on these small silhouette trims.
+    const cuff=rows.length===2&&!ankle&&!face&&width>.042&&
+      (b===hips||zone==='lower');
+    const cover=cap&&!cuff&&width>.016;
+    if(width>=(face?.0045:.009)||gaze||closeTrim===1){
       const small=width<.03;
-      const spokes=hairline?n:small?4:Math.max(5,Math.round(n*(face?.59:.53)));
-      const rings=hairline?rows.length:Math.min(rows.length,Math.max(3,Math.round(rows.length*(face?.67:.55))));
-      reduced(near,first,n,rows.length,spokes,rings,cap);
+      const spokes=hairline?12:small?(width<.021&&!gaze?3:4):Math.max(width<.055?4:5,Math.round(n*(face?.56:.51)));
+      const rings=hairline?rows.length:Math.min(rows.length,Math.max(3,Math.round(rows.length*(face?.62:.48))));
+      reduced(near,first,n,rows.length,spokes,rings,cover);
+    }
+    if(closeTrim)return;
+    if(quill){
+      // Keep the outline of each point. At distance the tapered tip is
+      // smaller than a pixel, so a single apex replaces the top ring.
+      for(const out of [mid,far,distant]){
+        for(let j=0;j<4;j++){
+          out.push(first+Math.round(j*n/4),first+Math.round((j+1)*n/4)%n,first+n);
+        }
+      }
+      return;
     }
     // Below 130 px, project the torso and shoulders with extra contours
     // while simplifying the small body details.
-    if(width>=.044||palm||tuft||highlight||quill||face&&width>.027){
+    if(width>=.044||palm||tuft||highlight||face&&width>.027){
       const rings=rows.length>=7?(b===spine||b===head?5:4):Math.min(rows.length,3);
       const spokes=width>.13?8:body&&rows.length>=4?6:4;
-      reduced(mid,first,n,rows.length,spokes,rings,cap);
+      reduced(mid,first,n,rows.length,spokes,rings,cover);
     }
-    if(width>=.05||palm||highlight||quill||face&&width>.037){
+    if(width>=.05||palm||highlight||face&&width>.037){
       const rings=rows.length>=7?(b===spine?4:3):Math.min(rows.length,3);
-      reduced(far,first,n,rows.length,width>.13?6:4,rings,cap);
+      reduced(far,first,n,rows.length,width>.13?6:4,rings,cover);
     }
     // At ~35 px tall the torso is seven pixels across. Keep all 16
     // articulated joints, quills and the actor's most visible accessories.
-    if(primary||palm||quill||b===head&&width>=.067||b===jaw&&width>=.045||
-       legs.some(l=>b===l.foot)&&rows.length>2||
-       arms.some(a=>b===a.upper||b===a.lower)&&width>.05||
+    if(primary||palm||b===head&&width>=.067||b===jaw&&width>=.045||
+       ankle&&rows.length>2||
+       (zone==='upper'||zone==='lower')&&width>.05||
        b===spine&&width>=.065){
-      reduced(distant,first,n,rows.length,4,Math.min(rows.length,primary&&rows.length>=9&&b!==spine?2:3),cap);
+      reduced(distant,first,n,rows.length,4,Math.min(rows.length,primary&&rows.length>=9&&b!==spine?2:3),cover);
     }
   }
   function oval(b,c,x,y,z,w,h,d,n=8) {
     loft(b,c,[[-.94,.34],[-.58,.82],[0,1],[.6,.83],[.94,.34]].map(([t,r])=>
       [y+t*h,w*r,d*r,z,x,1+t*.22]),n);
   }
+  const axis=new T.Vector3(),up=new T.Vector3(0,1,0),arc=new T.Quaternion(),v=new T.Vector3();
   function limb(b,c,from,to,r,tip=r,n=6) {
-    const axis=new T.Vector3(to[0]-from[0],to[1]-from[1],to[2]-from[2]);
-    const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.clone().normalize());
-    const v=new T.Vector3();
-    loft(b,c,[[0,r],[axis.length(),tip]],n,p=>{
-      v.fromArray(p).applyQuaternion(q);
+    axis.set(to[0]-from[0],to[1]-from[1],to[2]-from[2]);
+    const length=axis.length();
+    arc.setFromUnitVectors(up,axis.normalize());
+    loft(b,c,[[0,r],[length,tip]],n,p=>{
+      v.fromArray(p).applyQuaternion(arc);
       return [v.x+from[0],v.y+from[1],v.z+from[2]];
     });
   }
@@ -338,14 +426,14 @@ export function createInfected(seed=1,variant='walker') {
   loft(hips,belt,[[.003,.159*build,.124],[.043,.16*build,.12]],14);
   oval(hips,0x817664,0,.018,.123,.035,.019,.012,6);
   for(const s of side) {
-    const thigh=bone(hips,s*.082*build,-.01,0), shin=bone(thigh,0,-.435,0), foot=bone(shin,0,-.407,0);
+    const thigh=bone(hips,s*.082*build,-.01,0,'leg'), shin=bone(thigh,0,-.435,0,'leg'), foot=bone(shin,0,-.407,0,'foot');
     legs.push({thigh,shin,foot,s});
     const width=build**.58;
     const ripped=rnd()<.3;
     loft(thigh,pants,[[-.474,.051,.061,0,0,.66],[-.435,.069,.075,.008,0,.79],[-.409,.071,.074,.009],
       [-.394,.067,.07,.003,0,.6],[-.35,.082,.084,-.007],[-.333,.075,.08,0,0,.85],
       [-.244,.078,.091],[-.113,.09,.111,-.014],[-.042,.093,.115,-.008,0,.64],[.026,.067,.091,0,0,.5]],
-      11,p=>[p[0]*width,p[1],p[2]*width]);
+      11,(p,a,i,j)=>[p[0]*width,p[1],p[2]*width,(j===3||j===8?.61:1)*(i<3?.86:1)]);
     if(ripped) {
       oval(thigh,clot,.003,-.393,.073*width,.044,.028,.008);
       oval(thigh,raw,.004,-.393,.078*width,.026,.014,.006);
@@ -358,7 +446,8 @@ export function createInfected(seed=1,variant='walker') {
     loft(shin,pants,[[-.413,.066,.079],[-.384,.075,.079],[-.373,.068,.065,0,0,.6],
       [-.35,.07,.071,.007],[-.335,.056,.068,0,0,.6],[-.275,.06,.067],
       [-.167,.068,.077,-.01],[-.1,.076,.077,-.011],[-.053,.069,.075,0,0,.68],[.003,.068,.071],[.046,.061,.064]],10,
-      (p,a,i)=>[p[0]*width,p[1]+.008*cos(a*3+i),p[2]*width]);
+      (p,a,i,j)=>[p[0]*width,p[1]+.008*cos(a*3+i),p[2]*width,
+        (j===2||j===8?.65:1)*(i<3?.46+.46*(1-wear):1)]);
     loft(foot,0x221f1c,[[-.095,.069,.151,.061],[-.07,.071,.15,.061]],10);
     loft(foot,shoes,[[-.071,.071,.15,.061],[-.036,.071,.148,.061],[.002,.066,.106,.026],[.058,.062,.072]],10);
     for(let i=0;i<3;i++)limb(foot,tint(shoes,1.92),[-.039,-.01+i*.011,.137-i*.017],[.039,-.01+i*.011,.137-i*.017],.005);
@@ -370,8 +459,10 @@ export function createInfected(seed=1,variant='walker') {
   const tear=range(.12,.88), cx=range(-.8,.8);
   loft(spine,top,torso,22,(p,a,i,j)=>{
     const fold=.0029*sin(a*8+p[1]*17);
-    return [p[0]*build+fold,p[1]+(i===0?rnd()*.045:.007*sin(a*2+i*.5)),p[2]*bulk+fold,
-      1-.23*(sin(8*a+p[1]*17)**4)-.25*(j===0&&outfit!=='tee')];
+    const seam=j===6||j===16,hem=i===0?rnd()*(.026+.047*wear):.007*sin(a*2+i*.5);
+    const grain=1-.23*(sin(8*a+p[1]*17)**4)-.25*(j===0&&outfit!=='tee');
+    return [p[0]*build+fold,p[1]+hem,p[2]*bulk+fold,
+      grain*(seam?.65:1)*(i<2?1-.34*wear:1)];
   });
   function surface(a,y,out=.006) {
     let i=1;
@@ -390,9 +481,11 @@ export function createInfected(seed=1,variant='walker') {
       }
       const m=first+i*2;
       if(i>0) indices.push(m-2,m,m+1,m-2,m+1,m-1);
+      if(closeTrim===2)continue;
       if(i>0 && (i%2===0 || i===steps)) {
         const prev=m-(i%2?2:4);
         near.push(prev,m,m+1,prev,m+1,prev+1);
+        if(closeTrim||y1-y0<.012||a1-a0<.16)continue;
         mid.push(prev,m,m+1,prev,m+1,prev+1);
         if(steps>5 && (i%4===0 || i===steps)) {
           const from=m-2*((i-1)%4+1);
@@ -446,7 +539,7 @@ export function createInfected(seed=1,variant='walker') {
   wound(cx,.382,.064);
   if(tear>.3) wound(-cx*1.3,.185,range(.04,.09));
   for(const s of side){
-    const upper=bone(spine,s*.192*build,.386,-.005),lower=bone(upper,0,-.3,0),hand=bone(lower,0,-.25,0);
+    const upper=bone(spine,s*.192*build,.386,-.005,'upper'),lower=bone(upper,0,-.3,0,'lower'),hand=bone(lower,0,-.25,0,'hand');
     arms.push({s,upper,lower,hand});
     const size=build**.59, exposed=!sleeve || (s===injured&&tear>.43);
     const distort=(p,a,i)=>[p[0]*size,p[1]+.004*cos(i+a*4),p[2]*size];
@@ -519,18 +612,21 @@ export function createInfected(seed=1,variant='walker') {
       limb(head,clot,[x+.005,.099,.126],[x,.037,.114],.008,.003);
     }
     // Overhanging frown and high cheekbones.
-    limb(head,pallor,[s*.006,.116,.114],[s*.058,.129,.088],.013,.016,8);
+    limb(head,pallor,[s*.006,.116,.114],[s*.058,.119+.012*wrinkle,.088],.011+.003*age,.015,8);
     limb(head,skin,[s*.044,.124,.095],[s*.073*breadth,.114,.062],.016,.009,7);
-    limb(head,hair,[s*.012,.122,.125],[s*.052,.136,.103],.003,.0025,6);
+    limb(head,hair,[s*.012,.122,.125],[s*.052,.124+.013*wrinkle,.103],.003+.002*age,.002,6);
     limb(head,skin,[s*.018,.086,.109],[s*.062,.083,.083],.008,.014,7);
     limb(head,pallor,[s*.041,.08,.094],[s*.069*breadth,.085,.071],.015,.013);
     limb(head,bruise,[s*.021,.073,.111],[s*.047,.042,.091],.005,.005);
     limb(head,skin,[s*.02,.073,.11],[s*.048,.044,.091],.014,.013);
     if(s===woundSide) {
-      oval(head,clot,s*.051,.049,.089,.019,.024,.018);
-      limb(head,raw,[s*.043,.02,.099],[s*.058,.064,.101],.017,.003);
-      limb(head,raw,[s*.036,.038,.107],[s*.072*breadth,.071,.084],.012,.002);
-      limb(head,clot,[s*.061,.048,.097],[s*.043,.001,.089],.006,.003);
+      // Distinct abrasions, discolouration, or deeper cuts. Vary the
+      // silhouette without changing the outfit and hair random stream.
+      const deep=damage>.61,red=damage>.27,mark=red?clot:hollow;
+      oval(head,mark,s*.051,.049,.089,deep?.019:.012,.024,deep?.018:.012);
+      limb(head,deep?raw:bruise,[s*.043,.02,.099],[s*.058,.064,.101],deep?.017:.005,.003);
+      limb(head,red?raw:bruise,[s*.036,.038,.107],[s*.072*breadth,.071,.084],deep?.012:.003,.002);
+      limb(head,mark,[s*.061,.048,.097],[s*.043,.001,.089],deep?.006:.003,.002);
     }
   }
   // Hollowed nasal bridge and nostrils.
@@ -545,40 +641,79 @@ export function createInfected(seed=1,variant='walker') {
   for(let i=-3;i<=3;i++){
     if(rnd()<.12) continue;
     const x=i*.0098, z=.123-i*i*.00087;
-    limb(head,boneWhite,[x,.05,z],[x,.05-range(.009,.015),z+.002],.0058,.0052,5);
-    limb(jaw,0xb09878,[x,-.043,z-.019],[x,-.043+range(.008,.012),z-.016],.0052,.0047,5);
+    const chip=style()<.37*age,loose=style()<.2*age;
+    const tintTooth=age>.68&&i%2===0?0xb79c78:boneWhite;
+    limb(head,tintTooth,[x,.05,z],[x+(chip?.0026:0),.05-range(.009,.015)*(chip?.49:1),z+.002],.0058,chip?.002:.0052,5);
+    limb(jaw,0xb09878,[x,-.043,z-.019],[x,-.043+range(.008,.012)*(loose?.41:1),z-.016],.0052,loose?.002:.0047,5);
   }
   oval(jaw,tint(skin,.72),0,-.049,.069,.048,.023,.032,10);
   oval(jaw,clot,0,-.048,.091,.041,.016,.016,10);
   oval(jaw,black,0,-.034,.075,.041,.024,.025,9);
   for(const s of side){
-    limb(jaw,s===woundSide?clot:skin,[s*.045,-.003,.013],[s*.031,-.046,.076],.023,.019,7);
+    limb(jaw,s===woundSide&&damage>.45?clot:skin,[s*.045,-.003,.013],[s*.031,-.046,.076],.023,.019,7);
     for(let i=0;i<3;i++){
       const x=range(0,.034)*s;
       limb(jaw,i===2?raw:clot,[x,-.042,.104],[x,-range(.06,.073),.086],.005,.002,5);
     }
   }
-  const hairstyle=brute||siren?'bald':stalker?'shaved':choose(['bald','comb','shag','shaved','hawk','receding','fringe','cap','long','beanie']);
+  let hairstyle=brute||siren?'bald':stalker?'shaved':choose(['bald','comb','shag','shaved','hawk','receding','fringe','cap','long','beanie']);
+  if(hairstyle==='long'&&grooming>.64)hairstyle='knot';
+  if(hairstyle==='comb'&&grooming>.5)hairstyle='swept';
   if(hairstyle!=='bald'&&hairstyle!=='hawk'){
     const short=['shaved','receding','cap','beanie'].includes(hairstyle);
-    const starting=hairstyle==='receding'?.182:.148;
-    const w=short?.003:.009;
-    loft(head,hair,[[starting,.085+w,.105+w,.018],[.18,.078+w,.097+w,.016],[.202,.059+w,.078+w,.012],
+    const starting=hairstyle==='receding'?.173:.15;
+    const w=short?.006:.011;
+    hairLock=true;
+    loft(head,hair,[[starting,.085+w,.109+w,.018],[.18,.078+w,.097+w,.016],[.202,.059+w,.078+w,.012],
       [.215,.034+w,.045+w,.012],[.216+w,.012,.016,.012]],18,(p,a,i)=>[
-      p[0]*breadth, p[1]-(i===0?.132*Math.pow((1-cos(a))*.5,1.3)+range(0,.014):0), p[2]]);
-    if(!short) for(let i=0;i<36;i++){
-      const a=i*tau/36+range(-.04,.04);
+      p[0]*breadth, p[1]-(i===0?.132*Math.pow((1-cos(a))*.5,1.3)+range(0,.012):0), p[2],
+      .91+.28*cos(a*7-.24*i)+.25*age*Math.abs(sin(a))]);
+    if(!short){
+      // Curved locks with a light-catching central ridge. Replacing
+      // pairs of tubes with ribbon fans frees room for tailoring details.
       const long=hairstyle==='long'||hairstyle==='shag';
       const fringe=hairstyle==='fringe'||hairstyle==='shag';
-      const swept=hairstyle==='comb';
-      const t=(.5-.5*cos(a));
-      const end=.159-(long?(hairstyle==='long'?.29:.193):.145)*t-rnd()*.026-(fringe?.036:0);
-      const p=[sin(a)*.076*breadth,.182+range(-.019,.014),.019+cos(a)*.097];
-      const q=[sin(a)*.091*breadth+(swept?.03:0),end,.023+cos(a)*.108];
-      const bend=[sin(a)*.086*breadth+.002,(end+.186)*.5,.015+cos(a)*.105];
-      limb(head,tint(hair,range(.72,1.55)),p,bend,.017,.013,5);
-      limb(head,tint(hair,range(.64,1.33)),bend,q,.013,.001,5);
+      const swept=hairstyle==='swept',knot=hairstyle==='knot';
+      for(let i=0;i<36;i++){
+        const a=i*tau/36+range(-.032,.032),t=.5-.5*cos(a);
+        const end=.155-(long?(hairstyle==='long'?.31:.226):.153)*t-rnd()*.022
+          -(fringe?.031:0)+(knot?.017:0);
+        const start=.206+range(-.013,.004)+(swept?.023*(1-t):0);
+        const sweep=(swept?.78:hairstyle==='comb'?.39:.12)*(1-t)+range(-.18,.18);
+        const first=pos.length/3,shade=range(.58,1.61),flip=range(-.005,.004);
+        for(let row=0;row<3;row++){
+          const fold=row===1,wind=1-row*.5,z=wind*end+(1-wind)*start;
+          for(let j=-1;j<=1;j++){
+            const angle=a+sweep*wind+j*(row===0?.007:.122);
+            const ridge=j===0&&fold?.006:0;
+            const width=(row===2?.066:fold?.094:.098)+ridge;
+            const depth=(row===2?.082:.119)+ridge;
+            const lx=sin(angle)*width*breadth+flip*(fold?1:0);
+            const ly=z+.004*j;
+            const lz=.018+cos(angle)*depth-(long?.016*t*wind:0);
+            vertex(head,[lx,ly,lz],hair,shade*(j===0?1.37:.67)*(row===0?.63:1),i*.02,ly);
+          }
+          if(!row)continue;
+          const k=first+row*3;
+          for(let m=k;m<k+2;m++)indices.push(m-3,m-2,m+1,m-3,m+1,m);
+          if(i%2===0||long)near.push(k-3,k-1,k+2,k-3,k+2,k);
+          if(long&&end<.05&&i%3===0)mid.push(k-3,k-1,k+2,k-3,k+2,k);
+          if(row===1&&long&&end<.035)indices.push(k-3,k+2,k-1,k-3,k,k+2);
+        }
+      }
+      if(knot){
+        oval(head,hair,0,.154,-.083,.066,.072,.067,10);
+        loft(head,0x522933,[[.119,.057,.043,-.092],[.136,.063,.049,-.098]],10);
+        closeTrim=2;
+        for(let j=0;j<12;j++){
+          const a=tau*j/12;
+          limb(head,hair,[sin(a)*.043,.111,-.093+cos(a)*.04],
+            [sin(a)*.059,.091+range(-.02,.022),-.101+cos(a)*.059],.006,.001,4);
+        }
+        closeTrim=0;
+      }
     }
+    hairLock=false;
     if(hairstyle==='cap'||hairstyle==='beanie'){
       const hat=choose([0x8d3f31,0x2d373c,0x4e523e,0x303346]);
       loft(head,hat,[[.137,.108,.134,.018],[.184,.105,.13,.018],
@@ -589,8 +724,12 @@ export function createInfected(seed=1,variant='walker') {
         oval(head,tint(hat,.6),0,.24,.012,.013,.008,.013);
         oval(head,0xb8ad90,0,.188,.139,.02,.017,.005,5);
       } else {
-        loft(head,tint(hat,.67),[[.13,.113,.142,.018],[.177,.113,.141,.018]],16,
-          (p,a)=>[p[0]*breadth,p[1]+.016*cos(a)-.012*sin(a),p[2]]);
+        loft(head,tint(hat,.67),[[.13,.113,.142,.018],[.177,.113,.141,.018]],32,
+          (p,a,i,j)=>{
+            const rib=j%2===0?1.03:.986;
+            return [p[0]*breadth*rib,p[1]+.016*cos(a)-.012*sin(a),.018+(p[2]-.018)*rib,
+              (j%2===0?1.27:.69)*(i===0?.8:1)];
+          });
       }
     }
   } else if(hairstyle==='hawk') {
@@ -681,7 +820,7 @@ export function createInfected(seed=1,variant='walker') {
       limb(head,raw,[s*.056,.063,.099],[s*.061,.058,.096],.0033,.0014,4);
     }
   }
-  const hanging=siren?.21:range(-.046,.095);
+  const hanging=siren?.21:stalker?.13:-.198+bite*.357;
   // Cut strips around the actual ribcage instead of floating rectangular
   // patches. The middle ridge catches light and the edges simulate piping.
   function band(a0,a1,y0,y1,width,material,depth,steps=7){
@@ -695,9 +834,11 @@ export function createInfected(seed=1,variant='walker') {
       if(!i)continue;
       const r=first+i*3;
       for(let k=r;k<r+2;k++)indices.push(k-3,k-2,k+1,k-3,k+1,k);
+      if(closeTrim===2)continue;
       if(i%2===0||i===steps){
         const l=r-(i%2?3:6);
         near.push(l,l+2,r+2,l,r+2,r);
+        if(closeTrim)continue;
         if(width>.079)mid.push(l,l+2,r+2,l,r+2,r);
         if(width>.12&&(i%4===0||i===steps)){
           const m=r-3*((i-1)%4+1);
@@ -742,16 +883,169 @@ export function createInfected(seed=1,variant='walker') {
   }
   // Small tears and creases along the brow lend asymmetry to the face.
   for(const s of side){
-    const z=.127;
+    const z=hairstyle==='bald'||hairstyle==='receding'? .127:.123;
     limb(head,scar,[s*.011,.139,z],[s*.046,.156,.103],.0022,.0014,4);
     limb(head,pallor,[s*.016,.134,z],[s*.046,.148,.103],.0025,.001,4);
-    if(woundSide===s){
+    if(woundSide===s&&damage>.44){
       limb(head,clot,[s*.043,.146,.115],[s*.024,.119,.119],.004,.002,5);
       limb(head,raw,[s*.024,.12,.12],[s*.034,.079,.118],.002,.001,4);
     }
   }
+  // Woven tape, rubbed seams, snagged hems and workday belongings.
+  // The curved garment patches follow the chest through every animation.
+  closeTrim=1;
+  const stitch=tint(top,1.72),mud=tint(top,.53);
+  const service=['work','vest','uniform'].includes(outfit)||siren;
+  if(service){
+    const a=siren?-.48:outfit==='vest'?.19:.61;
+    const ink=outfit==='uniform'?0x295572:outfit==='vest'?0xb24c32:0x32736e;
+    const depth=outfit==='vest'?.026:.045;
+    const badge=(c,x,w,y,h,z,n=2)=>patch(c,a+x-w*.5,a+x+w*.5,y,y+h,depth+z,0,n);
+    // Crooked lanyard and a tiny colour-blocked work permit.
+    band(a+.025,a-.16,.312,.428,.026,canvas,depth+.003,4);
+    badge(0x242928,0,.322,.23,.09,0,4);
+    badge(0xd6d0be,0,.284,.235,.08,.004,3);
+    badge(ink,0,.291,.296,.019,.007);
+    badge(0x554f46,-.072,.091,.257,.03,.007);
+    closeTrim=2;
+    badge(steel,0,.084,.311,.014,.011);
+    badge(0x998475,-.072,.053,.267,.016,.009);
+    for(let i=0;i<3;i++)badge(0x57554a,.065,.091-.014*i,.28-.011*i,.004,.008);
+    closeTrim=1;
+  }else if(outfit==='shirt'){
+    for(let s of side){
+      band(s*.214,s*.63,.351,.437,.033,mud,.031,3);
+      band(s*.31,s*.61,.369,.435,.027,stitch,.035,3);
+    }
+    closeTrim=2;
+    for(let i=-4;i<=4;i++)if(i)band(i*.266,i*.23,.063,.377,.011,tint(top,.63),.008,7);
+    closeTrim=1;
+  }else if(outfit==='biker'){
+    metal=true;
+    band(-.38,.36,.012,.396,.046,steel,.03,9);
+    band(-.395,.345,.012,.396,.02,0x302d2a,.037,9);
+    for(let s of side){
+      band(.16,s*.57,.289,.414,.129,tint(top,1.68),.033,4);
+      patch(steel,s*.43-.037,s*.43+.037,.372,.384,.041,0,2);
+    }
+    metal=false;
+  }else if(outfit==='hood'){
+    patch(mud,-.862,.862,.042,.167,.012,.003,8);
+    for(const s of side)band(s*.904,s*.582,.06,.158,.038,stitch,.018,4);
+    patch(stitch,-.65,.65,.152,.16,.018,.003,6);
+    for(const s of side){
+      band(s*.249,s*.341,.325,.42,.022,0xb9b193,.024,5);
+      patch(steel,s*.249-.036,s*.249+.036,.311,.332,.027,0,2);
+    }
+  }else{
+    // Distressed twin summit graphic on a faded tee.
+    const print=wear>.57?0xd9b087:0xc5ccc5;
+    for(const s of side)band(-.3+s*.42,-.3,.234,.349,.088,print,.014,5);
+    for(const s of side)band(.24+s*.35,.24,.234,.307,.081,print,.014,4);
+    patch(print,-.72,.62,.207,.221,.015,.006,7);
+  }
+  if(service||outfit==='biker'){
+    const s=injured, x=s*.109*build;
+    const fabric=outfit==='vest'?0x4c4232:0x262a29;
+    // Bellows pouch with a folded flap and tarnished clasp.
+    loft(hips,fabric,[[-.091,.045,.03,.112,x],[-.069,.052,.042,.118,x],
+      [.029,.053,.043,.114,x],[.038,.046,.037,.11,x]],8);
+    loft(hips,tint(fabric,1.7),[[-.011,.055,.046,.116,x],[.036,.056,.046,.116,x]],8);
+    metal=true;
+    oval(hips,steel,x,-.012,.164,.012,.015,.006,5);
+    metal=false;
+  }
+  const sleeveTrim=service||outfit==='hood'||outfit==='biker';
+  for(const {s,upper,lower} of arms){
+    const size=build**.59, bare=!sleeve||s===injured&&tear>.43;
+    if(s===injured&&bare&&!brute){
+      // Torn wrist dressing with an offset overlapping seam.
+      for(let j=0;j<2;j++)loft(lower,j?0xc9c1a7:0x999681,
+        [[-.217+j*.025,.04*size],[-.178+j*.025,.044*size]],8,
+        (p,a)=>[p[0],p[1]+.012*sin(a+j*2),p[2]]);
+    }
+    if(sleeveTrim){
+      const stripe=stalker?0xc2a77c:outfit==='vest'?0xcfcbba:tint(jacket,1.67);
+      loft(upper,stripe,[[-.13,.071*size,.079*size],[-.112,.074*size,.081*size]],10);
+    }
+  }
+  closeTrim=0;
+  // Personal details remain attached to the same joints and disappear
+  // with the face, never requiring meshes or materials of their own.
+  const beard=siren?'none':brute||facialHair>.79||outfit==='vest'&&wear<.5?'beard':
+    facialHair>.58?'moustache':facialHair<.23?'stubble':'none';
+  if(beard!=='none'){
+    const whisker=age>.75?0x736c60:tint(hair,1.29);
+    hairLock=true;
+    closeTrim=1;
+    for(const s of side){
+      const full=beard==='beard',stubble=beard==='stubble';
+      limb(head,hair,[s*.081*breadth,.096,.037],[s*.057,.033,.068],
+        stubble?.006:.008,full?.018:.009,6);
+      if(full||stubble){
+        limb(jaw,whisker,[s*.058,-.015,.041],[s*.034,-.055,.069],.012,full?.022:.011,6);
+      }
+      if(!stubble){
+        const thick=full?.0068:.0053;
+        limb(head,whisker,[s*.003,.056,.126],[s*.023,.051,.122],thick,thick*1.13,6);
+        limb(head,hair,[s*.023,.051,.122],[s*.043,.034,.112],thick*1.22,.0027,6);
+      }
+    }
+    if(beard==='beard'||beard==='stubble'){
+      const length=beard==='stubble'?.001:.013+.044*grooming;
+      loft(jaw,hair,[[-.076-length,.036-.013*grooming,.021,.076,.004],[-.065-length*.54,.043,.031,.07],
+        [-.058,.054,.042,.064],[-.049,.047,.037,.061]],14,(p,a,i)=>[
+          p[0],p[1]+Math.abs(sin(a))*(i?.018:.007)+.003*cos(a*5),p[2],.84+.52*sin(a*6+i*.3)+i*.093]);
+      if(beard==='beard'){
+        closeTrim=2;
+        for(let i=-6;i<=6;i++)limb(jaw,i%2?whisker:hair,
+          [i*.007,-.057+.017*Math.abs(i/6),.106-i*i*.00056],
+          [i*.0046,-.069-length+Math.abs(i/6)*.035-range(0,.009),.092-i*i*.00052],.0058,.0008,4);
+      }
+    }
+    hairLock=false;
+  }
+
+  const eyewear=variant==='walker'&&(headgear<.19||outfit==='shirt'&&headgear<.45);
+  const dressing=!eyewear&&!brute&&!stalker&&(headgear>.81||oneEye);
+  if(eyewear){
+    // Bent frames and a missing section on the bruised side. Keep the
+    // eye lights readable through the open lens rims even when reduced.
+    const rim=age>.5?0x786146:0x29292a;
+    metal=true;
+    closeTrim=1;
+    limb(head,rim,[-.013,.106,.136],[.013,.108,.135],.0025,.0024,5);
+    for(const s of side){
+      const x=s*.035*breadth, bent=s===woundSide, start=pos.length/3;
+      const c=bent?0x392926:rim;
+      const count=12;
+      for(let i=0;i<=count;i++){
+        const a=i*tau/count,dx=.025*cos(a),dy=.018*sin(a);
+        for(const k of [.88,1.065]){
+          const p=[x+dx*k,.10+dy*k-(bent?.012:.003)*(.5+s*dx*17),.136-.37*s*dx];
+          vertex(head,p,c,k<1?.47:1.85,i/count,dy);
+        }
+        if(i===0||bent&&(s<0?i===7:i===12))continue;
+        const r=start+i*2;
+        indices.push(r-2,r-1,r+1,r-2,r+1,r);
+        near.push(r-2,r-1,r+1,r-2,r+1,r);
+      }
+      limb(head,rim,[x+s*.024,bent?.091:.099,.127],[s*.09*breadth,.101,.012],.0029,.003,5);
+    }
+    metal=false;
+  }else if(dressing){
+    closeTrim=1;
+    for(let j=0;j<2;j++){
+      const pad=hairstyle==='bald'?.002:hairstyle==='shaved'?.004:.009;
+      loft(head,j?0xac9c76:0xc4b694,[[.127+j*.012,.087+pad,.109+pad,.017],[.153+j*.012,.085+pad,.106+pad,.017]],18,
+        (p,a,i)=>[p[0]*breadth,p[1]+sin(a)*(.019-.009*j)*woundSide-.006*cos(a),p[2]+.001*cos(a*5),
+          .81+i*.29+.17*cos(a*6)]);
+    }
+  }
+  closeTrim=0;
   const geom=new T.BufferGeometry();
   geom.setAttribute('stain',new T.Float32BufferAttribute(stains,1));
+  geom.setAttribute('polish',new T.Uint8BufferAttribute(polish,1,true));
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   // Sixteen rigid joints fit in bytes. Normalized weights still read as
@@ -785,95 +1079,20 @@ export function createInfected(seed=1,variant='walker') {
     else geom.setDrawRange(starts[lod],sizes[lod]);
   };
   root.receiveShadow=true;
+  // Cast a mid-detail silhouette in the moving flashlight. The sun atlas
+  // is reused much longer and must not retain an old pose.
+  root.onBeforeShadow=(_renderer,_object,_camera,light)=>{
+    geom.setDrawRange(starts[1],light.isPerspectiveCamera?sizes[1]:0);
+  };
   root.scale.setScalar(height/1.733);
   root.boundingSphere=new T.Sphere(new T.Vector3(0,.82,0),1.49);
-  root.userData.appearance={hairstyle,outfit,variant};
+  root.userData.appearance={hairstyle,outfit,variant,oneEye,beard,eyewear,dressing};
   const contact=contacts(root,hips,spine,head,arms,legs,build);
-  root.userData.impact=0;
-  let last=0, cycle=gait, pending=false;
-  let ability=0,poseSpeed=0,poseAttack=0,poseFlinch=0,poseDeath=0;
-  function animate(time,speed=0,attack=0,flinch=0,death=0,special=0) {
-    if(time===0){last=poseSpeed=0;cycle=gait;level=0;}
-    ability=special;
-    const dt=Math.min(.12,Math.max(0,time-last));
-    last=time;
-    // Distance-driven stride with an uneven cadence on the injured side.
-    cycle+=dt*(3.1+speed*2.85)*clamp(speed*1.36)*(1-.105*injured*cos(cycle));
-    speed=poseSpeed+(speed-poseSpeed)*(1-Math.exp(-20*dt));
-    poseSpeed=speed;poseAttack=attack;poseFlinch=flinch;poseDeath=death;
-    pending=true;
-  }
-  // Three updates a skeleton only after the mesh passes frustum culling.
-  // Keep the walk cycle advancing during every simulation tick, but evaluate
-  // and upload a single pose for the next frame in which this actor is seen.
-  const upload=root.skeleton.update.bind(root.skeleton);
-  root.skeleton.update=()=>{
-    if(!pending)return;
-    pose(last,poseSpeed,poseAttack,poseFlinch,poseDeath);
-    hips.updateMatrixWorld(true);
-    upload();
-    pending=false;
-  };
-  function pose(time,speed,attack,flinch,death) {
-    const blend=clamp(speed*1.4), run=clamp((speed-1.2)*.55);
-    const sway=sin(cycle), breath=sin(time*3+gait), shake=sin(time*14+gait);
-    // Withdraw first, snap forward near the contact frame, drag back.
-    const brace=sin(Math.PI*clamp(attack/.32));
-    const strike=clamp((attack-.19)/.28)*clamp((1-attack)/.53);
-    const planted=cos(cycle), limp=clamp(planted*injured)*blend;
-    const twitch=clamp((sin(time*1.77+gait)-.89)*10)*sin(18*time+gait);
-    const reach=clamp((attack-.11)*2.65)*clamp((1-attack)*3.8);
-    const recoil=flinch*.69,impact=recoil*root.userData.impact;
-    const fall=clamp(death*1.32);
-    const dead=fall*fall*(3-2*fall);
-    const active=1-dead;
-    const heightShift=.012+.042*blend*sway*sway+.023*limp+run*.022+strike*.077;
-    hips.position.y=(.945-heightShift+.005*breath)*active+.112*dead;
-    hips.position.z=-.17*dead+.13*strike-.044*brace;
-    hips.position.x=planted*.033*blend*active;
-    hips.rotation.set(-dead*1.60,-sway*.133*blend*active,cos(cycle)*.043*blend*active);
-    spine.rotation.set((lurch+.075*run+.027*breath+.05*blend*cos(2*cycle)+strike*.39-brace*.17-recoil*.67)*active-.05*dead,
-      (sway*.31*blend+injured*(strike*.51-brace*.28+recoil*.42))*active,(tilt*.34-.057*planted*blend-.066*limp*injured+recoil*.17+impact*.22)*active);
-    head.rotation.set((-.78*lurch-.031-.065*run-.045*limp+sin(time*2+gait)*.048+shake*.013-strike*.14-recoil*.42)*active+.15*dead,
-      (-sway*.18*blend+.081*breath+.13*twitch-.34*strike*injured+recoil*.35)*active+.59*dead*injured,
-      (tilt+sin(time*3.8+gait)*.066+shake*.022+recoil*.29*injured+impact*.31)*active);
-    jaw.rotation.x=.036+hanging+(.043*sin(time*5+gait)+.056*twitch+.225*strike+.046*run)*active;
-    jaw.rotation.z=.044*injured+.027*breath*active;
-    if(siren&&ability>0){
-      head.rotation.x-=.64*ability;spine.rotation.x-=.12*ability;
-      jaw.rotation.x+=.63*ability;
-    }
-    if(stalker){
-      spine.rotation.x+=.14*active;head.rotation.x-=.1*active;
-      hips.position.y-=(.054+.046*ability)*active;
-    }
-    for(const {thigh,shin,foot,s} of legs) {
-      const phase=s*sway, raised=clamp(-s*planted);
-      const swing=phase*(.36+.22*run)*blend*(s===injured?.87:1);
-      const knee=(stalker?.65:.286)+raised**2*blend*(s===injured?.43:.64)+raised*.52*run+.24*strike+(s===injured?.14*limp:0);
-      thigh.rotation.set((swing-knee*.56+.031*s)*active-(s===injured?.59:.19)*dead,
-        .14*s,s*(.074+dead*.17));
-      shin.rotation.x=knee*active+(s===injured?1.18:.39)*dead;
-      foot.rotation.x=(-.67*swing-.41*knee)*active+.23*dead;
-    }
-    for(const {upper,lower,hand,s} of arms) {
-      const lead=s===injured;
-      const swing=-s*sin(cycle-.24)*(.41+run*.23)*blend;
-      const rest=lead?.22:.77;
-      upper.rotation.set((-lurch-rest+swing+.11*breath+.08*shake*run+brace*(lead?.33:.12)-reach*(lead?1.25:.79)+recoil*.19)*active+.28*dead,
-        -s*.12+strike*.49*injured,
-        s*((.23+.083*breath+.08*blend+strike*.28)*active+(lead?.88:1.51)*dead));
-      lower.rotation.set((-rest*.55-.28-.16*sin(cycle+s)-run*.18+reach*.16)*active-.17*dead,
-        s*(.2+strike*.15),-s*(.14+strike*.16));
-      if(siren)upper.rotation.z+=s*.89*ability;
-      if(brute)upper.rotation.x-=.51*brace;
-      if(stalker)upper.rotation.z+=s*.16*active;
-      hand.rotation.set(.21+.16*sin(time*5+s)-reach*.61+.21*twitch,s*.46,s*(.19+strike*.22));
-    }
-  }
+  const animate=infectedMotion({root,hips,spine,head,jaw,arms,legs,injured,gait,lurch,tilt,hanging,
+    siren,stalker,brute,build,style:randomSource(Math.imul(seed,2654435761))},()=>{level=0;});
   // The animation closures outlive mesh construction. Discard their
   // shared scratch arrays once the immutable attribute buffers exist.
-  for(const data of [pos,stains,indices,joints,weights,colors,uv,near,mid,far,distant])data.length=0;
+  for(const data of [pos,stains,polish,indices,joints,weights,colors,uv,near,mid,far,distant])data.length=0;
   cache.clear();
   animate(0);
   return {root,height,animate,variant,contact};

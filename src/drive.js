@@ -143,6 +143,12 @@ export function vehicles(ctx){
  const mesh=fleet(ctx),cars=[]
  let driver=null,vel=0,steer=0,engine=null
  function blocks(x,z,r=.31){
+  const stop=ctx.senses?.convoy
+  if(stop&&abs(z-90.025)<1.01+r&&abs(abs(x-stop.x)-4)<2.27+r){
+   // Do not enclose a traveller who was in the lane as the truck parked.
+   const eye=ctx.player
+   if(!eye||abs(eye.z-90.025)>=1.33||abs(abs(eye.x-stop.x)-4)>=2.59)return true
+  }
   for(const c of cars){
    if(c===driver)continue
    const dx=x-c.x,dz=z-c.z

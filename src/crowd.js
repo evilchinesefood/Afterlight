@@ -83,19 +83,35 @@ export function batchCrowd(scene,list){
     original.call(this,renderer,scene,camera,target)
     if(!camera.layers.isEnabled(0))return
     if(batch)batch.visible=false
-    for(const z of list)z.root.layers.enable(0)
-    if(!scene.userData.fast||!list.length||list.length>capacity)return
+    const fast=scene.userData.fast&&list.length<=capacity
+    const eye=camera.position,occlusion=scene.userData.occlusion
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     visible.length=0
-    for(const {root} of list){
-      if(root.visible&&frustum.intersectsObject(root))visible.push(root)
+    let prepared=false
+    for(const z of list){
+      const root=z.root
+      root.layers.enable(0)
+      root.castShadow=!!scene.userData.castActors
+      z.offscreen=!root.visible||!frustum.intersectsObject(root)
+      if(z.offscreen)continue
+      const x=root.position.x-eye.x,dz=root.position.z-eye.z
+      // Test the entire animated bounds. A visible extremity or a gap
+      // through the wall keeps the actor in the draw and pose stream.
+      if(occlusion&&x*x+dz*dz>100&&root.boundingSphere){
+        if(!prepared){occlusion.prepare(eye,camera.far);prepared=true}
+        const b=root.boundingSphere
+        if(occlusion.hidden(x,root.position.y+b.center.y*root.scale.y-eye.y,dz,b.radius*root.scale.y)){
+          root.layers.disable(0);z.offscreen=true
+          continue
+        }
+      }
+      if(fast)visible.push(root)
     }
     if(!visible.length)return
     if(!batch){
       batch=createBatch(visible[0].material)
       scene.add(batch)
     }
-    const eye=camera.position
     visible.sort((a,b)=>a.position.distanceToSquared(eye)-b.position.distanceToSquared(eye))
     const ib=batch.geometry.index,indices=ib.array,poses=batch.skeleton.boneMatrices
     let dst=0

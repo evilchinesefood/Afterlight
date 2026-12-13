@@ -55,7 +55,7 @@ export function havens(ctx){
  })
  const iron=0x333b39,cream=0xefe5cd,wood=0xab7651,pine=0x3a7165
  const warm=new T.Color(4.2,1.88,.38),mint=new T.Color(.36,2.63,1.38)
- const zones=[]
+ const zones=[],circuits=ctx.bunkLights=[]
  for(const [id,name] of ['ORBIT DINER','HAVEN','PINE WATCH'].entries()){
    const cabin=id===2
    const site=cabin?{x:-16,z:-90}:ctx.sites.find(s=>s.name===name)
@@ -64,14 +64,19 @@ export function havens(ctx){
    const s=-Math.sign(cx),a=cabin?0:4.35,b=cabin?0:-6.4
    const x=cx+b*s,z=cz-a*s
    zones.push({name,x,z,cx,cz,w:cabin?3.83:2.46,d:cabin?3.83:2.46,r:cabin?3:2.8,hw:cabin?3.87:9.28,hd:cabin?3.87:9.68})
+   // The emergency lantern and mint refuge signs run without grid power.
+   // The festoon above the bunks belongs to this shelter's charger circuit.
+   const bulbs=glow.clone(),bloom=halo.clone()
+   bulbs.color.setScalar(.026);bloom.opacity=0
+   circuits.push({bulbs,bloom})
    const group=new T.Group()
    group.position.set(x,0,z);group.rotation.y=s*PI/2
    function mesh(geo,mat,u,y,v,c,parent=group){
      if(mat.vertexColors){
        const colors=[],shade=new T.Color(c),p=geo.attributes.position
-       const lum=mat===glow?1:1+Math.max(0,1-Math.hypot(u-1.4,v+1.63)*.36)*.46
+       const lum=(mat===glow||mat===bulbs)?1:1+Math.max(0,1-Math.hypot(u-1.4,v+1.63)*.36)*.46
        for(let i=0;i<p.count;i++){
-         const k=(mat===glow||p.getY(i)>0?1:.79)
+         const k=(mat===glow||mat===bulbs||p.getY(i)>0?1:.79)
          colors.push(shade.r*k*lum,shade.g*k,shade.b*k*(1.1-.1*lum))
        }
        geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -200,8 +205,8 @@ export function havens(ctx){
      const u=i*.418,y=2.4+.34*(u/2.08)**2
      box(u,y,back+.392,.429,.019,.019,iron).rotation.z=.151*u
      box(u,y-.074,back+.392,.033,.15,.033,iron)
-     drum(u,y-.167,back+.392,.064,.09,warm,glow)
-     light(u,y-.176,back+.475,.524)
+     drum(u,y-.167,back+.392,.064,.09,warm,bulbs)
+     mesh(new T.PlaneGeometry(.524,.524),bloom,u,y-.176,back+.475)
      if(Math.abs(i)===5)box(u,y+.052,back+.186,.055,.29,.476,iron)
    }
    ctx.add(group)

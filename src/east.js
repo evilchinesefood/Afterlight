@@ -70,6 +70,7 @@ export function east(ctx){
    function hit(x,z,w,d,h,bottom=0,kind='wall',hp=0,parent){
      const solid=ctx.solid(X+s*x,Z+s*z,w,d,h,kind,hp,bottom,parent)
      // Only solid masonry with an exact visual depth is a safe blocker.
+     if(hp&&parent&&(kind==='door'||kind==='wall'))solid.shutter=true
      if(kind==='wall'&&!hp&&bottom===0&&h>=3.8&&Math.max(w,d)>3)solid.occluder=true
      if(kind==='wall'&&hp)solid.surface='stone'
      return solid

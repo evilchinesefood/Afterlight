@@ -3,7 +3,7 @@
 @import '@fontsource/barlow-condensed/latin-700.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 *{box-sizing:border-box}
-:root{--cover:url(/cover.png);--ivory:#f4efdf;--gold:#ffa631;--mono:'IBM Plex Mono',monospace;--bold:'Barlow Condensed',sans-serif;--display:Anton,Impact,sans-serif;color-scheme:dark}
+:root{--cover:url(/cover.webp);--ivory:#f4efdf;--gold:#ffa631;--mono:'IBM Plex Mono',monospace;--bold:'Barlow Condensed',sans-serif;--display:Anton,Impact,sans-serif;color-scheme:dark}
 [hidden]{display:none!important}
 body{margin:0;color:var(--ivory);background:#090a0a;overflow:hidden;font:600 18px var(--bold);user-select:none}
 button,select{font:inherit;color:inherit;cursor:pointer;border:none;background:none;display:flex;align-items:center;padding:0;text-transform:uppercase}
@@ -135,8 +135,8 @@ small{color:var(--gold)}
 #refuge:empty{display:none}
 #drivehint{bottom:6%;left:50%;transform:translateX(-50%);font:500 .78em var(--mono);text-transform:uppercase;background:#071111cd;color:#ffbe55;padding:.6em .9em;letter-spacing:.07em}
 #drivehint:empty,#hud.driving .ammo,#hud.driving #crosshair,#hud.driving #charge{display:none}
-#modes{margin-top:clamp(13px,3.7vh,55px);display:flex;gap:1.7em;font-size:clamp(16px,min(1.55vw,3vh),28px)}
-#modes button{font-weight:700;letter-spacing:.09em;height:2.1em;border-bottom:2px solid #ffffff40;text-shadow:0 2px 4px #000}
+#modes{margin-top:clamp(13px,3.7vh,55px);display:flex;gap:1.24em;font-size:clamp(14px,min(1.39vw,2.81vh),28px)}
+#modes button{font-weight:700;letter-spacing:.058em;height:2.1em;border-bottom:2px solid #ffffff40;text-shadow:0 2px 4px #000}
 #modes [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 #brief,#epilogue{font:600 clamp(16px,min(1.35vw,2.6vh),28px)/1.42 var(--bold);color:#ebe4d7;text-shadow:0 2px 4px #000;margin:1.4vh 0 0;max-width:26em}
 #brief{width:0;min-width:100%;max-width:none}

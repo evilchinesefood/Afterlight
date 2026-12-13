@@ -173,6 +173,13 @@ await import('./crowd.mjs')
  const gap=makeOcclusion([{...permanent,initial:70},{...permanent,occluder:false}])
  gap.prepare(eye,56)
  assert.equal(gap.hidden(0,0,-10,.5),false)
+ const door={...permanent,initial:30,shutter:true}
+ const moving=makeOcclusion([door])
+ moving.prepare(eye,56)
+ assert.equal(moving.hidden(0,0,-10,.5),true)
+ door.gone=true
+ moving.invalidate();moving.prepare(eye,56)
+ assert.equal(moving.hidden(0,0,-10,.5),false)
  const panel=new Float32Array([-6,.9,-10, 6,.9,-10, 6,2.8,-10, -6,2.8,-10])
  const quad=[0,1,2,2,3,0]
  assert.equal(wall.hiddenFace(0,0,-10,panel,quad,0,6),true)
