@@ -104,9 +104,9 @@ An experimental visibility check projected individual street triangles onto the 
 
 All eight new surface sheets, vehicle models, pickup meshes, labels, street props, camp equipment and shop displays were made for Afterlight. Rebuilding the sheets from the included scripts in the test environment produced byte-identical WebPs. The camp notes reuse the journal's Caveat font under the SIL Open Font License. The [asset register](../../public/ASSETS.txt) covers the new work and earlier models, scans, fonts, voices and libraries. [Artwork and test instructions](../../tools/street/) describe the model and texture sources and how to reproduce the tests, comparisons and film.
 
-The [offline ZIP](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.10-Street-Level.zip) includes the game, asset register, character source manifest and earlier Arsenal guide. Extract the ZIP before opening Afterlight.html. Browser saves are local to the site and device.
+The [offline ZIP](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.10-Street-Level.zip) includes the game, asset register, character source manifest and earlier Arsenal guide. Extract the ZIP before opening Afterlight.html. Browser saves are local to the site and device. The current build doubles ammo pickups and capacity for all six weapons and updates older saves once. The film and performance figures show the original Street Level release.
 
 | File | Size in bytes | SHA-256 |
 | --- | ---: | --- |
 | [Film](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.10-Street-Level.mp4) | 24,719,449 | `16ebb77646d896af527a4540e89c7a739d4a16ace9b8cb5f18d7d40f93c8dd9e` |
-| [Offline game](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.10-Street-Level.zip) | 25,857,688 | `092c062ba79e8f40193159ac353390ab64a7f7f026a125fc581da13f8fcf46cf` |
+| [Offline game](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.10-Street-Level.zip) | 25,857,965 | `aaa0f6cd4d4bae314bd61b2e1703d2d63e34d56aadd089e11137dd6e8255dd00` |

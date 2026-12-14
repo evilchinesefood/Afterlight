@@ -64,9 +64,9 @@ try{
      assert.ok(delta>=-1e-6&&delta<1/hz+1e-6,`${hz} Hz event ${i} drifted by ${delta}s`)
    }
  }
- assert.deepEqual(taps,[11,10,10],'brief second click fires once at readiness')
- assert.equal(early,6,'expired tap during switch is discarded')
- assert.equal(late,5,'late tap during switch is honored')
+ assert.deepEqual(taps,[23,22,22],'brief second click fires once at readiness')
+ assert.equal(early,12,'expired tap during switch is discarded')
+ assert.equal(late,11,'late tap during switch is honored')
  assert.deepEqual(markers,['hit','kill','critical','critical-kill'])
  console.log('Cadence, input buffering, hit markers passed',cadence.map(s=>s.hz))
  // Warm a view, turn or move, then fire on the next presentation. The
@@ -178,9 +178,9 @@ try{
    }finally{r.render=render}
    return {rows,stages,cues,cancelling,cancelled}
  })
- assert.deepEqual(action.stages,[[0,99],[2,97],[4,95],[3,95],[3,95],[5,93],[5,93],[6,92],[3,0]])
+ assert.deepEqual(action.stages,[[0,99],[4,95],[8,91],[7,91],[7,91],[11,87],[11,87],[12,86],[3,0]])
  assert.ok(action.cancelling&&action.cancelled)
- assert.deepEqual(action.cues.slice(0,4).map(a=>a[2]),[0,.47,.94,.47])
+ assert.deepEqual(action.cues.slice(0,4).map(a=>a[2]),[0,.47,.94,.94])
  for(const row of action.rows){
    const name=row.q+' model '+row.i
    assert.ok(row.inspecting&&row.fired&&row.dry,name+' short inspection, interruption and empty click')

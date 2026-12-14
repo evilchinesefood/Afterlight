@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {ammoScale,weapons} from './arsenal.js'
 
 // Four vertices per inlay in both versions of a prop. A changed count
 // recolors the existing mesh without redrawing a canvas or adding a pass.
@@ -8,8 +9,9 @@ const teal=new T.Color(0x71ffdc).multiplyScalar(1.45)
 const honey=new T.Color(0xffaf47).multiplyScalar(1.42)
 const alert=new T.Color(0xff4527).multiplyScalar(1.95)
 const ember=new T.Color(0xbd2515)
-const limit=[3,2,6,5,2,1]
+const limit=[3,2,6,5,2,1].map(n=>n*ammoScale)
 const segments=[12,6,0,7,8,6]
+const partial=new T.Color()
 const cyan=new T.Color(0x54eaff).multiplyScalar(1.48)
 export function readout(geometry){
   const lights=geometry.userData.lights
@@ -17,14 +19,17 @@ export function readout(geometry){
   const color=geometry.attributes.color
   const first=lights[0][0],end=lights.at(-1)[0]+4
   color.setUsage(T.DynamicDrawUsage)
-  return (index,count,capacity=segments[index])=>{
-    const fill=Math.ceil(segments[index]*count/capacity)
+  return (index,count,capacity=weapons[index].mag)=>{
+    const fill=segments[index]*count/capacity
     const low=count<=limit[index]
     const on=low?alert:index===5?cyan:index===4||index===1?honey:teal
     for(const [start,id] of lights){
       const digit=id<7?Math.floor(count/10):count%10
       const lit=index===2?glyphs[digit]&(1<<(id%7)):id<fill
-      const c=lit?on:!count?ember:index===1?off:ink
+      const dim=!count?ember:index===1?off:ink
+      // A segment can represent multiple counts. Dim the fractional one
+      // so the display still responds immediately after a full pickup.
+      const c=!lit?dim:index!==2&&fill<id+1?partial.copy(dim).lerp(on,fill-id):on
       for(let i=start;i<start+4;i++)color.setXYZ(i,c.r,c.g,c.b)
     }
     color.clearUpdateRanges()

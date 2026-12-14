@@ -1,4 +1,4 @@
-// Generate a real checkpoint on 1.6, 1.7, 1.8 or 1.9, then restore it in the current build.
+// Generate a real checkpoint on the original 1.6–1.10 builds, then restore it in the current build.
 import {enter} from './play.mjs'
 import assert from 'node:assert/strict'
 const next=process.env.GAME_URL||'http://127.0.0.1:3000/'
@@ -41,12 +41,36 @@ for(const build of [previous,next]){
    assert.equal(slot.mag[2],29)
    assert.ok(signature.edits.length>=2)
  }else{
-   assert.deepEqual(data.sig,signature)
+   const doubled=values=>values.map(v=>v*2)
+   assert.equal(data.saved.ammoScale,2)
+   assert.deepEqual(data.sig,{...signature,mag:doubled(signature.mag),reserve:doubled(signature.reserve)})
+   const again=await page.evaluate(saved=>{
+     lab.restore(saved)
+     const {ammoScale,mag,reserve}=lab.snapshot()
+     return {ammoScale,mag,reserve}
+   },data.saved)
+   assert.deepEqual(again,{ammoScale:2,mag:data.saved.mag,reserve:data.saved.reserve})
+   // Cover an empty slot, missing pre-Arsenal slots and the old rounded
+   // 32-count Reserve upgrade even when testing a newer source build.
+   const edge=await page.evaluate(legacy=>{
+     const load=data=>{
+       lab.restore(data)
+       const {mag,reserve}=lab.snapshot()
+       return {mag,reserve}
+     }
+     const early=load({...legacy,arsenal:undefined,mag:[0,2,17],reserve:[3,0,11],owned:[true,true,true]})
+     const arsenal=Array.from({length:6},()=>({core:2,unlocked:0x15}))
+     const full=load({...legacy,arsenal,mag:[18,9,45,32,12,9],reserve:[0,11,1,14,5,9]})
+     return {early,full}
+   },slot)
+   assert.deepEqual(edge.early,{mag:[0,4,34,42,16,12],reserve:[6,0,22,0,0,0]})
+   assert.deepEqual(edge.full,{mag:[36,18,90,64,24,18],reserve:[0,22,2,28,10,18]})
    assert.equal(data.saved.arsenal.length,6)
    if(slot.arsenal){
-     for(const key of ['arsenal','mag','owned','reserve','loot'])assert.deepEqual(data.saved[key],slot[key])
+     for(const key of ['arsenal','owned','loot'])assert.deepEqual(data.saved[key],slot[key])
+     for(const key of ['mag','reserve'])assert.deepEqual(data.saved[key],doubled(slot[key]))
    }else{
-     assert.deepEqual(data.saved.mag.slice(3),[21,8,6])
+     assert.deepEqual(data.saved.mag.slice(3),[42,16,12])
      assert.deepEqual(data.saved.owned.slice(3),[false,false,false])
      assert.deepEqual(data.saved.reserve.slice(3),[0,0,0])
      assert.deepEqual(data.saved.loot,[...slot.loot,false,false,false])

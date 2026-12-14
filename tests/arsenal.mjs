@@ -79,7 +79,7 @@ try{
      trigger(false);shots.push({hz,ticks})
    }
    setup(3);tap();advance(30)
-   const tapCost=21-lab.state.mag[3]
+   const tapCost=42-lab.state.mag[3]
    tap();change(4);advance(40)
    const stopped=lab.state.mag[3]
    const loads=[]
@@ -94,7 +94,7 @@ try{
    return {tapCost,shots,stopped,loads}
  })
  assert.equal(combat.tapCost,3)
- assert.equal(combat.stopped,17)
+ assert.equal(combat.stopped,38)
  for(const {hz,ticks} of combat.shots){
    assert.equal(ticks.length,9)
    ticks.forEach((t,i)=>assert.ok(Math.abs(t-(Math.floor(i/3)*.39+(i%3)*.083))<1.01/hz))
@@ -156,7 +156,7 @@ try{
    setup(1)
    apply('core',2)
    const {mag,reserve}=lab.state
-   mag[1]=0;reserve[1]=14
+   mag[1]=0;reserve[1]=28
    lab.pressed.add('KeyR');advance(31)
    const groupSize=mag[1]
    advance(125)
@@ -170,9 +170,9 @@ try{
  assert.deepEqual(effects.quiet,[true,12,0])
  assert.deepEqual(effects.loud,[false,39,15])
  assert.equal(effects.gained,3)
- assert.equal(effects.groupSize,3)
- assert.deepEqual(effects.full,[9,5])
- assert.deepEqual(effects.transferred,[6,8])
+ assert.equal(effects.groupSize,6)
+ assert.deepEqual(effects.full,[18,10])
+ assert.deepEqual(effects.transferred,[12,16])
  await page.evaluate(()=>{
    lab.reset('blackout');lab.unlock()
    const {bag}=lab.supplies

@@ -86,7 +86,7 @@ try{
  await page.click('[data-action=close]')
  await page.waitForSelector('#armory',{state:'hidden'})
  await page.mouse.click(450,300)
- await page.waitForFunction(()=>document.getElementById('mag').textContent==='11')
+ await page.waitForFunction(()=>document.getElementById('mag').textContent==='23')
  assert.deepEqual(errors,[])
  if(offline){
    assert.deepEqual(requests,url.startsWith('file:')?[]:[url,url])

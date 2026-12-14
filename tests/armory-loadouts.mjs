@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
-import {weapons,readKits,configure,proposal,customize,slots,finishes,ranks,costByRank} from '../src/arsenal.js'
+import {ammoRewards,weapons,readKits,configure,proposal,customize,slots,finishes,ranks,costByRank} from '../src/arsenal.js'
 import {pairStart} from '../src/timing.js'
+
+const baseCounts=[24,12,60,42,16,12],upgraded=[36,18,90,64,24,18]
+assert.deepEqual(weapons.map(w=>w.mag),baseCounts)
+assert.deepEqual(weapons.map(w=>w.pack),[0,36,180,126,48,36])
+assert.deepEqual(ammoRewards,{
+ start:96,bonus:24,small:[36,10,48,30,10,8],relief:[60,24,120,84,24,18],
+ relay:[72,24,150,96,32,24],supply:[48,16,90,60,16,12]
+})
 
 const state=()=>{
  const kits=readKits()
@@ -12,7 +20,7 @@ for(let i=0;i<weapons.length;i++){
  assert.equal(proposal(s.kits[i],'rank',0).price,2)
  assert.equal(customize(s,i,'core',2),'')
  assert.equal(s.mag[i],base)
- assert.equal(s.arms[i].mag,Math.ceil(base*1.5))
+ assert.equal(s.arms[i].mag,upgraded[i])
  s.mag[i]=s.arms[i].mag
  const total=s.mag[i]+s.reserve[i]
  assert.equal(customize(s,i,'core',0),'')
@@ -69,7 +77,7 @@ for(const [i,w] of weapons.entries()){
    }
    assert.deepEqual(kits,s.kits)
    assert.equal(s.arms[i].damage,Math.round(w.damage*(1+rank*.125)*(core===1?1.2:1)))
-   assert.equal(s.arms[i].mag,Math.ceil(w.mag*(core===2?1.5:1)))
+   assert.equal(s.arms[i].mag,core===2?upgraded[i]:baseCounts[i])
    assert.equal(s.arms[i].leech,core===3?3:0)
    assert.equal(s.arms[i].hush,control===2)
    assert.equal(s.arms[i].zoom,(w.zoom??17)+(control===3?11:0))

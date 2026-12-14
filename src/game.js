@@ -1,6 +1,6 @@
 import {expedition} from './expedition'
 import {addResource} from './grid.js'
-import {weapons,readKits,configure,customize,ranks} from './arsenal.js'
+import {weapons,ammoScale,ammoRewards,readKits,configure,customize,ranks} from './arsenal.js'
 import {armory} from './armory.js'
 import {pairTimes,pairStart,rookDuration,cancelTime,inspectTime} from './timing.js'
 import {broadcast} from './broadcast'
@@ -154,7 +154,7 @@ export async function createGame(opts,audio,end,profiling=false){
    for(let i=0;i<reserve.length;i++)reserve[i]+=quantities[i]
  }
  const field=expedition(ctx,supplies,horde,doors,{tell,save,manage,people:()=>isStory?story.people:[],relief(small){
-   restock(small?[18,5,24,15,5,4]:[30,12,60,42,12,9]);packs++
+   restock(small?ammoRewards.small:ammoRewards.relief);packs++
    if(!small){boards++;battery=100}
  }})
  // Save files refer to historic breakables by index. Append the new
@@ -202,7 +202,7 @@ export async function createGame(opts,audio,end,profiling=false){
      if(b.hp!==b.initial||b.gone!==(b.kind==='barricade'))edits.push([i,b.hp,b.gone])
    })
    return {version:1,mode,time,day:climate.day,life,stamina,packs,boards,battery,torch,noise,kills,fuses,siege,broken,index,
-    mag:[...mag],reserve:[...reserve],owned:[...owned],arsenal:kits.map(k=>({...k})),pin,softShot,p:p.toArray(),yaw,pitch,jump,airborne,velocity,seed,
+    ammoScale,mag:[...mag],reserve:[...reserve],owned:[...owned],arsenal:kits.map(k=>({...k})),pin,softShot,p:p.toArray(),yaw,pitch,jump,airborne,velocity,seed,
     blackout:field.snapshot,crouched,sneak,edits,loot:loot.items.map(a=>a.taken),supplies:supplies.snapshot(),story:structuredClone(story.snapshot()),
     drive:drive.snapshot(),horde:horde.snapshot(),drop:drop.snapshot()}
  }
@@ -217,9 +217,12 @@ export async function createGame(opts,audio,end,profiling=false){
       yaw,pitch,jump,airborne,velocity,seed}=data)
    // 1.6 and 1.7 have three numbered slots and no customization record.
    initArms(data.arsenal)
+   // Upgrade older checkpoints once. Missing slots already use the new
+   // capacity, and an empty slot must remain empty on resume.
+   const scale=data.ammoScale==null?ammoScale:1
    for(let i=0;i<arms.length;i++){
-     mag[i]=data.mag[i]??arms[i].mag
-     reserve[i]=data.reserve[i]??0
+     mag[i]=data.mag[i]==null?arms[i].mag:Math.min(arms[i].mag,data.mag[i]*scale)
+     reserve[i]=(data.reserve[i]??0)*scale
      owned[i]=!!data.owned[i]
    }
    softShot=!!data.softShot
@@ -257,7 +260,7 @@ export async function createGame(opts,audio,end,profiling=false){
   p.set(0,1.62,14);camera.rotation.set(0,0,0,'YXZ')
   life=stamina=100;packs=1;fuses=kills=broken=time=0;siege=-1;noise=90
   initArms()
-  mag=arms.map(w=>w.mag);reserve=arms.map((_,i)=>i===0?48:0);owned=arms.map((_,i)=>i===0)
+  mag=arms.map(w=>w.mag);reserve=arms.map((_,i)=>i===0?ammoRewards.start:0);owned=arms.map((_,i)=>i===0)
   pin=-1;softShot=false;locker.close(false)
   holster=nextGun=0;foot=1;landed=-1;airborne=indoor=false;swap=1;tracers.reset()
   loadStart=returning=dry=0;audio.cancelReload?.()
@@ -351,7 +354,7 @@ export async function createGame(opts,audio,end,profiling=false){
     if(isStory&&story.objective(fuses).index<5){tell(story.objective(fuses).title);return}
     if(fuses<2){tell('Two radio fuses needed');return}
     siege=45;audio.play('beacon');tell('Signal sent  ·  Stay within 18 m of the relay',4)
-    restock([36,12,75,48,16,12]);packs++
+    restock(ammoRewards.relay);packs++
    }else{
     let msg=''
     if(t==='fuse'){fuses++;if(fuses>=2)for(const cache of loot.items)if(cache.type==='fuse')cache.taken=true;msg=fuses===2&&isStory?story.objective(fuses).title:fuses===2?'Fuses ready  ·  Reach the northern relay':'Radio fuse recovered'}
@@ -362,8 +365,8 @@ export async function createGame(opts,audio,end,profiling=false){
       if(pin===t)pin=-1
       msg=arms[t].name+'  +  Ammo'+(scrap?'  +  '+scrap+' scrap':'')+'  ·  U   Customize'
     }
-    if(t==='supply'){restock([24,8,45,30,8,6]);packs++;battery=100;boards++;msg='Ammo  +  Medkit  +  Charge  +  Boards'}
-    if(t==='fuse'||t==='med')reserve[0]+=12
+    if(t==='supply'){restock(ammoRewards.supply);packs++;battery=100;boards++;msg='Ammo  +  Medkit  +  Charge  +  Boards'}
+    if(t==='fuse'||t==='med')reserve[0]+=ammoRewards.bonus
     field.scavenge(t)
     tell(t==='supply'?'Ammo, medicine, boards  ·  +1 fuel':msg);audio.play('pickup')
    }
@@ -414,7 +417,7 @@ export async function createGame(opts,audio,end,profiling=false){
    }}
    if(drop.target?.d<2.35)interact={label:drop.target.title,use(){
      if(!drop.take())return
-     restock([30,12,60,42,12,9]);boards+=2;packs++;battery=100
+     restock(ammoRewards.relief);boards+=2;packs++;battery=100
      const bag=supplies.bag
      bag.hunger=100
      const n=Math.min(2,bag.capacity-bag.used);bag.food+=n;bag.used+=n
@@ -728,7 +731,7 @@ export async function createGame(opts,audio,end,profiling=false){
  }
  // The HUD reuses two strips of typeset digits for the whole run.
  $('tens').textContent=$('ones').textContent='0\n1\n2\n3\n4\n5\n6\n7\n8\n9'
- let mapVisible=false,mapStamp=-1,lastWeapon=-1,lastCount=-1
+ let mapVisible=false,mapStamp=-1,lastWeapon=-1,lastCount=-1,lastCapacity=-1
  function hud(){
   const visible=mapping||keys.has('Tab')
   // The map redraws a million pixels. Refresh only while open, at 20 Hz.
@@ -740,8 +743,8 @@ export async function createGame(opts,audio,end,profiling=false){
   text('mag',String(n).padStart(2,'0'));text('reserve',String(reserve[index]).padStart(2,'0'))
   const canBreak=index===1&&loading&&!returning&&n>0&&cool<=.13
   text('weapon',canBreak?'Reloading  ·  Click to fire':loading?'Reloading':arms[index].name+(kits[index].rank?'  /  '+ranks[kits[index].rank]:''))
-  if(index!==lastWeapon||n!==lastCount){
-   lastWeapon=index;lastCount=n
+  if(index!==lastWeapon||n!==lastCount||arms[index].mag!==lastCapacity){
+   lastWeapon=index;lastCount=n;lastCapacity=arms[index].mag
    $('tens').style.transform='translateY(-'+Math.floor(n/10)+'em)'
    $('ones').style.transform='translateY(-'+n%10+'em)'
    $('bullets').style.setProperty('--fill',n/arms[index].mag)

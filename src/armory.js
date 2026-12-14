@@ -10,6 +10,7 @@ const icon=n=>'<i data-icon="'+n+'"></i>'
 function decorate(parent){
  for(const i of parent.querySelectorAll('[data-icon]'))i.replaceWith(createElement(icons[i.dataset.icon]))
 }
+const maxCapacity=Math.max(...weapons.map(w=>w.extended))
 const rows=['rank','core','control','finish']
 const digits=n=>String(n).padStart(2,'0')
 const wrap=(v,n)=>(v+n)%n
@@ -59,7 +60,7 @@ function stats(i,current,next){
  const zoom=w=>(Math.tan(Math.PI/5)/Math.tan((72-w.zoom)*Math.PI/360)).toFixed(1)
  const stats=[
    ['Damage',w=>w.damage,145,i===1?'×10':''],
-   ['Capacity',w=>w.mag,45,''],
+   ['Capacity',w=>w.mag,maxCapacity,''],
    ['Spread',w=>(w.spread*w.steady*180/Math.PI).toFixed(2),5,'°',true],
    ['Zoom',zoom,3.6,'×'],
    ['Sound',w=>w.hush?12:39,48,' m',true]

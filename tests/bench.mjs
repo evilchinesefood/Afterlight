@@ -55,7 +55,7 @@ console.log(await page.evaluate(async()=>{
 if(process.env.SNAPSHOT)await page.screenshot({path:process.env.SNAPSHOT})
 const initial=await page.evaluate(()=>window.soundsPlayed)
 await page.mouse.down();await page.mouse.up()
-await page.waitForFunction(()=>document.querySelector('#mag').textContent==='11')
+await page.waitForFunction(()=>document.querySelector('#mag').textContent==='23')
 await page.keyboard.press('p')
 await page.waitForSelector('#menu')
 console.log(await page.locator('#summary').textContent())

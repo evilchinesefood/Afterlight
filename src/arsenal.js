@@ -1,6 +1,19 @@
 import {rookDuration} from './timing.js'
 import {spend} from './grid.js'
 
+// All inventory quantities are expressed in the same units, including
+// supplies collected before their matching slot is unlocked. Apply the
+// scale once to rewards and capacity, never to spending or transfers.
+export const ammoScale=2
+const rounds=n=>n*ammoScale
+export const ammoRewards={
+ start:rounds(48),bonus:rounds(12),
+ small:[18,5,24,15,5,4].map(rounds),
+ relief:[30,12,60,42,12,9].map(rounds),
+ relay:[36,12,75,48,16,12].map(rounds),
+ supply:[24,8,45,30,8,6].map(rounds)
+}
+
 // Stable save IDs and hotkeys. Every run starts with independent equipment.
 export const weapons=[
  {name:'V09 Vale',role:'Sidearm',place:'Starting kit',hint:'Quick draw and controlled single shots.',mag:12,delay:.235,load:1.50,damage:39,spread:.007,kick:.036,steady:.65,bloom:.79,recover:1.9},
@@ -9,7 +22,11 @@ export const weapons=[
  {name:'Kite 3',role:'Burst',place:'Main Street',hint:'Tap for three quick shots. Hold to repeat.',mag:21,delay:.39,load:1.65,damage:29,spread:.010,kick:.016,steady:.62,bloom:.29,recover:2.45,pack:63,auto:true,burst:3,gap:.083},
  {name:'Atlas 8',role:'Precision',place:'Pine Watch crossing',hint:'Single heavy shot. Hold aim for a closer view.',mag:8,delay:.82,load:2.15,damage:114,spread:.004,kick:.058,steady:.68,bloom:.8,recover:1.7,pack:24,zoom:37},
  {name:'Lumen 6',role:'Arc',place:'East district',hint:'Lightning jumps to two more infected within 6 m.',mag:6,delay:.67,load:2.05,damage:68,spread:.012,kick:.027,steady:.6,bloom:.51,recover:2,pack:18,chain:2}
-]
+].map(w=>({
+ ...w,mag:rounds(w.mag),pack:rounds(w.pack??0),
+ // Round before scaling so the previous 32-count Kite upgrade becomes 64.
+ extended:rounds(Math.ceil(w.mag*1.5))
+}))
 // Keep these after the original caches to preserve the 1.6 and 1.7 loot indices.
 export const newCaches=[
  {type:3,x:5.8,z:6,color:'#ff7861'},
@@ -54,7 +71,7 @@ export function readKits(saved){
 // use the same rounded stats, including the Rook's three refill beats.
 export function configure(i,kit){
  const w=weapons[i],focus=kit.control===3,anchor=kit.control===1
- const mag=kit.core===2?Math.ceil(w.mag*1.5):w.mag
+ const mag=kit.core===2?w.extended:w.mag
  return {...w,mag,groupSize:mag/3,
    damage:Math.round(w.damage*(1+kit.rank*.125)*(kit.core===1?1.2:1)),
    spread:w.spread*(anchor?.65:1),kick:w.kick*(anchor?.7:1),leech:kit.core===3?3:0,

@@ -34,7 +34,7 @@ let res=await page.evaluate(()=>{
  }
  reset();frames(24)
  lab.trigger(true);lab.trigger(false);frames(1)
- check('Short click between frames',lab.state.mag[0]===11)
+ check('Short click between frames',lab.state.mag[0]===23)
  reset();frames(24)
  const render=()=>{draw(1/60);return lab.state.stats.triangles}
  const full=render()
@@ -55,8 +55,8 @@ let res=await page.evaluate(()=>{
  check('New run',lab.state.life===100&&lab.state.kills===0)
  // Wait for the initial draw, then use normal firing input.
  frames(24);check('Pistol drawn',lab.state.swap===0)
- look(.118);lab.trigger(true);frames(1);lab.trigger(false);frames(1);check('Fire',lab.state.mag[0]===11)
- press('KeyR');frames(95);check('Reload',lab.state.mag[0]===12&&lab.state.reserve[0]===47)
+ look(.118);lab.trigger(true);frames(1);lab.trigger(false);frames(1);check('Fire',lab.state.mag[0]===23)
+ press('KeyR');frames(95);check('Reload',lab.state.mag[0]===24&&lab.state.reserve[0]===95)
  const played=[]
  const play=lab.audio.play
  lab.audio.play=(name,...params)=>{played.push([name,...params]);play(name,...params)}
@@ -74,7 +74,7 @@ let res=await page.evaluate(()=>{
    frames(49);lab.trigger(true);frames(1);lab.trigger(false)
    check('Empty and auto reload '+i,lab.state.loading>0&&played.some(([n,j])=>n==='empty'&&i===j))
    frames([92,146,113][i])
-   check('Reload complete '+i,lab.state.mag[i]===[12,6,30][i]&&!lab.state.loading)
+   check('Reload complete '+i,lab.state.mag[i]===[24,12,60][i]&&!lab.state.loading)
  }
  reset();frames(24)
  for(let kind of ['glass','door','wall','prop']){
@@ -84,10 +84,27 @@ let res=await page.evaluate(()=>{
    look(dx<dz?Math.PI/2:0);pos.y=c.y
    shoot(false);shoot(false);check('Breach '+kind,b.gone)
  }
+ // Test actual interactions, including reserve for slots not yet acquired.
+ const grants={
+   1:[0,36,0,0,0,0],2:[0,0,180,0,0,0],fuse:[24,0,0,0,0,0],med:[24,0,0,0,0,0],
+   supply:[48,16,90,60,16,12],relay:[72,24,150,96,32,24],drop:[60,24,120,84,24,18]
+ }
+ function collect(item,type=item.type,x=item.x,z=item.z+1.5){
+   const before=[...lab.state.reserve]
+   pos.set(x,1.62,z);look(Math.atan2(x-item.x,z-item.z),-.45)
+   press('KeyE')
+   check('Ammo from '+item.title+' '+item.x,grants[type].every((n,i)=>lab.state.reserve[i]===before[i]+n))
+ }
+ reset('endless');frames(1)
+ collect(lab.drop.target,'drop')
+ reset('extract')
+ collect(loot.items.find(a=>a.type==='supply'&&a.x>-6&&a.x<-5&&a.z>12),'supply',-3.86,13.1)
+ collect(loot.items.find(a=>a.type==='med'))
  reset()
+ check('Starting ammo',lab.state.mag[0]===24&&lab.state.reserve[0]===96)
  for(const item of loot.items.filter(a=>[1,2,'fuse','relay'].includes(a.type)).filter((a,i,l)=>l.findIndex(b=>a.type===b.type)===i||a.type==='fuse'&&a.x===-18)){
-   pos.set(item.x,1.6,item.z+1.5);look(0)
-   press('KeyE');check('Use '+item.title+' '+item.x,item.taken)
+   collect(item)
+   check('Use '+item.title+' '+item.x,item.taken)
    frames(20)
  }
  // Defend in a circle around the relay. Collision, attacks, healing and

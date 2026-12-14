@@ -54,7 +54,7 @@ try{
      assert.ok(assistWidth>320&&assistWidth<640)
      await page.keyboard.down('d')
      await page.mouse.down()
-     await page.waitForFunction(()=>document.getElementById('mag').textContent==='11')
+     await page.waitForFunction(()=>document.getElementById('mag').textContent==='23')
      await page.mouse.up()
      await page.keyboard.up('d')
      await page.setViewportSize({width:900,height:700})
