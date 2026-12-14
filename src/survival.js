@@ -18,7 +18,7 @@ export function survival(ctx){
  }
  function reset(){
   Object.assign(bag,initial());toggle(false);starve=0;lastDay=1;site=rest=null
-  for(const a of items){a.taken=false;a.d=Infinity;a.o.visible=false}
+  for(const a of items){a.taken=false;a.d=Infinity}
  }
  function take(a,s){
   const t=a.type
@@ -33,7 +33,7 @@ export function survival(ctx){
    if(!n)return 'Pack full  ·  I   Use or craft items'
    bag[t]+=n;message='+'+n+' '+names[t]
   }
-  updateLoad();a.taken=true;a.o.visible=false;ctx.audio.play('pickup')
+  updateLoad();a.taken=true;ctx.audio.play('pickup')
   return message
  }
  function use(i,s){
@@ -77,7 +77,6 @@ export function survival(ctx){
   }else starve=0
   for(const a of items){
    a.d=Math.hypot(a.x-p.x,a.z-p.z)
-   a.o.visible=!a.taken&&a.d<19
   }
  }
  return {bag,items,reset,redraw,take,input,use,toggle,tick,indoors,

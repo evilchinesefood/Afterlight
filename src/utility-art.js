@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {stations,fuelSites,strongholds} from './grid'
 import {survivor} from './people'
+import {fuelCan,reserve} from './reserves'
 
 const {PI,sin,cos}=Math
 // One painted municipal atlas, shared by both detail levels and hand props.
@@ -155,35 +156,6 @@ function station(id,rich){
  }
  return finish()
 }
-function can(){
- const {box,plate,pipe,finish}=tools()
- box(2,0,.302,0,.418,.56,.245)
- for(const s of [-1,1]){
-   box(0,0,.299+s*.267,0,.446,.042,.268)
-   box(2,s*.143,.622,0,.06,.116,.121,-s*.39)
-   pipe(2,0,.645,s*.036,.022,.29,PI/2)
- }
- pipe(0,.17,.608,.056,.056,.067,-.36)
- plate(10,0,.303,.124,.305,.351)
- plate(10,0,.303,-.124,.305,.351,PI)
- box(14,0,.592,.139,.198,.026,.021)
- return finish()
-}
-function crate(){
- const {box,plate,finish}=tools()
- box(0,0,.34,0,1.12,.59,.695)
- box(1,0,.67,0,1.18,.129,.74)
- box(9,0,.614,.374,.985,.098,.026)
- plate(11,0,.323,.35,.414,.387)
- plate(11,0,.323,-.35,.414,.387,PI)
- for(const s of [-1,1]){
-   box(2,s*.389,.403,0,.087,.695,.774)
-   box(3,s*.389,.561,.407,.107,.122,.064)
-   box(0,s*.389,.561,.446,.082,.05,.02)
-   box(14,s*.171,.678,.374,.09,.041,.03)
- }
- return finish()
-}
 function bench(i){
  const {box,plate,pipe,finish}=tools()
  if(i===0){
@@ -238,7 +210,9 @@ function spillMaterial(){
 }
 export function cityEquipment(ctx,doors){
  const tex=atlas(),mat=enamel(tex),light=spillMaterial()
- const cabinet=crate(),tank=can(),benchParts=Array.from({length:4},(_,i)=>bench(i))
+ const cabinet=reserve(true,false),opened=reserve(true,true),tank=fuelCan(true)
+ const empty=reserve(false,true),locked=reserve(false,false),small=fuelCan(false)
+ const benchParts=Array.from({length:4},(_,i)=>bench(i))
  const plane=new T.PlaneGeometry(1,1).rotateX(-PI/2)
  function mesh(geo,m,x,z,y=0,turn=0){
    const o=new T.Mesh(geo,m)
@@ -271,6 +245,7 @@ export function cityEquipment(ctx,doors){
  })
  for(const [x,z] of ctx.pineLights||[])ctx.solid(x,z,.216,.216,6.12,'prop')
  const fuel=enamel(tex)
+ fuel.vertexColors=true
  fuel.userData.power.value.setRGB(3.1,1.05,.11)
  const cans=fuelSites.map(({x,z},i)=>mesh(tank,fuel,x,z,0,i*.53))
  const crates=strongholds.map(({x,z},i)=>{
@@ -292,14 +267,14 @@ export function cityEquipment(ctx,doors){
    return {near,o,a}
  }).filter(Boolean)
  const helper=survivor(ctx,'hiker',0,0),enemy=survivor(ctx,'raider',0,0)
- const caseBox=mesh(cabinet,mat,0,0)
+ const caseBox=mesh(cabinet,fuel,0,0)
  const beacon=badge(0,0,.59,1.34,3.5,0x5be9f1)
  const flare=glow(0,0,4,4,0x17d9f7)
  const fleet=[0,1].map(i=>{
    const car=ctx.drive.cars[i].o.clone()
    car.visible=false
-   const sign=mesh(cabinet,fuel,0,0,1.055)
-   car.add(sign);sign.position.z=.98;sign.visible=true
+   const sign=mesh(locked,fuel,0,0,1.055)
+   car.add(sign);sign.position.z=1.145;sign.visible=true
    ctx.scene.add(car)
    return car
  })
@@ -324,12 +299,19 @@ export function cityEquipment(ctx,doors){
      pad.material.opacity=bright*(.1+night*.67)
      lamp.material.opacity=bright*(.53+night*.59)
    }
-   for(let i=0;i<cans.length;i++)cans[i].visible=!d.fuelTaken[i]&&isNear(fuelSites[i],p,fast?16:31)
+   for(let i=0;i<cans.length;i++){
+     const can=cans[i]
+     can.visible=!d.fuelTaken[i]&&isNear(fuelSites[i],p,fast?16:31)
+     if(can.visible)can.geometry=isNear(fuelSites[i],p,fast?3:7)?tank:small
+   }
    for(let i=0;i<crates.length;i++){
      const {o,lamp}=crates[i]
      o.visible=isNear(strongholds[i],p,21)
      lamp.visible=o.visible&&!d.vaults[i].opened
-     o.scale.y=d.vaults[i].opened?.57:1
+     if(o.visible){
+       const close=isNear(strongholds[i],p,fast?4.5:9)
+       o.geometry=d.vaults[i].opened?(close?opened:empty):(close?cabinet:locked)
+     }
      if(lamp.visible)lamp.material.opacity=.84+.47*sin(time*4.6)
    }
    for(const {a,o,near} of braces)o.visible=!a.b.gone&&d.shelters[near].builds[1]&&isNear(a.pos,p,26)

@@ -3,12 +3,15 @@ import {visibleFaces} from './visibility'
 import {camps} from "./camps"
 import {east} from './east'
 import {furnishEast} from './rooms'
+import {motorPool} from './motor'
 import {highway} from './highway'
 import * as T from 'three'
 import {building} from './buildings'
+import {shopDisplays} from './shops'
 import {forest} from './forest'
 import {havens} from './havens'
 import {wetRoad} from './wet'
+import {curbs} from './roadside'
 import {street} from './street'
 const V=T.Vector3, PI=Math.PI
 export function texture(size,draw){
@@ -98,6 +101,8 @@ function batcher(scene){
     mesh.castShadow=mesh.receiveShadow=!mat.transparent&&!mat.isMeshBasicMaterial
     // Draw the uppermost road first. Skip shading the forest and pavement
     // beneath it using the GPU's early depth test.
+    // Blend contact occlusion after projected lamp pools and striping.
+    if(mat.userData.contact)mesh.renderOrder=2
     if(mat.userData.ground){
       mesh.renderOrder=mat.userData.ground
       mesh.castShadow=false
@@ -172,6 +177,7 @@ function collision(add,scene){
  function hide(b,gone=true){
   if(b.shutter&&b.gone!==gone)scene.userData.occlusion?.invalidate()
   b.gone=gone
+  b.updateScenery?.()
   for(let {ib,start,original} of b.ranges){
     if(gone)ib.array.fill(0,start,start+original.length)
     else ib.array.set(original,start)
@@ -307,37 +313,14 @@ function ground(ctx){
     for(let k=-5;k<=5;k++)road(k*.88,q+s*6.65,.46,1.98,.002,white)
    }
  }
- // Curb stones and small chips along the pavement edges
- const curb=new T.MeshLambertMaterial({color:0x867e72})
- for(const x of [-54,-18,18,54])for(const z of [-54,-18,18,54]){
-   for(const s of [-1,1])for(let i=-5;i<=5;i++)for(let a=0;a<2;a++){
-    const o=new T.Mesh(new T.BoxGeometry(a?.225:2.245,.12,a?2.245:.225),curb)
-    o.position.set(x+(a?12.37*s:2.264*i),-.028,z+(a?2.264*i:12.37*s));ctx.add(o)
-   }
- }
+ curbs(ctx)
 }
 function relay(ctx){
- const mat=new T.MeshLambertMaterial({vertexColors:true}),glow=new T.MeshBasicMaterial({color:new T.Color(5,.16,.01)})
- function bar(x,y,z,w,h,d,c,a=0,m=mat){
-   let g=new T.BoxGeometry(w,h,d),colors=[]
-   const color=new T.Color(c)
-   for(let i=0;i<24;i++)colors.push(...color)
-   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-   let o=new T.Mesh(g,m);o.position.set(x+14,y,z-106);o.rotation.z=a;ctx.add(o)
- }
- for(let i=0;i<8;i++){
-  const color=i%2?0xb44527:0xefdfcf,h=1.25+i*2.5
-  for(let s of [-1,1]){
-   bar(s*1.17,h,0,.19,2.5,.22,color)
-   bar(0,h,.01,.091,3.4,.12,color,s*.75)
-  }
-  bar(0,h+1.2,0,2.45,.11,.2,color)
- }
- bar(0,20,0,3.6,.3,2,0x362a21);bar(0,21.4,0,.1,3.5,.1,0x362a21)
- bar(0,23.2,0,.38,.4,.38,0xffffff,0,glow)
+ const glow=new T.MeshBasicMaterial({color:new T.Color(5,.16,.01)})
+ const lantern=new T.Mesh(new T.CylinderGeometry(.124,.194,.361,12),glow)
+ lantern.position.set(14,23.213,-106.648);ctx.add(lantern)
+ for(const [x,z] of [[12.83,-106],[15.17,-106],[14,-107.94]])ctx.shadow(x,z,1.8,1.8)
  for(let s of [-1,1])ctx.solid(14+s*1.17,-106,.25,.25,20,'prop')
- bar(0,.76,1,1.65,1.52,.72,0x42484a);bar(0,1.24,1.4,1.48,.4,.1,0x151d1b)
- for(let i=0;i<6;i++)bar(.12*i-.53,1.24,1.465,.06,.08,.03,0xffffff,0,glow)
  ctx.solid(14,-105,1.65,.72,1.52,'relay');ctx.shadow(14,-105,3,2)
 }
 export function createWorld(scene){
@@ -352,6 +335,7 @@ export function createWorld(scene){
  const ctx={scene,add,shadow,shade,...collision(add,scene),sites:[]}
  ground(ctx)
  const names=['WESTERN ARMS','PHARMACY','ORBIT DINER','NORTH BANK','MARKET','AUTO PARTS','STAR HOTEL','BLUE BIRD','HARDWARE','MEDICAL','METRO','HAVEN','QUICK STOP','GOLDEN GATE','DEPOT','VIDEOTAPE']
+ ctx.shop=shopDisplays(ctx)
  let i=0
  for(let a of [18,54])for(let z of [18,-18,-54,54])for(let x of [-a,a]){
    const floors=[5,4,3,7,5,3,9,6,6,8,4,6,4,7,3,4][i]
@@ -359,11 +343,14 @@ export function createWorld(scene){
    ctx.sites.push({x,z,name:names[i],type:[1,'med','supply','fuse','fuse',2,2,'supply',1,'med','fuse',2,'med','supply','fuse',1][i]})
    shadow(x,z,34,35);i++
  }
+ ctx.shop.bake();delete ctx.shop
+ ctx.motor=motorPool(ctx)
  street(ctx);relay(ctx);ctx.havens=havens(ctx)
  for(const [x,z,name,type] of [[90,-18,'HOSPITAL','med'],[126,-18,'POLICE STATION',2],[90,18,'APARTMENTS','supply'],[126,18,'SUPERMARKET','supply']]){
    ctx.sites.push({x,z,name,type});shadow(x,z,34,35)
  }
  east(ctx);furnishEast(ctx);highway(ctx)
+ ctx.motor.bake()
  ctx.camps=camps(ctx)
  scene.userData.occlusion=makeOcclusion(ctx.boxes)
  bake(forest(ctx))

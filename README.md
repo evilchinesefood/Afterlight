@@ -1,8 +1,22 @@
-# Afterlight 1.9 · Restless
+# Afterlight 1.10 · Street Level
 
-[Play Afterlight](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [Watch Restless and compare the cast](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html) · [Offline ZIP](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.9-Restless.zip) · [Release report](reports/restless/) · [Test this device](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Asset credits](public/ASSETS.txt)
+[Play Afterlight](https://afterlight-greyhaven.knitcharm4.chatgpt.site/) · [30 before and after views](https://afterlight-greyhaven.knitcharm4.chatgpt.site/street.html) · [Watch the film](https://afterlight-greyhaven.knitcharm4.chatgpt.site/street.html#tour) · [Offline ZIP](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.10-Street-Level.zip) · [Release report](reports/street/) · [Test this device](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1) · [Asset credits](public/ASSETS.txt)
 
 A first-person single-player survival game built with Three.js. Greyhaven is a fictional town in Oregon. The city has 20 enterable ground-floor sites surrounded by autumn woodland. An escalating horde can follow you through doors, shattered windows and broken wall sections.
+
+[![Patrol lights and abandoned supplies on Main Street](reports/street/spawn-after.webp)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/street.html?view=spawn)
+
+## 1.10 · Street Level
+
+On Main Street, look through the broken window of the patrol car, check the gutter beside the pharmacy and pick up the pack by the fallen bike. Turn around and press **V** beside the forestry truck. The new cab has a dashboard, a steering wheel and a clear view of the road past the last bus on Route 8.
+
+- **Vehicles** include the patrol car, taxi, fastback, sedan, wagon, burned wreck, ambulance, utility van, forestry truck, bus and freight truck. Each model has a distinct silhouette, surface wear and local markings.
+- **Streets** have chipped curbs, grates, tire marks, glass, leaves, scattered maps and receipts, abandoned carts and luggage. Larger objects such as benches and newspaper boxes can break. Loose paper, glass and leaves leave your path clear.
+- **Scavenging** gives the pack, batteries, rations, cloth, scrap and medical supplies their own shapes and labels. Look for cases with latches, open supply crates and the stamped yellow fuel cans. A collected item takes its icon and ground shadow with it.
+- **Survivor camps** have sagging canvas, a hanging lantern and a fire that responds to the rain. The notes at North Camp and South Camp have their own sketches, stains and handwriting. Look beside the north tent for the radio.
+- **Landmarks** include stocked pharmacy aisles, diner booths with menus and place settings, checkout counters, roadside barriers and a steel radio tower with a working relay cabinet.
+
+[Download the 26-second film with stereo game audio](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.10-Street-Level.mp4) · [Build the new artwork](tools/street/) · [Previous cast update](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html)
 
 [![Twenty-four infected on Main Street](reports/restless/horde.jpg)](https://afterlight-greyhaven.knitcharm4.chatgpt.site/watch.html)
 
@@ -63,7 +77,7 @@ The new radio, shelters, field gear and traveling hordes also appear in the olde
 
 ## Quick start
 
-Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. For offline play, [download Afterlight 1.9](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.9-Restless.zip), extract the ZIP and open Afterlight.html in a desktop browser. The ZIP includes the three-page armory guide, asset credits and the cast source manifest. Offline progress stays separate from the web game. For development, install Node.js 22.12 or newer and run these commands from the checkout.
+Use a desktop browser with WebGL 2, a keyboard and a mouse. For best frame pacing, choose **Settings → Graphics → Adaptive** and turn on the FPS counter. For offline play, [download Afterlight 1.10](https://afterlight-greyhaven.knitcharm4.chatgpt.site/downloads/Afterlight-1.10-Street-Level.zip), extract the ZIP and open Afterlight.html in a desktop browser. The ZIP includes the three-page armory guide, asset credits and the cast source manifest. Offline progress stays separate from the web game. For development, install Node.js 22.12 or newer and run these commands from the checkout.
 
 ```sh
 npm ci
@@ -179,17 +193,19 @@ The arrow keys can turn the view if pointer lock is unavailable. Doors, glazed s
 
 ## Build
 
-Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev` to serve the project on port 3000. `npm run build` creates the web version in dist. `npm run offline` creates dist/Afterlight.html. Run the offline command after the web build, since Vite clears dist. Use `npm run package:offline` with Python 3 to verify and refresh the ZIP in `releases/1.9/`. A web release bundles the checked-in ZIP, field guide and clip under `dist/downloads/`. Refresh the release files before the final web build.
+Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev` to serve the project on port 3000. `npm run build` creates the web version in dist. `npm run offline` creates dist/Afterlight.html. Run the offline command after the web build, since Vite clears dist. Use `npm run package:offline` with Python 3 to verify and refresh the ZIP in `releases/1.10/`. A web release bundles the checked-in ZIP, field guide and clip under `dist/downloads/`. Refresh the release files before the final web build.
 
 The asset and license register is in public/ASSETS.txt. All gameplay is rendered from live geometry and textures. The title illustration appears only in the menu.
 
 ## Tests and captures
 
+Run `npm run test:street` against the development server to check the 92 standing pickups, prop destruction, the drive, restores and the Endless drop. `node tests/legacy-save.mjs` compares a real checkpoint across versions. [Capture and atlas instructions](tools/street/) cover the full Street Level gallery, film and its mobile and desktop tests.
+
 `node tests/actors.mjs` checks cast uniqueness, bone lengths, joint weights, the five model detail levels, stride, attack timing and collapse. Run `node tests/travellers.mjs` to capture June and the toll keeper during Blackout. Use `node tests/cast-gallery.mjs` for 1.9 stills, `node tests/cast-portraits.mjs` for the 24 close-ups and `npm run reel:restless` for the film. These last four commands use the development game. The film also requires FFmpeg. See the [Restless report](reports/restless/) for the capture setup.
 
 Use a local Chromium executable at /usr/bin/chromium or set CHROME to its path. With the development server on port 3000, run `npm test` for all 1,728 loadouts, the power grid, renderer checks and scripted Chromium tests. The simulation test checks jump height at four simulation rates, input buffering, camera reuse, quality switches, death and reset, hit detection, ammunition, all four destruction types, scavenging and relay activation. The route test uses a pathfinding controller to move from spawn through the Rook and NYX cases, two fuses and a supply cache, then completes the rescue. These tests advance simulation ticks directly and render only selected frames.
 
-Run `npm run arsenal` to check all six kits, gun pickups in every mode, firing and reloads, upgrades, workbench requirements, case tracking and normal mouse and keyboard controls. For a migration test, point `BEFORE` at a 1.6, 1.7 or 1.8 development server and `GAME_URL` at the current development server, then run `node tests/legacy-save.mjs`. With FFmpeg installed, `npm run reel` captures the 1.8 showcase using a scripted camera and the game’s sound engine.
+Run `npm run arsenal` to check all six kits, gun pickups in every mode, firing and reloads, upgrades, workbench requirements, case tracking and normal mouse and keyboard controls. For a migration test, point `BEFORE` at a 1.6, 1.7, 1.8 or 1.9 development server and `GAME_URL` at the current development server, then run `node tests/legacy-save.mjs`. With FFmpeg installed, `npm run reel` captures the 1.8 showcase using a scripted camera and the game’s sound engine.
 
 Run `npm run capture` with the same server to capture the menu and staged gameplay views in shots. The development-only test interface is stripped from production. Captures use High quality at 1600 × 900.
 
@@ -200,6 +216,12 @@ Run `node tests/renderer.mjs` for deterministic checks of resolution changes, ca
 ```sh
 PRESETS=auto,low RUNS=2 COMBAT=1 RESULT=/tmp/runs.json npm run motion
 ```
+
+### 1.10 · Street Level performance
+
+CPU assist measured **48.7 FPS in the city, 56.4 in the forest and 42.6 in a 24-infected fight**. The four-core test machine ran software WebGL and missed a steady 60 FPS. The forest improved over 1.9, while the city and horde were slower. A hardware GPU was unavailable.
+
+[Paired results, frame times, memory, tests and images](reports/street/) · [Run the benchmark](https://afterlight-greyhaven.knitcharm4.chatgpt.site/?benchmark=1)
 
 ### 1.9 · Restless performance
 

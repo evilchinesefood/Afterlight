@@ -41,7 +41,17 @@ try{
      actor.root.rotation.y=0
      delete document.getElementById('hit').dataset.result
      actor.hp=lethal?1:500
-     look(0,Math.atan2(actor.height*(head?.92:.57)-p.y,head?2.84:3))
+     // Use the same animated landmark as contacts.mjs. A fixed fraction
+     // of standing height can miss a leaning or stumbling pose.
+     if(head){
+       const root=actor.root
+       root.updateMatrixWorld()
+       const point=p.clone().set(0,.131,.03)
+         .applyMatrix4(root.skeleton.bones[2].matrixWorld)
+         .applyMatrix4(root.matrixWorld)
+       const dx=p.x-point.x,dz=p.z-point.z
+       look(Math.atan2(dx,dz),Math.atan2(point.y-p.y,Math.hypot(dx,dz)))
+     }else look(0,Math.atan2(actor.height*.57-p.y,3))
      shoot(false)
      markers.push(document.getElementById('hit').dataset.result)
    }

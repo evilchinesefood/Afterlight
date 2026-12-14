@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 
 const dir=process.env.OUT||'/tmp/afterlight-frames'
 const video=process.env.VIDEO||'media/Afterlight-1.9-Restless.mp4'
+const street=video.includes('Street-Level')
 const {fps,seconds}=JSON.parse(fs.readFileSync(dir+'/timeline.json'))
 assert.equal(fs.statSync(dir+'/mix.pcm').size,seconds*48000*4)
 const n=fps*seconds
@@ -13,9 +14,10 @@ execFileSync('ffmpeg',[
  '-f','s16le','-ar','48000','-ac','2','-i',dir+'/mix.pcm','-frames:v',String(n),
  '-vf','scale=in_range=full:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,format=yuv420p',
  // Leave room for the audio track and container under the host's 25 MiB static file limit.
- '-c:v','libx264','-preset','slow','-crf','18','-maxrate','7500k','-bufsize','10500k',
+ '-c:v','libx264','-preset','slow','-crf',street?'17':'18','-maxrate',street?'7300k':'7500k','-bufsize',street?'9400k':'10500k',
  '-profile:v','high','-level:v','4.1','-g',String(fps*2),
  '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
+ ...street?['-af','acompressor=threshold=0.125:ratio=3:attack=12:release=210:makeup=1.6,alimiter=limit=0.91:level=false:latency=true']:[],
  '-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart',video
 ],{stdio:'inherit'})
 const {streams}=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries',

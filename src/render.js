@@ -436,6 +436,7 @@ export function display(canvas,opts){
    const p=camera.position
    camera.getWorldDirection(fwd)
    state.loot?.present(camera,time)
+   state.loot?.showSigns?.(camera,time)
    const shifted=dome.update(state,camera,fwd,low,balanced)
    const climate=scene.userData.climate
    const refreshSun=shifted||Math.hypot(p.x-lastX,p.z-lastZ)>10||renderer.shadowMap.needsUpdate

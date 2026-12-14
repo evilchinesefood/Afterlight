@@ -1,6 +1,6 @@
 {
   "name": "afterlight",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Afterlight — a first-person survival game in Three.js",
   "scripts": {
     "test": "node tests/actors.mjs && node tests/assist.mjs && node tests/armory-loadouts.mjs && node tests/grid.mjs && node tests/renderer.mjs && node tests/contacts.mjs && node tests/sim.mjs && node tests/route.mjs && node tests/cadence.mjs",
@@ -18,6 +18,9 @@
     "report": "node tests/report.mjs",
     "blackout": "node tests/blackout.mjs && node tests/blackout-route.mjs",
     "arsenal": "node tests/armory-loadouts.mjs && node tests/arsenal.mjs && node tests/play-arsenal.mjs",
+    "bake:street": "node tools/street/bake.mjs && node tools/street/make-furniture.mjs public/world/furniture.webp",
+    "test:street": "node tests/street-cull.mjs && node tests/street.mjs",
+    "reel:street": "node tests/street-reel.mjs && node tests/mix.mjs && VIDEO=media/Afterlight-1.10-Street-Level.mp4 node tests/encode-restless.mjs",
     "reel:restless": "node tests/restless-reel.mjs && node tests/mix.mjs && node tests/encode-restless.mjs",
     "reel:blackout": "node tests/blackout-reel.mjs && node tests/mix.mjs && node tests/encode.mjs",
     "reel": "node tests/arsenal-reel.mjs && node tests/mix.mjs && RESULT=reports/arsenal/metrics.json VIDEO=media/Afterlight-1.8-Arsenal.mp4 node tests/encode.mjs"

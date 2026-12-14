@@ -3,6 +3,49 @@ AFTERLIGHT   /   Asset register & licenses
 
 All assets are local. No models, animation, audio, code or textures were extracted from a commercial game.
 
+Afterlight 1.10   /   Street Level
+----------------------------------
+Original work created for Afterlight. All new models, textures, decals, packaging,
+vehicle liveries and map dressing listed below were made for this project.
+No third-party art packs or commercial game assets were used for this release.
+
+* src/motor.js, src/vans.js, public/world/motor.webp and tools/street/motor.js
+  Sedans, fastbacks, taxis, patrol car, wagon, burned-out vehicle, ambulance and
+  electric service van. Original wheel, tyre, glass, lamp, badge and paint art.
+* src/forestry.js, public/world/forestry.webp and tools/street/forestry.js
+  Driveable forestry truck, cabin, instruments, glass and bodywork.
+* src/transit.js, src/transit-layout.js, public/world/transit.webp and
+  tools/street/transit.js. County bus and Northline freight truck.
+* src/furniture.js, src/sidewalks.js, public/world/furniture.webp and
+  tools/street/make-furniture.mjs. Dumpsters, hydrants, cones, folding barriers,
+  newspaper dispensers, benches, parking meters and collection boxes.
+* src/roadside.js, src/roadside-models.js, public/world/litter.webp and
+  tools/street/litter.js. Bicycles, shopping carts, rubbish sacks, luggage,
+  packaging, newsprint, receipts, grates, curb stones, leaves, road stains,
+  tyre marks, glass and rubble. Printed local names are part of the fiction.
+* src/stores.js, src/mast.js, public/world/stores.webp and tools/street/stores.js
+  Carry cases, supplies, first aid, fuse boxes, airdrop, transmitter and radio mast.
+* src/field-kit.js and src/pickup-signs.js. Backpack, rations, medical supplies,
+  cells, scrap, cloth, illustrated pickup markers and contact shadows.
+* src/shops.js, src/vans.js, public/world/trade.webp and tools/street/trade.js
+  Municipal fleet markings, sixteen fictional products, shelf labels, register,
+  diner booths and place settings, parcels and beverage machines.
+* src/camps.js, src/camp-kit.js, tools/street/camp.js and public/world/camp.webp.
+  Original tents, bedrolls, lanterns, fire barrels, field trunks, radio and
+  illustrated notices. Handwriting uses the Caveat font already in journal.css
+  under the SIL Open Font License 1.1. Fire shares the original street effect.
+* src/utility-art.js and src/reserves.js. Reserve chests and fuel cans.
+  src/street.js and src/highway.js. Signs, concrete barriers and guardrails.
+* src/prop-shapes.js, src/street-tiles.js, src/scenery.js, tools/street/art.js
+  and tools/street/bake.mjs. Modelling, painting and rendering utilities.
+  All new sheets are rendered locally with Chromium Canvas 2D. The web version
+  serves WebP images. The single-file game redraws five from the same source.
+* The 30 pairs of stills and Street Level film use the game's own 3D scenes.
+  tests/street-shots.mjs, tests/street-reel.mjs and tests/mix.mjs stage the
+  camera and render game audio. src/engine.js contains the original truck sound
+  shared with the game. The gallery, captions and vector controls are original.
+  Fonts, audio, existing ground, vegetation, buildings and cast are listed below.
+
 Afterlight 1.9   /   Restless
 ------------------------------
 The new cast is built from the following CC0 assets and original work. The earlier

@@ -1,0 +1,233 @@
+{
+  "startMs": 11927.69999999553,
+  "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5)",
+  "viewport": [
+    1280,
+    720
+  ],
+  "resolution": [
+    704,
+    396
+  ],
+  "preset": "Performance",
+  "volume": 80,
+  "bytes": 21285356,
+  "runs": [
+    {
+      "scene": "city",
+      "seconds": 6.015,
+      "frames": 152,
+      "sizes": {
+        "704x396": 152
+      },
+      "fps": 25.269,
+      "ms": 39.574,
+      "p95": 83.3,
+      "slowFrames": 139,
+      "calls": 60.809,
+      "triangles": 17406.243,
+      "peakHeapMiB": 142.135,
+      "geometries": 94,
+      "textures": 61,
+      "loadMs": 144.2,
+      "count": 6,
+      "peakVisible": 5,
+      "meanVisible": 4.77,
+      "meanActors": 6,
+      "shots": 0,
+      "dist": 23.206
+    },
+    {
+      "scene": "forest",
+      "seconds": 6.015,
+      "frames": 191,
+      "sizes": {
+        "704x396": 191
+      },
+      "fps": 31.752,
+      "ms": 31.494,
+      "p95": 66.7,
+      "slowFrames": 118,
+      "calls": 35.979,
+      "triangles": 9098.796,
+      "peakHeapMiB": 141.26,
+      "geometries": 118,
+      "textures": 61,
+      "loadMs": 121.9,
+      "count": 0,
+      "peakVisible": 2,
+      "meanVisible": 0.298,
+      "meanActors": 1.283,
+      "shots": 0,
+      "dist": 23.075
+    },
+    {
+      "scene": "horde",
+      "seconds": 6.032,
+      "frames": 125,
+      "sizes": {
+        "704x396": 125
+      },
+      "fps": 20.723,
+      "ms": 48.255,
+      "p95": 83.3,
+      "slowFrames": 121,
+      "calls": 76.48,
+      "triangles": 33767.344,
+      "peakHeapMiB": 150.73,
+      "geometries": 132,
+      "textures": 61,
+      "loadMs": 272.4,
+      "count": 24,
+      "peakVisible": 24,
+      "meanVisible": 21.696,
+      "meanActors": 21.696,
+      "shots": 30,
+      "dist": 22.848
+    },
+    {
+      "scene": "city",
+      "seconds": 6.049,
+      "frames": 147,
+      "sizes": {
+        "704x396": 147
+      },
+      "fps": 24.303,
+      "ms": 41.148,
+      "p95": 83.3,
+      "slowFrames": 135,
+      "calls": 60.769,
+      "triangles": 17444.517,
+      "peakHeapMiB": 150.677,
+      "geometries": 132,
+      "textures": 61,
+      "loadMs": 169.8,
+      "count": 6,
+      "peakVisible": 5,
+      "meanVisible": 4.762,
+      "meanActors": 6,
+      "shots": 0,
+      "dist": 23.118
+    },
+    {
+      "scene": "forest",
+      "seconds": 6.015,
+      "frames": 221,
+      "sizes": {
+        "704x396": 221
+      },
+      "fps": 36.74,
+      "ms": 27.219,
+      "p95": 33.4,
+      "slowFrames": 119,
+      "calls": 35.887,
+      "triangles": 9050.701,
+      "peakHeapMiB": 144.807,
+      "geometries": 132,
+      "textures": 61,
+      "loadMs": 92.1,
+      "count": 0,
+      "peakVisible": 4,
+      "meanVisible": 0.57,
+      "meanActors": 1.299,
+      "shots": 0,
+      "dist": 23.143
+    },
+    {
+      "scene": "horde",
+      "seconds": 6.032,
+      "frames": 125,
+      "sizes": {
+        "704x396": 125
+      },
+      "fps": 20.723,
+      "ms": 48.256,
+      "p95": 100,
+      "slowFrames": 121,
+      "calls": 77.52,
+      "triangles": 30346.472,
+      "peakHeapMiB": 151.184,
+      "geometries": 134,
+      "textures": 61,
+      "loadMs": 293.6,
+      "count": 24,
+      "peakVisible": 24,
+      "meanVisible": 20.192,
+      "meanActors": 20.192,
+      "shots": 30,
+      "dist": 22.795
+    },
+    {
+      "scene": "city",
+      "seconds": 6.015,
+      "frames": 168,
+      "sizes": {
+        "704x396": 168
+      },
+      "fps": 27.929,
+      "ms": 35.805,
+      "p95": 50.1,
+      "slowFrames": 148,
+      "calls": 60.929,
+      "triangles": 17339.185,
+      "peakHeapMiB": 149.817,
+      "geometries": 134,
+      "textures": 61,
+      "loadMs": 126.2,
+      "count": 6,
+      "peakVisible": 5,
+      "meanVisible": 4.738,
+      "meanActors": 6,
+      "shots": 0,
+      "dist": 23.072
+    },
+    {
+      "scene": "forest",
+      "seconds": 6.032,
+      "frames": 188,
+      "sizes": {
+        "704x396": 188
+      },
+      "fps": 31.167,
+      "ms": 32.085,
+      "p95": 66.7,
+      "slowFrames": 120,
+      "calls": 36.191,
+      "triangles": 9149.362,
+      "peakHeapMiB": 144.998,
+      "geometries": 134,
+      "textures": 61,
+      "loadMs": 206.8,
+      "count": 0,
+      "peakVisible": 3,
+      "meanVisible": 0.798,
+      "meanActors": 1.223,
+      "shots": 0,
+      "dist": 23.016
+    },
+    {
+      "scene": "horde",
+      "seconds": 6.015,
+      "frames": 137,
+      "sizes": {
+        "704x396": 137
+      },
+      "fps": 22.775,
+      "ms": 43.908,
+      "p95": 66.7,
+      "slowFrames": 132,
+      "calls": 77.109,
+      "triangles": 30403.161,
+      "peakHeapMiB": 150.94,
+      "geometries": 134,
+      "textures": 61,
+      "loadMs": 272,
+      "count": 24,
+      "peakVisible": 24,
+      "meanVisible": 20.65,
+      "meanActors": 20.65,
+      "shots": 30,
+      "dist": 23.204
+    }
+  ]
+}

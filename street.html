@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1010">
+<title>Street Level · Afterlight 1.10</title>
+<meta name="description" content="Compare the vehicles, streets, supplies, landmarks and camps in Greyhaven across 30 matching views. Watch the 26-second film or play Afterlight in your browser.">
+<link rel="stylesheet" href="./src/street-gallery.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fda337' d='m1 30 11-28h6L7 30zm10 0L22 2h6L17 30z'/%3E%3C/svg%3E">
+</head>
+<body>
+<header>
+ <a class="logo" href="./"><svg viewBox="0 0 56 46" aria-hidden="true"><defs><clipPath id="dawn"><circle cx="28" cy="27" r="23"/></clipPath></defs><path d="M2 0h52v23H2zM0 26h56v5H0zM0 35h56v3H0zM0 42h56v2H0z" clip-path="url(#dawn)" fill="currentColor"/><path d="M9 24 22 11l-5 9 10-4-6 9Z" fill="#0c1010"/></svg>Afterlight</a>
+ <nav><a href="#tour"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 2v16l12-8Z"/></svg>Watch film</a>
+ <a class="action" href="./">Play Afterlight</a></nav>
+</header>
+<main>
+ <section id="compare" aria-labelledby="update">
+   <div class="heading">
+     <div><p class="kicker">Greyhaven, OR <b>/</b> Update 1.10</p><h1 id="update">Street Level</h1></div>
+     <div id="groups" role="group" aria-label="Photo collections"></div>
+   </div>
+   <div id="exhibit">
+     <figure>
+       <div class="show">
+         <img id="before" alt="Previous scene" width="1920" height="1080">
+         <img id="after" alt="Updated scene" width="1920" height="1080">
+         <span>Before · 1.9</span><span>After · 1.10</span>
+         <div class="seam" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.3"><path d="m16 14-6 6 6 6m8-12 6 6-6 6"/></svg></div>
+         <input type="range" min="0" max="100" value="37" aria-label="Drag to compare the two releases" aria-describedby="hint">
+         <div id="problem" role="alert" hidden>Image unavailable. Choose another view or try again.</div>
+       </div>
+       <figcaption>
+         <div class="step">
+           <button id="prev" aria-label="Previous scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></button>
+           <div id="position" aria-live="polite"></div>
+           <button id="next" aria-label="Next scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+         </div>
+         <p id="hint">Drag the line to compare. Both frames use the same camera, game time and High setting.</p>
+       </figcaption>
+     </figure>
+     <div id="scenes" role="group" aria-label="Scenes"></div>
+   </div>
+   <div class="legend">
+     <div aria-live="polite"><h2 id="place"></h2><p id="comparison"></p></div>
+     <div class="full"><small>Full size</small><a id="oldImage">Before</a><a id="newImage">After</a></div>
+   </div>
+ </section>
+ <section class="screen" id="tour" aria-labelledby="movie">
+   <div class="player">
+     <video playsinline preload="none" aria-label="Street Level, a 26-second tour of Greyhaven with game sound" aria-describedby="caption" poster="./reports/street/spawn-after.webp"></video>
+     <div id="video-status" role="status" hidden></div>
+     <button id="start" hidden aria-label="Play with sound"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 5l19 11L9 27z"/></svg></button>
+   </div>
+   <div class="intro">
+     <p class="kicker">In-game film <b>/</b> 00:26</p>
+     <h2 id="movie">Out of town</h2>
+     <p id="caption">Follow the patrol lights down Main Street, grab supplies at the barricades and take the forestry truck past the last bus out of Greyhaven.</p>
+     <a id="download" download="Afterlight-1.10-Street-Level.mp4">Download MP4 <small>1080p · Stereo</small></a>
+   </div>
+ </section>
+</main>
+<footer>
+ <a id="offline" download="Afterlight-1.10-Street-Level.zip">Offline game</a>
+ <a href="./ASSETS.txt">Sources &amp; licenses</a>
+ <a href="./watch.html">Restless 1.9</a>
+ <a href="./arsenal.html">Arsenal 1.8</a>
+ <a href="https://github.com/evilchinesefood/Afterlight">GitHub</a>
+</footer>
+<script type="module" src="/src/street-gallery.js"></script>
+</body>
+</html>

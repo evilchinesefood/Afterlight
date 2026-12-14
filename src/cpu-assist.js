@@ -101,8 +101,7 @@ function raster(e,renderer,scene,camera,sun,sky,lamp){
     const {position:p,normal,uv,color,wear,skinIndex,skinWeight}=g.attributes,ib=g.index
     const skinned=o.isSkinnedMesh,t=m.map,inst=o.isInstancedMesh,stride=p?.data?.stride||0
     const {start:first,count}=g.drawRange
-    const tile=g.attributes.caseTile
-    if(!p||p.count>maxPoints||tile&&(!inst||!t)||ib&&!(ib.array instanceof Uint16Array||ib.array instanceof Uint32Array)||
+    if(!p||p.count>maxPoints||ib&&!(ib.array instanceof Uint16Array||ib.array instanceof Uint32Array)||
        !attrOK(p,3,stride)||!attrOK(normal,3,stride)||!attrOK(uv,2,stride)||!attrOK(color,3,stride)||
        t&&(!uv||t.rotation)||first<0||skinned&&(!m.userData.scars||!t||stride!==19||!wear||!skinIndex||!skinWeight||
        !attrOK(skinIndex,2,stride)||!attrOK(skinWeight,2,stride)||!attrOK(wear,4,stride)))return false
@@ -143,10 +142,6 @@ function raster(e,renderer,scene,camera,sun,sky,lamp){
         if(!frustum.intersectsSphere(bound.copy(g.boundingSphere).applyMatrix4(matrix)))continue
         submitted++
         v.set(matrix.elements,24)
-        if(tile){
-          u[18]=1;v[40]=v[41]=.948/3
-          v[42]=(tile.getX(i)+.026)/3;v[43]=(tile.getY(i)+.026)/3
-        }
         if(o.instanceColor){
           const q=o.instanceColor.array
           v[20]=q[3*i]*m.color.r;v[21]=q[3*i+1]*m.color.g;v[22]=q[3*i+2]*m.color.b

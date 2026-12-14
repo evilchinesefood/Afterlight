@@ -456,9 +456,8 @@ export function furnishEast(ctx){
    ctx.add(room)
  }
 
- // The original downtown counters and booths are fixed. Only dress
- // those surfaces, never the breakable cases sharing their floor plan.
- // The entire retail batch uses the existing projected detail range.
+ // Store-specific paperwork and wall panels. Furniture and table
+ // settings are built with the rest of the shop fixtures.
  surface=retail
  for(const site of ctx.sites){
    if(Math.abs(site.x)>54)continue
@@ -467,13 +466,8 @@ export function furnishEast(ctx){
    group=new T.Group()
    group.position.set(site.x,0,site.z)
    group.rotation.y=-Math.sign(site.x)*PI/2
-   card(clinic?'pulse':'evac',5.1,1.55,4.73,.56,.312)
    flat('sheet',4.15,1.116,4.66,.282,.385,-.343)
    if(eatery){
-     for(const s of [-1,1]){
-       mug(s*4.2,1.07,-3.134,linen)
-       flat(s<0?'person':'sheet',s*4.65,1.074,-3.1,.258,.303,s*.28)
-     }
      framed('coast',4.6,1.893,-9.093,3.41,1.59,oak)
    }else{
      folders(3.26,1.11,4.63)

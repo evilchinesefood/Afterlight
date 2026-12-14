@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {reliefCase} from './stores'
 
 // Rotate districts so that consecutive drops never land on the same street.
 const districts=[
@@ -23,53 +24,6 @@ function landing(ctx,day,seed){
   }
  }
  return {day,seed,taken:true}
-}
-
-function reliefCase(){
- const parts=[]
- function tint(g,color){
-  const count=g.attributes.position.count,c=new T.Color(color),rgb=new Float32Array(count*3)
-  for(let i=0;i<count;i++)c.toArray(rgb,i*3)
-  g.setAttribute('color',new T.BufferAttribute(rgb,3));parts.push(g)
- }
- function box(x,y,z,w,h,d,color){
-  tint(new T.BoxGeometry(w,h,d).translate(x,y,z),color)
- }
- const metal=0x353831,orange=0xe86722,buckle=0xb4a991,linen=0xffedcb
- for(let i=-2;i<=2;i++)box(i*.32,.074,0,.29,.11,1.1,0x806246)
- box(0,.47,0,1.42,.69,.94,0x606951)
- box(0,.795,0,1.5,.06,1,metal)
- box(0,.90,0,1.5,.16,1,orange)
- for(const s of [-1,1]){
-  box(.68*s,.46,0,.1,.64,.99,metal)
-  box(0,.46,s*.477,.41,.4,.021,0x155b5e)
-  box(0,.46,s*.49,.3,.085,.012,linen)
-  box(0,.46,s*.49,.085,.3,.012,linen)
-  box(s*.73,.45,0,.11,.1,.33,buckle)
-  box(s*.73,.45,0,.12,.045,.25,metal)
-  box(s*.42,.58,0,.105,.85,1.03,metal)
-  for(const end of [-1,1]){
-   box(s*.42,.73,end*.524,.155,.185,.044,buckle)
-   box(s*.42,.73,end*.551,.081,.109,.018,metal)
-   box(s*.42,.71,end*.565,.059,.05,.016,orange)
-  }
-  for(let i=0;i<3;i++)box(s*(.1+i*.11),.984,0,.065,.026,.87,0xb44d1d)
- }
- // Pleated, collapsed canopy trailing over the back of the lid.
- for(let i=0;i<9;i++){
-  const g=new T.PlaneGeometry(1,1,5,12),a=g.attributes.position
-  for(let j=0;j<a.count;j++){
-   const v=.5-a.getY(j),u=(i+.5+a.getX(j))/9
-   const z=.23+v*1.39+.07*Math.sin(u*24)*v
-   const y=Math.max(.06,1.007-Math.max(0,z-.48)*1.7)
-   a.setXYZ(j,(u-.5)*(1+v*.79)+v*.25,y+(.04+.22*v)*Math.sin(u*9*Math.PI)**2+.071*v*Math.sin(z*18+u*7),-z)
-  }
-  g.computeVertexNormals();tint(g,i%3===1?linen:orange)
- }
- box(-.59,1.04,.28,.133,.2,.133,metal)
- const mesh=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.8}))
- mesh.receiveShadow=true
- return mesh
 }
 
 // Camera-facing puffs with a soft core, grown and advected entirely on the GPU.
@@ -111,7 +65,7 @@ export function makeDrop(ctx){
  const plume=smoke()
  flare.position.set(-.59,1.18,.28)
  plume.position.copy(flare.position)
- root.add(reliefCase(),flare,plume)
+ root.add(reliefCase(ctx),flare,plume)
  if(ctx.shade){
   const shadow=new T.Mesh(new T.PlaneGeometry(2.8,2.5),ctx.shade)
   shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.036,-.2);root.add(shadow)

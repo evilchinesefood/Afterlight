@@ -4,6 +4,7 @@ import {weapons,readKits,configure,customize,ranks} from './arsenal.js'
 import {armory} from './armory.js'
 import {pairTimes,pairStart,rookDuration,cancelTime,inspectTime} from './timing.js'
 import {broadcast} from './broadcast'
+import {pickupSigns} from './pickup-signs'
 import {makeDrop} from './drops'
 import {writeSlot,record} from './saves'
 import {vehicles} from './drive'
@@ -156,6 +157,10 @@ export async function createGame(opts,audio,end,profiling=false){
    restock(small?[18,5,24,15,5,4]:[30,12,60,42,12,9]);packs++
    if(!small){boards++;battery=100}
  }})
+ // Save files refer to historic breakables by index. Append the new
+ // curbside obstacles only once those and the district grid exist.
+ ctx.finishStreet(allItems)
+ loot.showSigns=pickupSigns(ctx,allItems)
  function updateClimate(){climateAt(time+(blackout?48:0),climate)}
  const findGun=i=>loot.items.filter(a=>a.type===i&&!a.taken).sort((a,b)=>a.d-b.d)[0]
  function target(){

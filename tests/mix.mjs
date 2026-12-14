@@ -12,9 +12,18 @@ try{
  await page.goto(process.env.GAME_URL||'http://127.0.0.1:3000/')
  const file=await page.evaluate(async ({events,seconds})=>{
   const {makeAudio}=await import('/src/audio.js')
+  const engine=events.some(e=>e[1]==='engine')?await import('/src/engine.js'):null
   const rate=48000,ctx=new OfflineAudioContext(2,rate*seconds,rate)
   const audio=makeAudio(ctx)
   audio.start();await audio.ready;audio.volume(.98)
+  if(engine){
+    let voice
+    audio.engine=speed=>{
+      if(speed<0){voice?.stop();voice=null;return}
+      voice||=engine.engineVoice(audio.engineBus)
+      voice.update(speed)
+    }
+  }
   const grouped=new Map()
   for(let [t,m,...a] of events){
    if(!grouped.has(t))grouped.set(t,[])

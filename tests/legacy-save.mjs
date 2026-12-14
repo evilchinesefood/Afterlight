@@ -1,9 +1,9 @@
-// Generate a real checkpoint on 1.6, 1.7 or 1.8, then restore it in the current build.
+// Generate a real checkpoint on 1.6, 1.7, 1.8 or 1.9, then restore it in the current build.
 import {enter} from './play.mjs'
 import assert from 'node:assert/strict'
 const next=process.env.GAME_URL||'http://127.0.0.1:3000/'
 const previous=process.env.BEFORE
-assert.ok(previous&&previous!==next,'Set BEFORE to the previous Vite server and GAME_URL to Restless')
+assert.ok(previous&&previous!==next,'Set BEFORE to the previous Vite server and GAME_URL to the current build')
 let boxes,slot,signature
 for(const build of [previous,next]){
  process.env.GAME_URL=build

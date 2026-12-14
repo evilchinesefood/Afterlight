@@ -1,7 +1,10 @@
 import * as T from 'three'
+import {scenery} from './scenery'
+import {shapes} from './prop-shapes'
+import {transitFleet} from './transit'
 
 // Route 8 runs across the south of Greyhaven. Stamped panels, paint,
-// metal, glazing and the bus fleet share one original weathered sheet.
+// metal and glazing use a weathered sheet, with separate vehicle models.
 function roadSheet(r){
   const canvas=document.createElement('canvas')
   canvas.width=2048;canvas.height=1024
@@ -46,34 +49,55 @@ function roadSheet(r){
       text('EVACUATION',256,102,86,'#2b1f15')
       text('ROUTE   /   08',256,211,89,'#2b1f15')
     }
+    // The retired vehicle panels now hold cast concrete, W-beam
+    // guardrail, reflector and fluted hazard lenses.
     if(i===6){
-      const grad=g.createLinearGradient(0,0,31,270)
-      grad.addColorStop(0,'#758e90');grad.addColorStop(.61,'#38454b');grad.addColorStop(1,'#0e1419')
-      g.fillStyle=grad;g.fillRect(0,0,512,256)
-      for(let j=0;j<9;j++){
-        const x=512*r()
-        line([[x,-40],[x+21,138],[x+74,152],[x+106,304]],2,'#97978a85')
+      const tone=g.createLinearGradient(0,0,0,256)
+      for(const [k,col] of [[0,'#d7cab3'],[.39,'#a89a8a'],[.76,'#978f84'],[1,'#655e55']])tone.addColorStop(k,col)
+      rect(0,0,512,256,tone)
+      for(let j=0;j<13166;j++){
+        const x=r()*512,y=r()*256,a=r()
+        rect(x,y,.76+a**4*7,.53+r()*3,a>.579?'#3e38314d':'#ffefd842')
       }
-      for(let j=0;j<6;j++)rect(j*99-16+r()*32,142+r()*38,66,119,'#080d1090')
-    }
-    if(i===7){
-      rect(0,0,512,256,'#272c2a')
-      for(let j=0;j<12;j++)rect(0,j*22,512,6,'#93938b')
-    }
-    if(i===8){
-      rect(0,0,512,256,'#eddbbf')
-      text('GREYHAVEN',256,111,80,'#253f43')
-      text('COUNTY TRANSIT',256,210,55,'#205554')
-    }
-    if(i===9){
-      rect(0,0,512,256,'#f3ecdb')
-      rect(0,150,512,97,'#407477')
-      text('NORTHLINE',256,125,81,'#334846')
-      text('FREIGHT  •  037',256,216,53)
-    }
-    if(i===10){
-      rect(0,0,512,256,'#c7b7a3')
-      for(let j=0;j<16;j++){rect(j*32,0,6,256,'#7f7465');rect(j*32+6,0,4,256,'#e8d9bc')}
+      for(let j=0;j<16;j++){
+        let x=r()*512,y=r()*217
+        for(let k=0;k<6;k++){
+          const a=x+r()*27-14,b=y+r()*9
+          line([[x,y],[a,b]],.56+r(), '#29251d74')
+          x=a;y=b
+        }
+      }
+      for(let x of [76,431])for(let y of [66,184]){
+        g.beginPath();g.arc(x,y,8,0,Math.PI*2);g.fillStyle='#e2d6c4';g.fill()
+        g.beginPath();g.arc(x,y-2,7,0,Math.PI*2);g.fillStyle='#3a3935';g.fill()
+      }
+    }else if(i===7){
+      const corrugated=g.createLinearGradient(0,0,0,256)
+      for(const [k,col] of [[0,'#4f5150'],[.13,'#b3b09a'],[.19,'#f0ead9'],[.26,'#676d69'],
+        [.46,'#3b403e'],[.56,'#7d7971'],[.764,'#c7c4b9'],[.812,'#dddacf'],[.91,'#7d7169'],[1,'#3e3d3e']])corrugated.addColorStop(k,col)
+      rect(0,0,512,256,corrugated)
+      for(let j=22;j<510;j+=64){
+        rect(j,117,4,18,'#31312e')
+        rect(j+1,117,2,9,'#c6c4b8')
+      }
+    }else if(i===8){
+      const lens=g.createRadialGradient(228,103,4,256,128,146)
+      for(const [k,col] of [[0,'#fff9bc'],[.34,'#ffcb2f'],[.82,'#d55809'],[1,'#803005']])lens.addColorStop(k,col)
+      rect(0,0,512,256,lens)
+      for(let j=0;j<512;j+=11){
+        rect(j,0,4,256,'#fffec67e');rect(j+6,0,2,256,'#711c137e')
+      }
+    }else if(i===9){
+      rect(0,0,512,256,'#efe1ad')
+      rect(4,77,504,102,'#ce651f')
+      for(let j=0;j<512;j+=14){
+        line([[j,0],[j+74,256]],3,'#fff4dc5e')
+        line([[j,256],[j+74,0]],3,'#793e1f44')
+      }
+    }else if(i===10){
+      rect(0,0,512,256,'#1e333f')
+      for(let j=7;j<512;j+=47)rect(j,0,4,256,'#92abaa')
+      for(let j=9;j<256;j+=21)rect(0,j,512,2,'#6684a7')
     }
     if(i===11){
       rect(0,0,512,256,'#f1c445')
@@ -94,6 +118,57 @@ function roadSheet(r){
   }
   const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=2
   return t
+}
+const sheet={width:2048,height:1024}
+for(let i=0;i<16;i++)sheet[i]=[512*(i%4)+6,(i>>2)*256+7,500,242]
+const finish=(id,tint=0xffffff)=>[tint,String(id)]
+function roadBarrier(near){
+  const beam=finish(6),black=finish(12,0x282a26),amber=finish(8,0xffda6e),steel=finish(12,0xc3c3bc)
+  const b=shapes(sheet,{shade:(x,y,z,n)=>.62+.38*Math.min(1,y*2.9)+n.y*.112})
+  const {box,rod,quad,patch,fan}=b
+  // Tapered crash barriers are one cast profile, including a chamfered
+  // toe and exposed lifting recesses at each end.
+  const edge=[ [.391,.002],[.392,.148],[.218,.382],[.15,.781],[.128,.83] ]
+  for(const s of [-1,1]){
+    for(let i=0;i<edge.length-1;i++){
+      const row=([x,y])=>[-1,1].map(q=>[s*x,y,q*.638,q*.5+.5,y/.83])
+      patch([row(edge[i]),row(edge[i+1])],beam,[s,0,0],s>0)
+    }
+    const end=[...edge,...edge.map(([x,y])=>[-x,y]).reverse()]
+    fan([0,.363,s*.638],end.map(([x,y])=>[x,y,s*.638,x+.5,y/.83]),beam,[0,0,s])
+    const x=h=>s*(.223-.17*(h-.382))
+    quad([x(.398),.398,-.587],[x(.398),.398,.587],[x(.754),.754,.587],[x(.754),.754,-.587],finish(4),[s,0,0],s>0)
+    if(near){
+      box(s*.393,.079,0,.009,.051,1.128,finish(9))
+      box(0,.614,s*.64,.194,.117,.009,black)
+      box(0,.611,s*.649,.169,.072,.007,finish(9))
+      for(const q of [-1,1]){
+        box(s*.392,.051,q*.353,.015,.091,.166,black)
+        for(const h of [.428,.706])rod([x(h)-s*.006,h,q*.539],[x(h)+s*.011,h,q*.539],.014,steel,7)
+      }
+    }
+  }
+  box(0,.815,0,.257,.032,1.269,beam)
+  // Self-contained amber blinker and solar charging panel.
+  box(0,.875,0,.184,.093,.241,black)
+  rod([-.054,.992,0],[.054,.992,0],.119,black,12)
+  for(const s of [-1,1])rod([s*.05,.992,0],[s*.069,.992,0],.096,amber,near?16:8)
+  if(near){
+    box(0,1.11,0,.187,.031,.228,steel,0,0,-.065)
+    box(0,1.13,0,.17,.017,.211,finish(10),0,0,-.065)
+    for(const s of [-1,1])rod([0,.798,.284*s],[0,.859,.284*s],.034,steel,8)
+  }
+  return b.build()
+}
+function guardBeam(){
+  const b=shapes(sheet)
+  const profile=[[.54,0],[.589,.055],[.625,.055],[.69,.012],[.731,.012],[.802,.055],[.826,.055],[.88,0]]
+  for(const s of [-1,1]){
+    const row=profile.map(([h,d])=>[-1,1].map(q=>[q*5.988,h,s*(d+.078),q*.5+.5,(h-.54)/.34]))
+    b.patch(row,finish(7),[0,0,s])
+  }
+  b.box(0,.868,0,11.964,.024,.181,finish(12,0x929590))
+  return b.build()
 }
 export function highway(ctx){
   let seed=9288291
@@ -128,6 +203,7 @@ export function highway(ctx){
   function solid(x,z,w,d,h){
     ctx.solid(x,z+88,w,d,h,'prop').surface='metal'
   }
+  const rail=guardBeam()
   // Clear central lane and intersection. Gaps in the shoulder rails let
   // players step off the route towards the woods.
   for(let x=-204;x<=204;x+=12){
@@ -139,11 +215,12 @@ export function highway(ctx){
       for(const u of [-3,3])panel(u,.005,s*4.18,2.66,.14,0,12,chalk).rotation.x=-half
       if(Math.abs(x)>=24 && x%48!==0){
         const z=s*9.1
-        box(0,.697,z,11.88,.29,.093,steel)
-        box(0,.69,z,11.88,.076,.152,iron)
-        for(let u of [-5,-1,3]){
-          box(u,.448,z,.145,.898,.158,iron)
-          box(u,.827,z,.167,.116,.18,amber)
+        const side=new T.Mesh(rail,mat)
+        side.position.set(0,0,z)
+        group.add(side)
+        for(const u of [-5,-1,3]){
+          box(u,.465,z,.137,.93,.153,iron)
+          box(u,.954,z,.149,.137,.162,amber,9)
         }
         solid(x,z,11.88,.19,.83)
       }
@@ -154,7 +231,12 @@ export function highway(ctx){
     start(x,0)
     for(const s of [-1,1]){
       const z=s*8.41
-      box(0,.45,z,1.48,.9,.96,steel)
+      box(0,.45,z,1.48,.9,.96,0xffffff,6)
+      box(0,.91,z,1.36,.082,.912,iron)
+      for(const q of [-1,1]){
+        panel(.746*q,.575,z,.833,.427,q*half,4)
+        box(.393*q,1.026,z,.33,.148,.489,steel)
+      }
       for(const q of [-1,1]){
         box(q*.39,3.47,z,.164,5.38,.16,iron)
         for(const h of [5.56,6.54])box(q*.39,h,0,.126,.129,17.3,steel)
@@ -179,67 +261,21 @@ export function highway(ctx){
     finish()
   }
   ;[-154,-57,24,110,186].forEach(gantry)
+  const fleet=transitFleet()
+  const heavy=scenery(ctx,'Route 8 · transit and freight',fleet.material)
+  const cab=new T.Color(0xd96624)
   function vehicle(x,z,type,yaw,col){
-    const bus=type===1,truck=type===2
-    const len=bus?10.15:truck?8.04:4.46,w=type?2.49:1.84
-    const halfL=len*.5,belt=type?1.381:.91,roof=type?3.14:1.48
-    start(x,z,yaw)
-    box(0,.53,0,len-.12,.48,w-.14,ink)
-    box(0,belt*.5+.203,0,len,belt-.35,w,col)
-    for(const s of [-1,1]){
-      const side=s*w*.5
-      box(0,.464,side,len-.05,.113,.088,iron)
-      box(halfL+.031,belt-.24,s*w*.316,.087,.162,.346,0xffdc8d)
-      box(-halfL-.015,belt-.22,s*w*.373,.09,.173,.248,0xb73525)
-      for(const ax of [-1,1]){
-        const u=(halfL-(type?1.82:.88))*ax,R=type?.488:.35
-        for(const sub of [false,true]){
-          const q=sub?R*.55:R
-          add(new T.CylinderGeometry(q,q,sub?.063:.274,10),u,R-.011,side*(sub?1.072:.957),sub?steel:ink).rotation.x=half
-        }
-      }
-      if(bus){
-        box(0,1.145,side,10.13,.132,.035,0x337072)
-        for(let j=-4;j<=4;j++)panel(1.085*j,2.23,side,1.032,1.29,s>0?0:pi,6)
-        panel(0,.89,side*1.01,2.95,.578,s>0?0:pi,8)
-      }
-      if(truck){
-        panel(-1.015,2.16,side,5.87,2.33,s>0?0:pi,10)
-        panel(-1.015,2.32,side*1.01,3.94,1.6,s>0?0:pi,9)
-        panel(2.986,1.91,side*.97,1.68,.934,s>0?0:pi,6)
-      }
-    }
-    box(0,.442,0,len+.19,.151,w-.05,iron)
+    const len=type===1?10.15:type===2?8.04:4.46,w=type?2.49:1.84,roof=type?3.14:1.48
     if(type){
-      if(bus){
-        box(0,2.18,0,len-.03,1.68,w-.066,col)
-        box(0,3.06,0,len,.146,w,steel)
-        for(let q of [-1,1]){
-          panel(q*halfL,2.07,0,2.32,1.2,half*q,6)
-          panel(q*halfL,2.855,0,1.85,.344,half*q,5)
-        }
-      }else{
-        box(-1.02,2.13,0,5.96,2.49,w-.08,steel)
-        box(2.94,1.95,0,2.053,1.34,w-.126,col)
-        panel(halfL,1.922,0,2.115,.831,half,6)
-      }
-      panel(halfL+.015,.921,0,1.104,.633,half,7)
-    }else{
-      box(-.18,1.101,0,2.64,.483,w-.18,0x858687,6)
-      box(-.211,1.38,0,2.51,.127,w-.208,col)
-      for(const q of [-1,1]){
-        box(-.114,1.128,q*.838,.092,.474,.037,ink)
-        box(-.9,.751,q*.935,.194,.055,.021,steel)
-      }
-      panel(halfL+.019,.653,0,.667,.29,half,7)
-    }
-    finish()
+      const tint=type===2?new T.Color(col).multiply(new T.Color(1/cab.r,1/cab.g,1/cab.b)):null
+      heavy.place(type===1?fleet.bus:fleet.truck,x,0,z+88,yaw,{near:19,mid:45,range:156,tint})
+      ctx.shadow(x,z+88,len*1.27,w*1.69,.9)
+    }else ctx.motor.put(x,z+88,yaw+half,col,x===56.2||x===122||x===-105.3?'fastback':'sedan')
     const a=Math.abs(Math.cos(yaw)),b=Math.abs(Math.sin(yaw))
     for(let j=0;j<(type?4:2);j++){
       const n=type?4:2,u=len*((j+.5)/n-.5)
       solid(x+u*Math.cos(yaw),z-u*Math.sin(yaw),a*len/n+b*w,b*len/n+a*w,roof)
     }
-    ctx.shadow(x,z,len*1.27,w*1.69,.9)
   }
   for(const v of [
     [17.6,-5.55,1,pi+.134,0xc0af80],[15.1,5.78,0,-.33,0x6f8687],
@@ -251,15 +287,15 @@ export function highway(ctx){
     [-80.5,-5.39,1,.162,0xc9af72],[-105.3,4.95,0,-.12,0x97352d],
     [-131,-5.52,0,pi+.26,0x70888c],[-150,5.94,2,.18,0x923e23]
   ])vehicle(...v)
+  heavy.bake()
+  const barriers=scenery(ctx,'Jersey barriers',mat)
+  const block={geo:roadBarrier(true),far:roadBarrier(false)}
   for(const [x,z] of [[12,-3.67],[14,-3.81],[24,4.52],[40,4.31],[42,3.74],[-13,-3.8],[-19,4.32],[-39,-4.18],[88,3.96],[131,4.07],[-125,3.9]]){
-    start(x,z)
-    box(0,.102,0,.893,.208,1.296,steel)
-    box(0,.491,0,.51,.67,1.266,steel)
-    panel(.26,.5,0,1.213,.402,half,4)
-    panel(-.26,.5,0,1.213,.402,-half,4)
-    box(0,.93,0,.129,.197,.129,amber)
-    ctx.solid(x,z+88,.74,1.29,.831,'prop',74,0,group).surface='stone'
+    const owner=ctx.solid(x,z+88,.74,1.29,.831,'prop',74)
+    owner.surface='stone'
+    barriers.place(block,x,0,z+88,0,{owner,near:9,range:105})
   }
+  barriers.bake()
   for(const [x,z] of [[9.2,7.6],[-9.2,-7.6],[74,7.66],[-84,7.96]]){
     start(x,z)
     box(0,1.27,0,.103,2.52,.106,iron)

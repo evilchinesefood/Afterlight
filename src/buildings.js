@@ -408,6 +408,7 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
     if(kind==='wall'&&!hp&&H>=1&&Math.max(W,D)>.72)b.occluder=true
     if(kind==='prop')b.surface=hp===42||H===1.83?'metal':'wood'
     if(kind==='wall'&&!hp&&Math.min(W,D)<.1)b.surface='metal'
+    return b
   }
   function box(a,b,c,W,H,D,col,mat=metal,parent=room,theta=0){
     const geom = tint(new T.BoxGeometry(W,H,D), col, H>.6)
@@ -709,7 +710,12 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
       pool(a,b,2.3,2.3)
     }
   }
+  let rack=0
+  function display(type,a,b,i,owner,scale){
+    ctx.shop.put(type,x+a*cos+b*sin,z+b*cos-a*sin,rot,id,i,owner,scale)
+  }
   function shelving(a,b){
+    display('stock',a,b,rack++)
     solid(a,b,3.6,.71,1.83,0,null,'prop')
     pool(a,b,6,2.5)
     box(a,.93,b,3.57,1.82,.09,0x333936)
@@ -718,10 +724,8 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
       const h=.14+n*.41
       box(a,h,b,3.6,.069,.73,n===4?accent:0x6a6961)
       if(n===4)continue
-      for(let j=0;j<3;j++){
-        const itemH=.12+rand()*.2
-        closeDetail(box(a-1.5+rand()*3,h+.034+itemH*.5,b+(chance(.37)?-.202:.202),.15+rand()*.25,itemH,.21,[0x92603b,0x676d5c,0x994027,0xad9163,0x53575b][Math.floor(rand()*5)],concrete))
-      }
+      // Keep the placement of saved breakables and floor debris stable.
+      for(let j=0;j<15;j++)rand()
     }
   }
   function sign(a,b,idx) {
@@ -732,6 +736,7 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
     plate(a,h,b-.043,2.14,.54,1792,1536+128*idx,256,128,PI)
   }
   function booth(a,b) {
+    display('booth',a,b)
     solid(a,b,3.34,1.34,1.22,0,null,'prop')
     pool(a,b,5.1,2.8)
     box(a,.52,b,1.6,.93,.62,iron)
@@ -770,19 +775,17 @@ export function building(ctx,x,z,rot,w,d,floors,name,seed) {
   pool(counter,hd*.49,6.42,2.91)
   box(counter,.56,hd*.49,3.86,1,1.08,accent,concrete)
   box(counter,1.052,hd*.49,4.05,.115,1.25,0x9b8e7e,concrete)
-  box(counter+.86,1.26,hd*.49,.51,.32,.48,iron)
-  box(counter+.86,1.55,hd*.49,.61,.37,.14,0x292a26)
-  box(counter+.86,1.55,hd*.49-.078,.56,.31,.021,0x111718)
+  display('checkout',counter,hd*.49)
   const machine=box(-hw+1.06,1.07,-hd+1.13,1.07,2.14,.91,0x6d241b,metal,null)
   plate(0,0,.461,1.01,2.046,1536,1536,256,512,0,machine)
-  solid(-hw+1.06,-hd+1.13,1.07,.91,2.14,0,machine,'prop',42)
+  const vendor=solid(-hw+1.06,-hd+1.13,1.07,.91,2.14,0,machine,'prop',42)
+  display('vendor',-hw+1.06,-hd+1.13,0,vendor)
   // Breakable parcels, discarded papers
   for(let i=0;i<6;i++){
     const size=.53+rand()*.42
     const a=[-1,1][i%2]*(hw-.99), b=[-5,-5,4,4,6,6][i]
-    const parcel=box(a,size/2,b,size,size,size,0xb48354,concrete,null)
-    box(0,.01,0,.106,size+.024,size+.012,0x775132,metal,parcel)
-    solid(a,b,size,size,size,0,parcel,'prop',22)
+    const parcel=solid(a,b,size,size,size,0,null,'prop',22)
+    display('parcel',a,b,i,parcel,size)
     pool(a,b,size*2.1,size*2.3)
   }
   for(let i=0;i<43;i++){

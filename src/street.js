@@ -1,11 +1,16 @@
 import * as T from 'three'
+import {surfaceMap} from './prop-shapes'
+import {scenery} from './scenery'
+import {furniture} from './furniture'
+import {roadside} from './roadside'
+import {sidewalks} from './sidewalks'
 import {streetLights} from './wet'
 
-// One packed sheet for all weathered metal, glazing, paper, traffic signs and livery.
+// One compact sheet for painted steel, signal lenses and road signs.
 function streetAtlas(random) {
   const canvas = document.createElement('canvas')
   canvas.width = 2048
-  canvas.height = 1024
+  canvas.height = 512
   const g = canvas.getContext('2d',{willReadFrequently:true})
   const rect = (x,y,w,h,c) => { g.fillStyle=c; g.fillRect(x,y,w,h) }
   const label = (text,y,size,c='#faf8de',width=478) => {
@@ -40,11 +45,6 @@ function streetAtlas(random) {
   function circle(x,y,r,c){
     g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill()
   }
-  function polygon(col,pts){
-    g.beginPath()
-    for(const [x,y] of pts)g.lineTo(x,y)
-    g.closePath();g.fillStyle=col;g.fill()
-  }
   function bolt(x,y,r){
     circle(x+1,y+2,r+1,'#130c08aa')
     circle(x,y,r,'#817974')
@@ -57,36 +57,31 @@ function streetAtlas(random) {
   weather(600,'#20140c24',3)
   weather(75,'#623e2b4a',12)
   for(let i=0;i<65;i++)rect(random()*512,random()*256,random()*80,1,'#3d353539')
-  tile(1,'#33434d')
-  const glass=g.createLinearGradient(0,0,30,256)
-  ;['#17202a','#779197','#374c50','#121f28','#121b21'].forEach((c,i)=>glass.addColorStop([0,.07,.36,.8,1][i],c))
-  rect(0,0,512,256,glass)
-  for(let i=0;i<32;i++) rect(random()*512,-8,random()*70,random()*90,'#100c0b26')
-  // Interrupted skyline reflections, pale sky and ghosted seat silhouettes.
-  polygon('#121b2399',[[0,10],[78,10],[78,67],[114,67],[114,32],[165,32],[165,89],[232,89],[232,112],[0,134]])
-  polygon('#13192394',[[322,117],[322,37],[378,37],[378,82],[470,82],[470,46],[512,46],[512,146]])
-  for(let u=22;u<78;u+=14)for(let y=38;y<84;y+=15)
-    rect(u,y,6,9,'#d1ab7b46')
-  for(const u of [64,324]){
-    rect(u,128,82,74,'#0b10196b')
-    rect(u-32,198,144,62,'#0d131d99')
+  tile(1,'#2b3131')
+  // The etched reflectors stay legible when a street loses power.
+  const lens=g.createRadialGradient(216,78,6,256,128,141)
+  lens.addColorStop(0,'#fffaf0');lens.addColorStop(.51,'#dddace')
+  lens.addColorStop(.85,'#969992');lens.addColorStop(1,'#5e6061')
+  rect(0,0,512,256,lens)
+  for(let j=0;j<20;j++)for(let i=0;i<21;i++){
+    const x=14+i*24+(j%2)*12,y=7+j*13
+    g.fillStyle='#0c141634'
+    g.beginPath();g.ellipse(x,y,10,5,0,0,2*Math.PI);g.fill()
+    g.fillStyle='#fdfce6ab'
+    g.beginPath();g.ellipse(x,y-2,7,3,0,0,2*Math.PI);g.fill()
   }
-  for(const u of [102,192,368]){
-    polygon('#b8e7ef1e',[[u,12],[u+76,12],[u-23,244],[u-122,244]])
-    polygon('#d4e7f431',[[u+82,12],[u+87,12],[u-9,244],[u-15,244]])
+  tile(2,'#252e31')
+  border('#b3ac98',4,8)
+  rect(37,26,438,145,'#171b17')
+  g.strokeStyle='#f16f36';g.lineWidth=21;g.lineCap='round'
+  for(let i=0;i<5;i++){
+    g.beginPath();g.moveTo(187+i*34,88)
+    g.lineTo(181+i*36,41+[33,4,1,7,16][i]);g.stroke()
   }
-  drip(260,'#a6bcbd24')
-  weather(1200,'#a8a69130',3)
-  border('#0d1619',9,4)
-  tile(2,'#2c302f')
-  for(let i=-2;i<6;i++){
-    g.beginPath()
-    g.moveTo(120*i,0);g.lineTo(120*i+62,0);g.lineTo(120*i+182,256);g.lineTo(120*i+120,256)
-    g.fillStyle='#fbc869'
-    g.fill()
-  }
-  rect(0,0,512,11,'#413a2b')
-  rect(0,244,512,12,'#413a2b')
+  rect(183,80,153,52,'#fb7a37')
+  rect(219,108,89,43,'#fb7a37')
+  label('WAIT',232,55,'#ebe7d1',305)
+  for(const x of [23,488])for(const y of [25,232])bolt(x,y,9)
   tile(3,'#e7e0bf')
   border('#252f2d')
   rect(22,23,468,78,'#9e301d')
@@ -98,120 +93,21 @@ function streetAtlas(random) {
   border('#dcdcba')
   label('↑  NORTH',96,85)
   label('FOREST RD',210,118)
-  tile(5,'#f8ecc9')
-  border('#47473d')
-  label('R I D G E   C O U N T Y',68,40,'#a14025')
-  label('8C4–927',199,140,'#2f3a3c')
-  tile(6,'#eee9d5')
-  for(const y of [6,213]){
-    rect(0,y,512,34,'#202f42')
-    rect(0,y+16,512,10,'#bd8f42')
-  }
-  label('POLICE',161,148,'#142338',364)
-  label('G R E Y H A V E N',201,35,'#805321',295)
-  for(const x of [42,470]){
-    polygon('#243345',[[x-29,71],[x+29,71],[x+28,146],[x,183],[x-28,146]])
-    polygon('#c28d35',[[x-21,80],[x+21,80],[x+20,143],[x,168],[x-20,143]])
-    circle(x,115,13,'#39464b')
-  }
+  tile(5,'#174b43')
+  border('#e7e6d1',9,10)
+  label('M A I N    S T',183,148,undefined,421)
+  for(const x of [27,485])for(const y of [36,220])bolt(x,y,8)
+  tile(6,'#f7f1da')
+  border('#141b1e')
+  label('SPEED LIMIT',85,65,'#141b1e')
+  label('35',218,138,'#141b1e')
   tile(7,'#ebe7d3')
   border('#292d2b')
   label('ROAD',112,98,'#252626')
   label('CLOSED',211,102,'#252626')
-  tile(8,'#e2d8be')
-  label('The Daily Press',52,54,'#393733')
-  rect(11,58,490,4,'#252526')
-  label('EVACUATE NOW',134,72,'#272421')
-  for(let j=0;j<4;j++)for(let k=0;k<17;k++)rect(j*125+14,148+6*k,random()*50+56,3,'#4d443d')
-  tile(9,'#174b43')
-  border('#e7e6d1',9,10)
-  label('M A I N    S T',183,148,undefined,421)
-  for(const x of [27,485])for(const y of [36,220])bolt(x,y,8)
-  tile(10,'#d7af58')
-  label('TAXI',205,202,'#1a1b17')
-  tile(11,'#b6b5a4')
-  // The same tile packs a stamped alloy wheel, fluted lamp and bonnet.
-  const alloy=g.createLinearGradient(9,12,173,238)
-  ;['#666761','#eee8d6','#645f59','#adaba4','#46423a'].forEach((c,i)=>alloy.addColorStop(i*.25,c))
-  for(const [r,c] of [[127,'#25211e'],[119,alloy],[111,'#696a65'],[106,'#22252b'],[86,'#10141b']])circle(128,128,r,c)
-  g.save();g.translate(128,128)
-  for(let i=0;i<10;i++){
-    polygon(i%2?'#908976':'#b6b4a9',[[-14,27],[15,26],[19,103],[-2,108]])
-    polygon('#eee6cc',[[-14,36],[-11,36],[2,108],[-2,108]])
-    polygon('#423c37',[[14,36],[20,38],[23,104],[18,103]])
-    g.rotate(Math.PI/5)
-  }
+  for(const x of [34,478])for(const y of [36,220])bolt(x,y,9)
   g.restore()
-  circle(128,128,42,'#3c3d39');circle(128,128,37,alloy)
-  for(let i=0;i<5;i++)bolt(128+27*Math.cos(i*1.257),128+27*Math.sin(i*1.257),5)
-  circle(128,128,16,'#222a2d');circle(128,128,13,'#77746e')
-  rect(256,0,256,128,'#bebbb0')
-  for(let i=0;i<42;i++)rect(256+i*6,5,3,116,'#ffffff75')
-  for(let i=0;i<9;i++)rect(260,5+i*14,243,4,'#ffffff77')
-  rect(256,128,256,128,'#293b4f')
-  for(const x of [268,493])rect(x,128,5,128,'#aa853e')
-  g.fillStyle='#d2c9ae';g.font='900 89px Arial'
-  g.fillText('034',384,225,164)
-  tile(12,'#1b2224')
-  for(let i=0;i<8;i++){
-    rect(0,i*32,512,8,'#757675')
-    rect(0,i*32+8,512,10,'#080a0b')
-  }
-  tile(13,'#28313b')
-  const steel=g.createLinearGradient(0,0,12,256)
-  ;['#d3d5ce','#8b9091','#4f555a','#444a50','#22262d'].forEach((c,i)=>steel.addColorStop([0,.056,.17,.6,1][i],c))
-  rect(0,0,512,256,steel)
-  drip(314,'#5b392345')
-  weather(512,'#754e3048',13)
-  weather(50,'#bca98627',19)
-  for(let i=0;i<16;i++){
-    const x=random()*512, y=random()*256
-    rect(x,y,random()*92,1.5,'#ac937e75')
-    rect(x,y+2,random()*92,1,'#120c08b2')
-  }
-  tile(14,'#22272e')
-  g.drawImage(canvas,512,0,512,256,0,0,512,256)
-  function fracture(x,y,r){
-    const outer=new Array(17).fill(0).map((_,n)=>{
-      const a=n*Math.PI*2/17,dist=r*(.23+random()*.88)
-      const dx=Math.cos(a),dy=Math.sin(a)
-      let xx=0,yy=0
-      g.strokeStyle='#c9d6c8a9'
-      g.lineWidth=.84
-      g.beginPath();g.moveTo(x,y)
-      for(let i=0;i<8;i++){
-        xx=x+dist*(i+1)*dx/8+random()*5
-        yy=y+dist*(i+1)*dy/8+random()*5
-        g.lineTo(xx,yy)
-      }
-      g.stroke()
-      return [xx,yy]
-    })
-    for(let i=0;i<6;i++){
-      const f=i*.119+.052
-      g.beginPath()
-      for(let n=0;n<outer.length;n++){
-        const [a,b]=outer[n]
-        const d=f+random()*.17
-        g.lineTo(x+(a-x)*d,y+(b-y)*d)
-      }
-      g.closePath()
-      if(!i){g.fillStyle='#080807';g.fill()}
-      g.strokeStyle='#c6d8db82'
-      g.stroke()
-    }
-  }
-  fracture(319,118,194)
-  fracture(188,84,97)
-  fracture(351,135,64)
-  fracture(102,187,109)
-  tile(15,'#f7f1da')
-  border('#141b1e')
-  label('SPEED LIMIT',85,65,'#141b1e')
-  label('35',218,138,'#141b1e')
-  g.restore()
-  for(let i=2;i<16;i++){
-    if(i===13) continue
+  for(let i=2;i<8;i++){
     g.save()
     g.translate((i%4)*512, Math.floor(i/4)*256)
     g.beginPath();g.rect(0,0,512,256);g.clip()
@@ -220,10 +116,10 @@ function streetAtlas(random) {
     drip(300,'#30261820')
     g.restore()
   }
-  // A repeated grain field avoids generating two million random values.
+  // A repeating grain field keeps the weathering consistent.
   const grain=new Int8Array(65536)
   for(let i=0;i<grain.length;i++)grain[i]=Math.round((random()-.53)*39)
-  const pixels=g.getImageData(0,0,2048,1024)
+  const pixels=g.getImageData(0,0,canvas.width,canvas.height)
   const p=pixels.data
   for(let i=0;i<p.length;i+=4){
     const noise=grain[(i>>>2)&65535]
@@ -241,7 +137,17 @@ export function street(ctx) {
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
   const {PI}=Math
   const white=0xffffff
-  const lamps=[]
+  const lamps=[],litterSites=[],vanRoofs=[]
+  const {material,models}=furniture(surfaceMap('furniture'))
+  const props=scenery(ctx,'Street furniture',material)
+  ctx.finishStreet=items=>{
+    sidewalks(ctx,items,props,models)
+    props.bake()
+    roadside(ctx,items,litterSites)
+    for(const [x,z,w,d,h,roof] of vanRoofs)ctx.solid(x,z,w,d,h,'prop',0,roof).surface='metal'
+    ctx.solid(14,-107.94,.383,.383,20,'prop').surface='metal'
+    delete ctx.finishStreet
+  }
   function source(x,y,z,hue,id){
     const p=new T.Vector3(x,y,z).applyQuaternion(group.quaternion).add(group.position)
     lamps.push([p.x,p.y,p.z,hue,id])
@@ -250,7 +156,7 @@ export function street(ctx) {
   // Keep the heavier street fittings in their own spatial batch.
   paint.userData.cellSize=12
   state=4772236
-  const lit=new T.MeshBasicMaterial({color:new T.Color(3,3,3),vertexColors:true})
+  const lit=new T.MeshBasicMaterial({map:paint.map,color:new T.Color(3,3,3),vertexColors:true})
   lit.onBeforeCompile=shader=>{
     shader.uniforms.circuits=ctx.streetUniforms.circuits
     shader.vertexShader='uniform float circuits;\n'+shader.vertexShader.replace('#include <color_vertex>',`
@@ -259,7 +165,6 @@ export function street(ctx) {
     `)
   }
   const boxG=new T.BoxGeometry()
-  const luminousG=new T.PlaneGeometry()
   const rods=new Map()
   const a=new T.Vector3(), b=new T.Vector3(), c=new T.Vector3(), normal=new T.Vector3()
   const yAxis=new T.Vector3(0,1,0), rot=new T.Quaternion(), axis=new T.Vector3()
@@ -293,12 +198,8 @@ export function street(ctx) {
     // Fade into contact shadow near the road on rubber, paint and litter.
     const shade=y<.44?.43+.57*Math.max(0,y)/.44:1
     ds.color.push(color.r*shade,color.g*shade,color.b*shade)
-    if(t===16||t===17||t===11){
-      u=(t===16?0:.5)+.5*u
-      if(t!==16)v=(t===11?.5:0)+.5*v
-      t=11
-    }
-    ds.uv.push(((t%4)+.016+.968*u)*.25,1-(Math.floor(t/4)+.984-.968*v)*.25)
+    if(t<0)t=t===-1?1:0
+    ds.uv.push(((t%4)+.016+.968*u)*.25,1-(Math.floor(t/4)+.984-.968*v)*.5)
   }
   function quad(p,q,r,s,col,t=0,face=0){
     if(face<0)return quad(q,p,s,r,col,t,1)
@@ -337,11 +238,6 @@ export function street(ctx) {
     mat.compose(a.set(x,y,z),rot,b.set(w,h,d))
     geom(boxG,col,t,Math.max(w,h,d)<.31||w*h+h*d+d*w<.089)
   }
-  function illuminatedFace(x,y,z,w,h,col){
-    // The housing behind each lens is already sealed.
-    mat.makeScale(w,h,1).setPosition(x,y,z)
-    geom(luminousG,col,-1)
-  }
   function rod(p,q,r,col,n=7,t=0,cap=true){
     // Nested cylinders and inlaid wheel rims only need the outward cap.
     let k=n+(cap?100:0)
@@ -357,153 +253,30 @@ export function street(ctx) {
     box(x,y,z,w,h,d,0x777772)
     quad([x-w/2,y-h/2,z+d*.5+.004],[x+w/2,y-h/2,z+d*.5+.004],[x+w/2,y+h/2,z+d*.5+.004],[x-w/2,y+h/2,z+d*.5+.004],white,t,1)
   }
-  const dark=0x1a1c1b, iron=0x49504f, steel=0x979991, chrome=0xc4c5c0
-  const hubFace=new T.CircleGeometry(.221,12)
+  const dark=0x1a1c1b, iron=0x49504f, steel=0x979991
   function car(x,z,yaw,col,style='sedan'){
-    begin(x,z,yaw)
-    const wreck=style==='wreck', suv=style==='wagon'||wreck, police=style==='police', taxi=style==='taxi'
-    const roof=suv?1.76:1.43, belt=suv?1.08:.92
-    const end=suv?-1.96:-1.51
-    const top=suv?-1.8:-.91
-    const g=police?0x314559:col
-    const glass=police||rand()>.22?white:0x817971
-    box(0,.43,0,1.45,.31,4.23,dark)
-    // Car body cross sections run from the back of the trunk to the nose.
-    const sections=[
-      [-2.27,.845,belt-.085],[-1.96,.926,belt-.03],[-.85,.956,belt],
-      [.84,.964,belt],[1.78,.935,belt-.065],[2.24,.843,belt-.16]
-    ]
-    const rings=sections.map(([z,w,h])=>[
-      [-w+.045,.335,z],[-w,.525,z],[-w,h-.069,z],[-w+.084,h,z],
-      [w-.084,h,z],[w,h-.069,z],[w,.525,z],[w-.045,.335,z]
-    ])
-    // Pressed hood with two swept ridges and a central unit-number panel.
-    const bonnet=[[.84,.88,belt],[1.78,.851,belt-.065],[2.24,.759,belt-.16]].map(([z,w,h])=>[
-      [-w,h,z],[-.558,h+.035,z],[-.481,h+.019,z],[.481,h+.019,z],[.558,h+.035,z],[w,h,z]
-    ])
-    for(let i=1;i<rings.length;i++){
-      const p=rings[i-1],q=rings[i]
-      for(let j=0;j<7;j++){
-        if(wreck&&i>=4&&j===3) {
-          quad(p[j],q[j],q[j+1],p[j+1],dark,13,1)
-        }else if(i>=4&&j===3){
-          const a=bonnet[i-4],b=bonnet[i-3]
-          for(let k=0;k<5;k++){
-            if(k===2&&police&&i===4)quad(b[k],b[k+1],a[k+1],a[k],white,17,1)
-            else quad(a[k],b[k],b[k+1],a[k+1],g,0,1)
-          }
-        }else if(police&&(j===1||j===5||j===6||j===0)){
-          quad(p[j],q[j],q[j+1],p[j+1],white,13,1)
-        } else quad(p[j],q[j],q[j+1],p[j+1],(j===0||j===6)?iron:g,0,1)
+    const roof=style==='wagon'||style==='wreck'||style==='ambulance'?1.76:1.43
+    if(style==='police'){
+      begin(x,z,yaw)
+      for(const s of [-1,1])source(.36*s,roof+.185,-.04,s>0?0xff201a:0x326bff,-2)
+    }else{
+      rand() // legacy windshield choice, part of the seeded street layout
+      if(style==='ambulance'){
+        begin(x,z,yaw)
+        for(const s of [-1,1])source(.427*s,2.166,1.029,s>0?0xfb371c:0x4778ff,-2)
       }
     }
-    if(!wreck){
-      const b=bonnet[2]
-      quad(b[0],b[5],b[4],b[1],g,0,1)
-    }
-    for(const [i,j] of [[0,0],[5,1]]){
-      const p=rings[i]
-      quad(p[0],p[7],p[5],p[2],g,0,j?1:-1)
-      quad(p[2],p[5],p[4],p[3],g,0,j?1:-1)
-      box(0,.407,p[0][2],1.793,.171,.16,iron)
-      box(0,.49,p[0][2],1.786,.032,.185,steel)
-      if(police||taxi)box(0,.4,p[0][2],.49,.153,.185,white,5)
-      else box(0,.4,p[0][2],.49,.153,.185,iron,13)
-      for(const s of [-1,1]){
-        box(.635*s,j?.637:belt-.25,p[0][2],.419,.142,.046,j?0xd6c4a2:0xa42512,11)
-        box(.808*s,j?.63:belt-.25,p[0][2],.065,.136,.055,0xec8031,11)
-      }
-    }
-    box(0,.609,2.244,.789,.185,.028,white,12)
-    box(0,belt-.275,-2.278,.164,.047,.042,chrome)
-    box(0,.602,2.259,.087,.054,.031,chrome)
-    quad([-.832,belt,1.03],[.832,belt,1.03],[.72,roof,.326],[-.72,roof,.326],glass,police||suv?14:1,1)
-    quad([.824,belt-.026,end],[-.824,belt-.026,end],[-.72,roof,top],[.72,roof,top],glass,1,1)
-    box(0,roof,(top+.311)*.5,1.48,.064,.365-top,g)
-    for(const s of [-1,1]){
-      quad([s*.83,belt-.01,end],[s*.834,belt,1.03],[s*.72,roof,.326],[s*.72,roof,top],glass,1,-s)
-      rod([s*.828,belt,1.03],[s*.72,roof,.32],.046,g,6,0,false)
-      rod([s*.826,belt-.02,end],[s*.723,roof,top],.074,g,6,0,false)
-      rod([s*.832,belt,-.26],[s*.723,roof,-.275],.052,dark,6,0,false)
-      rod([s*.837,belt-.017,end],[s*.84,belt,1.03],.027,steel,5,0,false)
-      box(s*.958,.542,.02,.021,.043,2.11,dark)
-      box(s*.874,belt+.096,.687,.3,.119,.171,g)
-      box(s*.91,belt+.097,.594,.197,.087,.01,glass,1)
-      box(s*.954,belt-.153,-.19,.045,.04,.194,chrome)
-      box(s*.946,belt-.153,-.863,.045,.04,.194,chrome)
-      box(s*.96,(belt+.36)*.5,-.29,.016,belt-.456,.02,dark)
-      if(suv)box(s*.616,roof+.076,-.72,.049,.07,1.85,iron)
-      if(police) box(.967*s,.704,.032,.025,.341,1.92,white,6)
-      for(const zz of [-1.46,1.45]){
-        rod([s*.809,.371,zz],[s*.967,.371,zz],.413,0x1a1b1b,10)
-        rod([s*.757,.347,zz],[s*.998,.347,zz],.349,0x2e2b27,10,0,1)
-        // Keep the steel rim and tire volumes. A single front disc
-        // replaces the five overlapping spokes and recessed hub cylinders.
-        rod([s*.99,.347,zz],[s*1.016,.347,zz],.229,steel,12,0,false)
-        mat.makeRotationY(s*PI/2).setPosition(s*1.016,.347,zz)
-        geom(hubFace,white,16)
-        // A raised metal lip catches sunlight along the fender silhouette.
-        // Concentrate the bevel detail on the stranded patrol car at spawn.
-        if(police){
-          const edge=(i,w,r)=>[s*w,.35+r*Math.sin(i*PI/7),zz+r*Math.cos(i*PI/7)]
-          for(let i=0;i<7;i++)
-            quad(edge(i,.992,.392),edge(i+1,.992,.392),edge(i+1,.939,.45),edge(i,.939,.45),steel,13,s)
-        }
-      }
-    }
-    if(wreck){
-      quad([-.67,1.062,1.012],[.63,1.062,1.012],[.45,1.272,1.421],[-.612,1.175,1.368],0x47211d,13)
-      quad([-.612,1.175,1.368],[.45,1.272,1.421],[.48,1.342,1.566],[-.574,1.384,1.612],0x774541,13)
-      box(.08,1.042,1.814,1.25,.089,.323,dark)
-      for(let i=0;i<9;i++)box(-.492+i*.118,1.09,1.802,.062,.112,.371,0x44291e,13,.111)
-      box(-.239,.67,2.278,.96,.142,.059,dark,12,-.16)
-    }
-    if(police){
-      box(0,roof+.096,-.179,1.326,.101,.241,iron)
-      // Damaged light bar, wipers, push bumper, two radio antennae.
-      for(const s of [-1,1]){
-        source(.36*s,roof+.185,-.04,s>0?0xff201a:0x326bff,-2)
-        box(.36*s,roof+.185,-.179,.584,.126,.256,s>0?0xee2522:0x395ddc,11)
-        box(.36*s,roof+.248,-.179,.61,.022,.266,dark)
-        box(.36*s,roof+.132,-.179,.61,.021,.269,dark)
-        for(let k=-2;k<=2;k++)illuminatedFace(.36*s+k*.115,roof+.185,-.046,.092,.076,s>0?0xff4731:0x295abc)
-        box(.358*s,1.01,.932,.635,.025,.024,dark,0,.055)
-        rod([s*.521,.93,1.012],[s*.377,1.015,.935],.014,iron,5)
-        rod([s*.609,.871,1.733],[s*.642,.928,1.027],.012,steel,4)
-        rod([s*.609,.871,1.733],[s*.526,.775,2.176],.012,iron,4)
-        box(s*.388,.584,2.365,.063,.513,.144,dark,0,0,0,-.165)
-        box(s*.393,.695,2.369,.066,.083,.157,steel,0,0,0,-.165)
-        const ax=s*.512
-        rod([ax,.842,-1.872],[ax,1.008,-1.871],.033,iron,6)
-        rod([ax,1.008,-1.871],[ax,1.972,-1.912],.008,dark,4)
-      }
-      rod([-.851,.594,2.378],[.851,.594,2.378],.026,dark,8)
-      rod([-.396,.791,2.348],[.396,.791,2.348],.031,dark,8)
-      illuminatedFace(.592,.653,2.274,.316,.092,0xf6ba6f)
-      box(-.596,.637,2.268,.313,.138,.009,white,14)
-      box(.96,belt+.331,.598,.15,.027,.021,iron)
-      rod([.922,belt+.098,.688],[.922,belt+.331,.598],.019,iron,6)
-      rod([.922,belt+.331,.525],[.922,belt+.331,.645],.099,dark,8)
-      rod([.922,belt+.331,.63],[.922,belt+.331,.652],.079,steel,8,11)
-    }
-    if(taxi)box(0,roof+.14,-.17,.65,.235,.18,white,10)
+    ctx.motor.put(x,z,yaw,col,style)
     const w=Math.abs(Math.cos(yaw)),d=Math.abs(Math.sin(yaw))
-    ctx.shadow(x,z,2.9*w+4.9*d,5.5*w+2.75*d,.89)
     ctx.solid(x,z,1.9*w+3.27*d,4.32*w+1.67*d,roof,'prop',0)
-    add()
+    if(style==='service'||style==='ambulance'){
+      const offset=style==='service'?-.527:-.889
+      vanRoofs.push([x+offset*Math.sin(yaw),z+offset*Math.cos(yaw),1.8*w+2.58*d,2.58*w+1.8*d,(style==='service'?2.172:2.44)-roof,roof])
+    }
   }
 
   function barricade(x,z,angle,sign=0){
     begin(x,z,angle)
-    for(const s of [-1,1]){
-      box(s*.958,.551,0,.094,1.1,.09,iron)
-      box(s*.958,.063,0,.202,.126,.75,0x282d2a)
-      rod([s*.958,.133,.342],[s*.958,.583,0],.035,steel,5)
-    }
-    for(const h of [.47,.939]){
-      box(0,h,.044,2.653,.323,.084,white,2)
-      for(const s of [-1,1]) rod([s*.958,h,.07],[s*.958,h,.096],.029,steel,5,0,1)
-    }
     if(sign){
       for(const s of [-1,1])box(s*.385,1.279,0,.065,.68,.067,steel)
       board(0,1.537,.042,1.565,.833,.058,sign)
@@ -511,22 +284,15 @@ export function street(ctx) {
       rod([-.96,1.227,0],[-.96,1.4,0],.107,0xff8125,9,-1)
     }
     const a=Math.abs(Math.cos(angle)),b=Math.abs(Math.sin(angle))
-    ctx.solid(x,z,2.621*a+.24*b,2.621*b+.24*a,sign?1.941:1.1,'prop',32,0,finish()).surface='wood'
+    const owner=ctx.solid(x,z,2.621*a+.24*b,2.621*b+.24*a,sign?1.941:1.1,'prop',32,0,finish())
+    owner.surface='wood'
+    props.place(models.barrier,x,-.004,z,angle,{owner,near:11})
     ctx.shadow(x,z,3.11*a+b,3.11*b+a,.62)
   }
-  const coneG=new T.CylinderGeometry(.039,.168,.626,10)
-  const stripeG=new T.CylinderGeometry(.068,.099,.135,10,1,true)
   function cone(x,z,down=false){
-    begin(x,z,rand()*6)
-    const orange=0xf4692a
-    box(0,down?.21:.037,0,.408,.074,.408,0x312e2a,0,0,0,down?1.36:0)
-    rot.setFromEuler(new T.Euler(down?1.86:0,0,0))
-    mat.makeRotationFromQuaternion(rot).setPosition(0,down?.144:.385,down?.337:0)
-    geom(coneG,orange,0)
-    mat.setPosition(0,down?.112:.49,down?.445:0)
-    geom(stripeG,0xece6db,0)
-    add()
-    ctx.shadow(x,z,.59,.59,.69)
+    const heading=rand()*6
+    props.place(down?models.fallenCone:models.cone,x,0,z,heading,{near:10,range:58,small:53})
+    ctx.shadow(x+(down?.23*Math.sin(heading):0),z+(down?.23*Math.cos(heading):0),.72,.72,.69)
   }
   // Traffic lamps sit flush against the metal backing. Draw the front
   // glass as a disc rather than two overlapping capped cylinders.
@@ -552,14 +318,14 @@ export function street(ctx) {
         mat.makeTranslation(v,h,.208)
         const active=l===0&&!tilt
         if(active)source(v,h,.248,0xff3221,-1)
-        geom(lens,active?0xff4123:[0x451915,0x534428,0x1a3530][l],active?-1:0)
+        geom(lens,active?0xff4123:[0x451915,0x534428,0x1a3530][l],active?-1:1)
         box(v,h+.167,.28,.334,.032,.254,dark,0,tilt)
       }
     }
-    board(1.05,3.547,0,2.179,.568,.085,9)
+    board(1.05,3.547,0,2.179,.568,.085,5)
     box(0,2.251,.11,.39,.52,.22,0xa77841)
     box(0,2.251,.242,.33,.45,.045,dark)
-    rod([0,2.251,.26],[0,2.251,.279],.117,0x742a1c,8)
+    board(0,2.251,.274,.314,.424,.028,2)
     add()
     ctx.solid(x,z,.32,.32,5.83,'prop')
   }
@@ -609,61 +375,40 @@ export function street(ctx) {
     ctx.solid(x,z,.262,.262,8.49,'prop')
   }
   function hydrant(x,z){
-    begin(x,z)
-    const col=0xa52f18
-    rod([0,.051,0],[0,.781,0],.159,col,9)
-    rod([0,.76,0],[0,.871,0],.122,col,9)
-    for(const h of [.11,.222,.687])rod([0,h,0],[0,h+.051,0],.192,col,9)
-    rod([-.271,.49,0],[.271,.49,0],.111,0x882710,8)
-    rod([0,.484,0],[0,.484,.232],.14,iron,8)
-    rod([0,.748,0],[0,.933,0],.056,iron,5)
-    add()
+    props.place(models.hydrant,x,-.014,z,-Math.sign(x)*1.08,{near:9,small:63})
     ctx.shadow(x,z,.774,.64,.8)
     ctx.solid(x,z,.437,.437,.92,'prop')
   }
   function bin(x,z,angle){
-    begin(x,z,angle)
-    const col=0x425954
-    box(0,.669,0,2.05,1.122,1.123,col)
-    box(0,1.219,0,2.11,.108,1.179,iron)
-    for(const s of [-1,1]){
-      box(s*.877,.721,0,.077,1.11,1.233,col)
-      box(s*.491,1.32,0,.952,.109,1.159,dark)
-      for(const t of [-1,1]) box(s*.853,.114,t*.46,.121,.226,.123,iron)
-    }
-    for(let i=-4;i<=4;i++){
-      box(i*.217,1.377,0,.067,.048,1.025,dark)
-      box(i*.217,.648,.552,.058,.913,.063,col)
-    }
-    board(.427,.723,.59,.269,.192,.023,3)
-    ctx.solid(x,z,angle?1.22:2.07,angle?2.07:1.22,1.381,'prop',66,0,finish())
+    const owner=ctx.solid(x,z,angle?1.22:2.07,angle?2.07:1.22,1.381,'prop',66)
+    props.place(models.bin,x,-.014,z,angle,{owner,near:13})
     ctx.shadow(x,z,angle?1.84:2.53,angle?2.53:1.84,.77)
   }
   function litter(x,z){
-    begin(x,z)
-    for(let i=0;i<17;i++){
-      const dx=(rand()-.5)*7,dz=(rand()-.5)*6
-      const side=rand()*.153+.098, r=rand()*PI
-      const sx=Math.cos(r)*side,sy=Math.sin(r)*side,y=.014+rand()*.012
-      const col=[0xc5c1ad,0xb1aa91,0xe2dbbc,0x928371][i%4]
-      quad([dx-sx-sy,y,dz-sy+sx],[dx+sx-sy,y,dz+sy+sx],[dx+sx+sy,y+.009,dz+sy-sx],[dx-sx+sy,y+.023,dz-sy-sx],col,i%3?8:0,1)
-    }
-    for(let i=0;i<17;i++){
-      const s=.04+rand()*.12
-      box((rand()-.5)*4,s*.109,(rand()-.5)*3,s,s*.448,s*.728,[0x65594f,0x57483b,0xa2957e][i%3],0,.33*rand(),PI*rand(),rand()*.283)
-    }
-    add()
+    litterSites.push([x,z])
+    // Preserve the existing layout after replacing the old generated
+    // sheets and chips. This includes the collision order in older saves.
+    for(let i=0;i<17*11;i++)rand()
   }
 
   car(-3.48,7.84,-.153,0x32373a,'police')
   car(3.92,1.19,PI-.15,0xbf7431,'taxi')
   car(-4.06,-12.32,-.108,0x64241b,'wreck')
-  const fire=smolder(ctx.scene,-4.25,1.045,-10.61)
+  const wreck=smolder(ctx.scene,-4.25,1.045,-10.61)
+  const fire=wreck.material.uniforms,drums=[]
+  // Share the turbulence data, shaders and clock with both barrel fires.
+  ctx.campFire=(x,z)=>{
+    const drum=wreck.clone()
+    drum.scale.setScalar(.307)
+    drum.position.set(x,.885,z)
+    ctx.scene.add(drum)
+    drums.push(drum)
+  }
   lamps.push([-4.25,1.42,-10.61,0xff5f14,-3])
-  car(3.82,-18.52,-.61,0x92a3a4)
+  car(3.82,-18.52,-.61,0x386e7c,'fastback')
   car(-2.24,-25.57,1.954,0xd7d2bc)
   car(4.08,-41.32,PI,0x3b504a,'wagon')
-  car(3.63,22.76,PI+.242,0x9a442a)
+  car(3.63,22.76,PI+.242,0xb74328,'fastback')
   barricade(3.34,7.973,-.18,3)
   cone(1.84,8.78)
   cone(4.63,9.26,true)
@@ -687,7 +432,7 @@ export function street(ctx) {
     for(const z of [-36,0,36]){
       signal(36*s-5.808*s,z+6.085*s,PI*.5*s)
       const palette=[0x893526,0xadc0b8,0x37454c,0xc2b994]
-      car(18*s+rand()*4,z-3.912,.5*PI+rand()*.49-.245,palette[Math.floor(rand()*4)],z===36?'wagon':'sedan')
+      car(18*s+rand()*4,z-3.912,.5*PI+rand()*.49-.245,palette[Math.floor(rand()*4)],z===36?'wagon':s>0&&z===-36?'fastback':'sedan')
       if(z!==0)car(51*s,z+3.8,-.5*PI+rand()*.27,0xa58658,'taxi')
       if(z!==36)barricade(11*s,z+3.441,-PI*s*.5,7)
       bin(27.31*s,z-6.35,0)
@@ -715,21 +460,22 @@ export function street(ctx) {
   for(const z of [-58,58]){
     begin(4.936,z,z>0?PI:0)
     rod([0,0,0],[0,2.557,0],.059,iron)
-    board(0,2.004,0,.827,1.071,.035,15)
+    board(0,2.004,0,.827,1.071,.035,6)
     add()
   }
   for(const x of [79,99,117,137]){
     for(const side of [-1,1])lamp(x,side*6.25,-side*PI/2)
     litter(x,.53)
   }
-  car(84,-3.8,PI*.42,0xc5c4ac,'wagon')
-  car(121,3.52,-PI*.39,0xb85832,'sedan')
+  car(84,-3.8,PI*.42,0xc5c4ac,'ambulance')
+  car(121,3.52,-PI*.39,0xb85832,'service')
   // Append collider IDs after legacy doors so 1.6 snapshots stay valid.
   lamp(-5.21,-91,0,true)
   lamp(5.25,-103,PI,true)
   const updateLights=streetLights(ctx,lamps)
   ctx.updateStreet=(time,climate,eye)=>{
     updateLights(time,climate,eye)
+    for(const drum of drums)drum.visible=drum.position.distanceToSquared(eye)<34*34
     fire.clock.value=time
     fire.rainfall.value=climate.rain
     fire.dusk.value=climate.night
@@ -782,8 +528,11 @@ function smolder(scene,x,y,z){
       varying float kind;
       void main(){
         kind=seeds.w;
+        float scale=length(modelMatrix[0].xyz);
+        bool smallFire=scale<.5;
         float speed=kind<.5?.21:kind<1.5?1.78:.63;
-        float age=fract(seeds.z+clock*speed*(.7+.47*seeds.y));
+        float shift=smallFire?abs(modelMatrix[3].z)*.291:0.;
+        float age=fract(seeds.z+shift+clock*speed*(.7+.47*seeds.y));
         float rad=seeds.x*11.+age*(seeds.y-.5)*7.;
         vec3 center=vec3((seeds.x-.5)*1.58,0.,(seeds.y-.5)*.76);
         vec2 width;
@@ -826,10 +575,17 @@ function smolder(scene,x,y,z){
           center.y*=1.-rainfall*.24;
           tint.a*=1.-rainfall*(kind>1.5?.72:.16);
         }
+        if(smallFire){
+          if(kind>3.5)center=vec3(0.,-2.83,0.);
+          else if(kind>2.5)center=vec3(0.,.83,0.);
+          else if(kind>1.5)width*=1.57;
+          if(kind>2.5)width*=1.29;
+          tint.a*=1.-smoothstep(22.,33.,length(modelMatrix[3].xyz-cameraPosition));
+        }
         vec4 mv=modelViewMatrix*vec4(center,1.);
         float angle=kind<.5?rad:sin(rad)*.37;
         if(kind>3.5)mv=modelViewMatrix*vec4(center+vec3(position.x,0.,-position.y)*width.x,1.);
-        else mv.xy+=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(position.xy*width);
+        else mv.xy+=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(position.xy*width*scale);
         tint.a*=1.-smoothstep(26.,57.,-mv.z);
         vUv=position.xy+.5;
         gl_Position=projectionMatrix*mv;
@@ -853,5 +609,5 @@ function smolder(scene,x,y,z){
   const wreck=new T.Mesh(geometry,mat)
   wreck.position.set(x,y,z)
   scene.add(wreck)
-  return mat.uniforms
+  return wreck
 }
